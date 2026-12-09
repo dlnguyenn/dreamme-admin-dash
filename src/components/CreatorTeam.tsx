@@ -11,6 +11,7 @@ import { Button } from "./ui";
 import { ErrorBanner, FilterPill, InfoWell, InitialsAvatar, hueFromName } from "./porcelain";
 import { SOURCE_LABEL } from "./creator-parts";
 import { useElementWidth } from "@/lib/useElementWidth";
+import { useIsMobile } from "@/lib/useIsMobile";
 import {
   TEAM_GROUPS, TEAM_GROUP_LABEL, UGC_QUIET_DAYS, groupTeam, statusLine, teamRows, teamWarnings, videosSent,
   type Team, type TeamCheck, type TeamGroup, type TeamMember,
@@ -105,8 +106,9 @@ function GroupList({ group, rows, now, team, stacked }: { group: TeamGroup; rows
 
 export function CreatorTeam({ members, checks, error, now }: { members: TeamMember[] | null; checks: TeamCheck[]; error: string | null; now: number }) {
   // The table needs about 760px; the sidebar takes part of the window, so measure the space itself.
+  const phone = useIsMobile();
   const [ref, width] = useElementWidth<HTMLDivElement>();
-  const stacked = width > 0 && width < 760;
+  const stacked = phone || (width > 0 && width < 760);
   return <div ref={ref}><TeamBody members={members} checks={checks} error={error} now={now} stacked={stacked} /></div>;
 }
 

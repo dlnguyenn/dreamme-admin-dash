@@ -67,10 +67,11 @@ export function videoCount(m: TeamMember): number | null {
 }
 
 export function teamGroup(m: TeamMember, now: number): TeamGroup {
-  // A hand-set waiting_on wins, so "said yes, brief not sent" can sit with you before any contract.
+  // A video to review always sits with you, whatever a note says.
+  if ((m.pending ?? 0) > 0) return "you";
+  // Otherwise a hand-set waiting_on wins, so "said yes, brief not sent" can sit with you before any contract.
   if (m.waiting_on) return m.waiting_on;
   if (!m.signed_at) return "talked";
-  if ((m.pending ?? 0) > 0) return "you";
   const sent = videoCount(m) ?? 0;
   if (!m.call_at && sent === 0 && !m.last_post_at) return "no_call";
   if (m.team === "paid") {

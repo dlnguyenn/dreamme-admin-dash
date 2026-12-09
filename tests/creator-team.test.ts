@@ -25,7 +25,10 @@ describe("teamGroup", () => {
     expect(teamGroup(m({ call_at: null }), NOW)).toBe("no_call");
   });
   it("lists talked-but-not-signed on their own", () => {
-    expect(teamGroup(m({ signed_at: null, pending: 1 }), NOW)).toBe("talked");
+    expect(teamGroup(m({ signed_at: null, pending: 0, pipeline_stage: "maybe" }), NOW)).toBe("talked");
+  });
+  it("never hides a video to review behind a note", () => {
+    expect(teamGroup(m({ pending: 1, waiting_on: "them" }), NOW)).toBe("you");
   });
   it("lets a hand-set waiting_on win, even before signing", () => {
     expect(teamGroup(m({ approved: 3, waiting_on: "you" }), NOW)).toBe("you");
