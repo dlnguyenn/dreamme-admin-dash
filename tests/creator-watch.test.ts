@@ -3,7 +3,12 @@ import {
   BACKFILL_PAGES,
   MAX_PAGES,
   drawable,
+  accountLabel,
+  fbFeedVideo,
   feedVideo,
+  normalizeFacebookAccount,
+  planVideos,
+  watchTarget,
   inStartWindow,
   likelyOurs,
   normalizeHandle,
@@ -182,7 +187,7 @@ function fakeWatch(opts: {
       if (opts.feedError) throw opts.feedError;
       const i = cursor ? Number(cursor) : 0;
       calls.feed++;
-      return { items: opts.pages[i] ?? [], hasMore: i + 1 < opts.pages.length, cursor: String(i + 1) };
+      return { videos: (opts.pages[i] ?? []).map((x) => feedVideo(x, "sample_handle")), hasMore: i + 1 < opts.pages.length, cursor: String(i + 1) };
     },
     async fetchTranscript(url) {
       const id = url.split("/").pop()!;
@@ -281,7 +286,7 @@ describe("pullWatchedAccounts", () => {
 
     const down = fakeWatch({ pages: [], feedError: new Error("ScrapeCreators profile 500") });
     const r2 = await pullWatchedAccounts(down.io);
-    expect(r2.errors).toEqual(["@sample_handle: ScrapeCreators profile 500"]);
+    expect(r2.errors).toEqual(["TikTok @sample_handle: ScrapeCreators profile 500"]);
     expect(down.calls.account[0]).toMatchObject({ last_error: "ScrapeCreators profile 500" });
   });
 
@@ -399,5 +404,34 @@ describe("the list", () => {
       video({ id: "open" }),
     ];
     expect(recentDecisions(rows, now).map((r) => r.id)).toEqual(["new"]);
+  });
+});
+
+describe("Facebook accounts", () => {
+  it("keeps one spelling of a profile or Page link", () => {
+    expect(normalizeFacebookAccount("https://www.facebook.com/profile.php?id=61595058327098&mibextid=wwXIfr&mibextid=wwXIfr")).toBe("https://www.facebook.com/profile.php?id=61595058327098");
+    expect(normalizeFacebookAccount("m.facebook.com/SomePage/")).toBe("https://www.facebook.com/somepage");
+    expect(normalizeFacebookAccount("https://www.facebook.com/people/Jane-Doe/100012345678")).toBe("https://www.facebook.com/profile.php?id=100012345678");
+    expect(normalizeFacebookAccount("https://www.facebook.com/reel/1157859390180779")).toBeNull();
+    expect(normalizeFacebookAccount("fiery_by_nature")).toBeNull();
+  });
+  it("tells a Facebook link from a TikTok handle", () => {
+    expect(watchTarget("@Fiery_By_Nature")).toEqual({ platform: "tiktok", handle: "fiery_by_nature" });
+    expect(watchTarget("https://www.facebook.com/profile.php?id=61595058327098")).toEqual({ platform: "facebook", handle: "https://www.facebook.com/profile.php?id=61595058327098" });
+    expect(watchTarget("https://www.facebook.com/reel/123")).toBeNull();
+    expect(accountLabel({ platform: "facebook", handle: "https://www.facebook.com/profile.php?id=615" })).toBe("Facebook profile 615");
+    expect(accountLabel({ platform: "facebook", handle: "https://www.facebook.com/somepage" })).toBe("Facebook /somepage");
+    expect(accountLabel({ platform: "tiktok", handle: "x_y" })).toBe("TikTok @x_y");
+  });
+  it("reads a reel the way a pasted reel link is stored", () => {
+    const v = fbFeedVideo({ video_id: "3279735275697043", creation_time: "2026-12-09T20:00:00.000Z", view_count: 4800, description: " Lobster Salad Debate ", thumbnail: "https://x/t.jpg" })!;
+    expect(v).toMatchObject({ videoId: "3279735275697043", url: "https://www.facebook.com/reel/3279735275697043", caption: "Lobster Salad Debate", views: 4800, postedAt: "2026-12-09T20:00:00.000Z", isPhoto: false });
+    expect(fbFeedVideo({ description: "no id" })).toBeNull();
+  });
+  it("plans Facebook pages like TikTok ones", () => {
+    const vids = [fbFeedVideo({ video_id: "2", creation_time: "2026-12-09T00:00:00Z" }), fbFeedVideo({ video_id: "1", creation_time: "2026-11-01T00:00:00Z" })];
+    const plan = planVideos(vids, START, new Set());
+    expect(plan.fresh.map((v) => v.videoId)).toEqual(["2"]);
+    expect(plan.done).toBe(true);
   });
 });

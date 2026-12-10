@@ -5,6 +5,8 @@
  *
  * - A watched account's videos posted at or after its start date become
  *   candidates, once each (dedupe by video id, whatever their status).
+ * - TikTok accounts are read by handle; Facebook accounts by their profile or
+ *   Page link (public reels only, the same way Sideshift tracks Facebook).
  * - Each new video's transcript is read once. A candidate is "likely ours" when
  *   the caption or the transcript says Dream Me / DreamMe / Sushi. That is only
  *   a hint for sorting and a tag: nothing is ever marked ours without an admin.
@@ -56,6 +58,8 @@ export interface WatchVideoRow {
 // ---------------------------------------------------------------------------
 // Handles and dates
 
+export type WatchPlatform = "tiktok" | "facebook";
+
 /** "@Fiery_By_Nature", "tiktok.com/@fiery_by_nature?lang=en" -> "fiery_by_nature"; null when it is not a handle. */
 export function normalizeHandle(raw: string): string | null {
   let s = raw.trim();
@@ -63,6 +67,56 @@ export function normalizeHandle(raw: string): string | null {
   if (m) s = m[1];
   s = s.replace(/^@+/, "").toLowerCase();
   return /^[a-z0-9._]{2,24}$/.test(s) ? s : null;
+}
+
+/** Path words that are never a Facebook profile or Page name. */
+const FB_NOT_NAMES = new Set(["reel", "reels", "watch", "share", "groups", "events", "photo", "photos", "videos", "story.php", "permalink.php", "login", "home.php", "marketplace", "gaming", "people", "pages"]);
+
+/**
+ * A Facebook profile or Page link -> the one spelling we store and pass to
+ * ScrapeCreators: "https://www.facebook.com/profile.php?id=61595058327098" or
+ * "https://www.facebook.com/somepage". Tracking junk (mibextid) is dropped.
+ * Null when it is not a profile or Page link (a reel or post link, say).
+ */
+export function normalizeFacebookAccount(raw: string): string | null {
+  let s = raw.trim();
+  if (!/facebook\.com|fb\.com/i.test(s)) return null;
+  if (!/^https?:\/\//i.test(s)) s = `https://${s}`;
+  let u: URL;
+  try {
+    u = new URL(s);
+  } catch {
+    return null;
+  }
+  if (!/(^|\.)(facebook|fb)\.com$/i.test(u.hostname)) return null;
+  const parts = u.pathname.split("/").filter(Boolean);
+  if (parts[0]?.toLowerCase() === "profile.php") {
+    const id = u.searchParams.get("id");
+    return id && /^\d{5,20}$/.test(id) ? `https://www.facebook.com/profile.php?id=${id}` : null;
+  }
+  // facebook.com/people/Name/123 is a profile too.
+  if (parts[0]?.toLowerCase() === "people" && parts[2] && /^\d{5,20}$/.test(parts[2])) return `https://www.facebook.com/profile.php?id=${parts[2]}`;
+  const name = parts[0]?.toLowerCase();
+  if (!name || parts.length > 2 || FB_NOT_NAMES.has(name) || !/^[a-z0-9.]{3,50}$/.test(name)) return null;
+  return `https://www.facebook.com/${name}`;
+}
+
+/** What someone typed into "watch an account": a Facebook link, else a TikTok handle. */
+export function watchTarget(raw: string): { platform: WatchPlatform; handle: string } | null {
+  const fb = normalizeFacebookAccount(raw);
+  if (fb) return { platform: "facebook", handle: fb };
+  if (/facebook\.com|fb\.com/i.test(raw)) return null;
+  const tt = normalizeHandle(raw);
+  return tt ? { platform: "tiktok", handle: tt } : null;
+}
+
+/** How an account reads on the Overview: "TikTok @fiery_by_nature", "Facebook profile 61595058327098", "Facebook /somepage". */
+export function accountLabel(a: { platform: string; handle: string }): string {
+  if (a.platform === "facebook") {
+    const id = a.handle.match(/[?&]id=(\d+)/)?.[1];
+    return id ? `Facebook profile ${id}` : `Facebook /${a.handle.replace(/^https?:\/\/[^/]+\//, "")}`;
+  }
+  return `TikTok @${a.handle}`;
 }
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -162,6 +216,8 @@ export interface FeedVideo {
   views: number | null;
   isPhoto: boolean;
   pinned: boolean;
+  /** A paid ad in the feed, never a candidate. */
+  isAd: boolean;
 }
 
 /**
@@ -190,6 +246,37 @@ export function feedVideo(a: FeedItem, handle: string): FeedVideo | null {
     views: typeof views === "number" && Number.isFinite(views) ? views : null,
     isPhoto,
     pinned: !!a.is_top,
+    isAd: !!a.is_ad,
+  };
+}
+
+/** A reel as ScrapeCreators /v1/facebook/profile/reels gives it (newest first). */
+export interface FbReel {
+  video_id?: string | number;
+  post_id?: string;
+  url?: string;
+  description?: string | null;
+  creation_time?: string;
+  view_count?: number;
+  thumbnail?: string;
+}
+
+export function fbFeedVideo(r: FbReel): FeedVideo | null {
+  const id = r.video_id != null ? String(r.video_id) : (r.url?.match(/\/reel\/(\d+)/)?.[1] ?? "");
+  if (!/^\d+$/.test(id)) return null;
+  const t = r.creation_time ? Date.parse(r.creation_time) : NaN;
+  return {
+    videoId: id,
+    // The spelling canonicalPostUrl() gives a pasted reel link, so Yes finds or makes the same creator_manual_posts row.
+    url: `https://www.facebook.com/reel/${id}`,
+    caption: r.description?.trim() || null,
+    postedAt: Number.isNaN(t) ? null : new Date(t).toISOString(),
+    thumbnail: r.thumbnail || null,
+    // Facebook rounds big counts (8.5K comes back as 8500).
+    views: typeof r.view_count === "number" && Number.isFinite(r.view_count) ? r.view_count : null,
+    isPhoto: false,
+    pinned: false,
+    isAd: false,
   };
 }
 
@@ -210,12 +297,16 @@ export interface PagePlan {
  * ones across pages (updated in place) so a repeat is skipped, not a stop.
  */
 export function planPage(items: FeedItem[], handle: string, startAt: string, stored: Set<string>, taken: Set<string> = new Set()): PagePlan {
+  return planVideos(items.map((a) => feedVideo(a, handle)), startAt, stored, taken);
+}
+
+/** planPage for videos already read into FeedVideo, from any platform. */
+export function planVideos(videos: (FeedVideo | null)[], startAt: string, stored: Set<string>, taken: Set<string> = new Set()): PagePlan {
   const fresh: FeedVideo[] = [];
   const known: FeedVideo[] = [];
   let done = false;
-  for (const a of items) {
-    const v = feedVideo(a, handle);
-    if (!v || a.is_ad) continue;
+  for (const v of videos) {
+    if (!v || v.isAd) continue;
     if (stored.has(v.videoId)) {
       known.push(v);
       if (!v.pinned) done = true;
