@@ -15,6 +15,8 @@ import { CreatorReview, type DecideFn, type TableFn } from "./CreatorReview";
 import { CreatorTeam } from "./CreatorTeam";
 import { Viewer } from "./CreatorViewer";
 import { reviewQueue, withDecisions, type Submission } from "@/lib/creator-review";
+import { markKey, type CreatorMark } from "@/lib/creator-ratings";
+import type { MarkFor, SaveMark } from "./CreatorMark";
 import type { CreatorsView } from "@/lib/creator-tabs";
 import type { PipelineCreator } from "@/lib/creative-pipeline";
 import type { TeamCheck, TeamMember } from "@/lib/creator-team";
@@ -35,6 +37,8 @@ export function CreatorsTab({ initialView, onReviewCount }: { initialView?: Crea
   const [team, setTeam] = React.useState<{ members: TeamMember[]; checks: TeamCheck[] } | null>(null);
   const [teamError, setTeamError] = React.useState<string | null>(null);
   const [cards, setCards] = React.useState<PipelineCreator[] | null>(null);
+  // Dan's rating and note per creator, shared by both views so one change shows everywhere at once.
+  const [marks, setMarks] = React.useState<Map<string, CreatorMark>>(() => new Map());
   const [viewer, setViewer] = React.useState<{ id: string; index: number; applicant?: boolean } | null>(null);
   const toast = useToast();
 
@@ -54,6 +58,10 @@ export function CreatorsTab({ initialView, onReviewCount }: { initialView?: Crea
       .catch((e) => setTeamError(message(e)));
     // Team rows take their two clips from the creator's pipeline card.
     getJson("/api/creative-pipeline", (j) => j.creators as PipelineCreator[]).then(setCards).catch(() => setCards([]));
+    // Fails soft: without it the views still work, just with no ratings showing.
+    getJson("/api/creator-ratings", (j) => j.marks as CreatorMark[])
+      .then((rows) => setMarks(new Map(rows.map((r) => [markKey(r.source, r.member_id), r]))))
+      .catch((e) => console.error("creator-ratings load failed", e));
     const t = setInterval(() => setNow(Date.now()), 60_000);
     return () => clearInterval(t);
   }, [loadSubs]);
@@ -82,18 +90,21 @@ export function CreatorsTab({ initialView, onReviewCount }: { initialView?: Crea
   const decide: DecideFn = (s, decision, note) => save(s, { decision, note });
   const tableIt: TableFn = (s, on) => save(s, { tabled: on });
 
-  const saveTeamNote = async (m: TeamMember, note: string | null) => {
-    const same = (x: TeamMember) => x.source === m.source && x.member_id === m.member_id && x.team === m.team;
-    const apply = (n: string | null) => setTeam((t) => t && { ...t, members: t.members.map((x) => (same(x) ? { ...x, note: n } : x)) });
-    apply(note);
+  const markFor: MarkFor = (source, memberId) => marks.get(markKey(source, memberId));
+  const saveMark: SaveMark = async (source, memberId, patch) => {
+    const k = markKey(source, memberId);
+    const before = marks.get(k);
+    const put = (m: CreatorMark | undefined) => setMarks((all) => { const next = new Map(all); if (m) next.set(k, m); else next.delete(k); return next; });
+    put({ source: source as CreatorMark["source"], member_id: memberId, rating: null, note: null, updated_at: new Date().toISOString(), ...before, ...patch });
     try {
-      const res = await fetch("/api/creator-team", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ source: m.source, member_id: m.member_id, team: m.team, note }) });
-      const j = await res.json().catch(() => ({}));
-      if (!j.ok) throw new Error(String(j.error ?? res.status));
+      const res = await fetch("/api/creator-ratings", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ source, member_id: memberId, ...patch }) });
+      const j = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string; mark?: CreatorMark };
+      if (!j.ok || !j.mark) throw new Error(String(j.error ?? res.status));
+      put(j.mark);
     } catch (e) {
-      apply(m.note);
-      console.error("creator-team note save failed", e);
-      toast(`Couldn't save the note for ${m.name}. Try again.`);
+      put(before);
+      console.error("creator-ratings save failed", e);
+      toast("Couldn't save that rating or note. Try again.");
     }
   };
 
@@ -125,11 +136,12 @@ export function CreatorsTab({ initialView, onReviewCount }: { initialView?: Crea
           act={{
             card: (m) => (m.pipeline_id ? byId.get(m.pipeline_id) : undefined),
             onOpenVideo: (c, index, applicant) => setViewer({ id: c.id, index, applicant }),
-            onNote: saveTeamNote,
+            markFor,
+            onMark: saveMark,
           }}
         />
       ) : (
-        <CreatorReview submissions={subs} error={subsError} now={now} onDecide={decide} onTable={tableIt} />
+        <CreatorReview submissions={subs} error={subsError} now={now} onDecide={decide} onTable={tableIt} markFor={markFor} onMark={saveMark} />
       )}
       {open && viewer && (
         <Viewer creator={open} index={viewer.index} onClose={() => setViewer(null)} onIndex={(i) => setViewer({ ...viewer, index: i })} />

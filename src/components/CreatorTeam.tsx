@@ -4,11 +4,13 @@
  * Team view of the Creator Pipeline tab: the creators who signed with us, one
  * list for paid ads and one for UGC, grouped by who is holding things up.
  * Rows come from team_load.py (Sideshift, Trybe, Kora). Each row also shows the
- * two videos saved on the creator's pipeline card, and a note Dan can type
- * (creator_team.note, which a refresh never overwrites).
+ * two videos saved on the creator's pipeline card, and Dan's own rating and note (creator_ratings, the same
+ * ones To review shows; an older creator_team.note shows until he edits it).
  */
 
 import * as React from "react";
+import { PrivateNote, RatingSelect, type MarkFor, type SaveMark } from "./CreatorMark";
+import { bestFirst } from "@/lib/creator-ratings";
 import { Button } from "./ui";
 import { ErrorBanner, FilterPill, InfoWell, InitialsAvatar, hueFromName } from "./porcelain";
 import { SOURCE_LABEL, VideoTile } from "./creator-parts";
@@ -61,23 +63,8 @@ export function teamVideos(c: PipelineCreator | undefined): { videos: CreatorVid
 export interface TeamActions {
   card: (m: TeamMember) => PipelineCreator | undefined;
   onOpenVideo: (c: PipelineCreator, index: number, applicant: boolean) => void;
-  onNote: (m: TeamMember, note: string | null) => void;
-}
-
-function NoteInput({ m, onNote }: { m: TeamMember; onNote: TeamActions["onNote"] }) {
-  const [text, setText] = React.useState(m.note ?? "");
-  React.useEffect(() => setText(m.note ?? ""), [m.note]);
-  return (
-    <input
-      value={text}
-      placeholder="Notes"
-      onChange={(e) => setText(e.target.value)}
-      onBlur={() => text.trim() !== (m.note ?? "") && onNote(m, text.trim() || null)}
-      onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
-      aria-label={`Notes for ${m.name}`}
-      style={{ width: "100%", boxSizing: "border-box", font: "400 13px var(--font-ui)", color: "var(--ink)", background: "var(--surface)", border: "1px solid var(--line)", borderRadius: 10, padding: "7px 10px" }}
-    />
-  );
+  markFor: MarkFor;
+  onMark: SaveMark;
 }
 
 const COLS = "36px minmax(150px, 1.2fr) 150px minmax(0, 2fr) 150px";
@@ -89,6 +76,7 @@ function MemberRow({ m, now, first, stacked, act }: { m: TeamMember; now: number
   const reviewing = (m.pending ?? 0) > 0;
   const meta = [label(m.source), m.team === "ugc" ? m.campaign : null].filter(Boolean).join(", ");
   const call = shortDate(m.call_at);
+  const mark = act.markFor(m.source, m.member_id);
   return (
     <li
       style={{
@@ -98,7 +86,10 @@ function MemberRow({ m, now, first, stacked, act }: { m: TeamMember; now: number
     >
       <InitialsAvatar name={m.name} hue={hueFromName(m.name)} size={36} />
       <div style={{ minWidth: 0 }}>
-        <div style={{ font: "650 15px var(--font-ui)", color: "var(--ink)", overflowWrap: "anywhere" }}>{m.name}</div>
+        <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+          <span style={{ font: "650 15px var(--font-ui)", color: "var(--ink)", overflowWrap: "anywhere" }}>{m.name}</span>
+          <RatingSelect name={m.name} rating={mark?.rating ?? null} onRate={(r) => act.onMark(m.source, m.member_id, { rating: r })} />
+        </div>
         <div style={{ font: "500 12.5px var(--font-ui)", color: "var(--ink-3)", marginTop: 2 }}>
           {meta}{call ? `, call ${call}` : m.team === "paid" ? ", no call on record" : ""}
         </div>
@@ -129,7 +120,7 @@ function MemberRow({ m, now, first, stacked, act }: { m: TeamMember; now: number
           </div>
         )}
         <div style={{ flex: "1 1 220px", minWidth: 0 }}>
-          <NoteInput m={m} onNote={act.onNote} />
+          <PrivateNote name={m.name} note={mark ? mark.note : m.note} onNote={(n) => act.onMark(m.source, m.member_id, { note: n })} />
           {clips.videos.length === 0 && (
             <div style={{ font: "400 12.5px var(--font-ui)", color: "var(--ink-3)", marginTop: 6 }}>No videos loaded for {m.name.split(" ")[0]} yet.</div>
           )}
@@ -190,7 +181,8 @@ function TeamBody({ members, checks, error, now, stacked, act }: { members: Team
         <p style={{ margin: "10px 0 0", font: "400 12.5px var(--font-ui)", color: "var(--ink-3)", fontVariantNumeric: "tabular-nums" }}>Videos and posts as of {clock(read)}</p>
       )}
       {TEAM_GROUPS.some((g) => groups[g].length) ? (
-        TEAM_GROUPS.map((g) => (groups[g].length ? <GroupList key={g} group={g} rows={groups[g]} now={now} team={team} stacked={stacked} act={act} /> : null))
+        // Best rated first in each group, except videos waiting on you, which stay longest wait first.
+        TEAM_GROUPS.map((g) => (groups[g].length ? <GroupList key={g} group={g} rows={g === "you" ? groups[g] : bestFirst(groups[g], (m) => act.markFor(m.source, m.member_id)?.rating)} now={now} team={team} stacked={stacked} act={act} /> : null))
       ) : (
         <InfoWell style={{ marginTop: 16 }}>Nobody on the {team === "paid" ? "paid ads" : "UGC"} team yet.</InfoWell>
       )}
