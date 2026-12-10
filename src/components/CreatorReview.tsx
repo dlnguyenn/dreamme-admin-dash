@@ -11,6 +11,7 @@ import * as React from "react";
 import { Button } from "./ui";
 import { ErrorBanner, InfoWell, InitialsAvatar, hueFromName } from "./porcelain";
 import { linkStyle, SOURCE_LABEL } from "./creator-parts";
+import { PrivateNote, RatingSelect, type MarkFor, type SaveMark } from "./CreatorMark";
 import { useElementWidth } from "@/lib/useElementWidth";
 import {
   DECIDED_LABEL, DECISION_LABEL, NOTE_MAX, SOURCE_DECISIONS, TABLE_HOURS, checkDecision, isTabled, noCopyText, reviewQueue, reviewState, versionLabel,
@@ -26,7 +27,7 @@ const DECIDED_COLOR: Record<Decision, string> = { approve: "var(--success-text)"
 
 export type DecideFn = (s: Submission, decision: Decision | null, note: string | null) => Promise<string | null>;
 export type TableFn = (s: Submission, on: boolean) => Promise<string | null>;
-interface Acts { onDecide: DecideFn; onTable: TableFn }
+interface Acts { onDecide: DecideFn; onTable: TableFn; markFor: MarkFor; onMark: SaveMark }
 
 // Notes Dan has typed, by video. A tabled video moves to another section and its panel remounts; this keeps the words.
 const drafts = new Map<string, string>();
@@ -186,6 +187,7 @@ function DecisionPanel({ s, now, onDecide, onTable }: { s: Submission; now: numb
 
 function SubmissionRow({ s, now, stacked, acts }: { s: Submission; now: number; stacked: boolean; acts: Acts }) {
   const [showWords, setShowWords] = React.useState(false);
+  const mark = acts.markFor(s.source, s.member_id);
   return (
     <article
       style={{
@@ -197,9 +199,10 @@ function SubmissionRow({ s, now, stacked, acts }: { s: Submission; now: number; 
         <Player s={s} width={stacked ? 220 : 200} />
       </div>
       <div style={{ minWidth: 0, display: "grid", gap: 8, alignContent: "start" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
           <InitialsAvatar name={s.creator_name} hue={hueFromName(s.creator_name)} size={30} />
           <h3 style={{ margin: 0, font: "650 16.5px var(--font-ui)", color: "var(--ink)" }}>{s.creator_name}</h3>
+          <RatingSelect name={s.creator_name} rating={mark?.rating ?? null} onRate={(r) => acts.onMark(s.source, s.member_id, { rating: r })} />
         </div>
         <div style={{ font: "500 12.5px/1.5 var(--font-ui)", color: "var(--ink-3)", fontVariantNumeric: "tabular-nums" }}>{sentLine(s, now)}</div>
         {s.title && <div style={{ font: "600 13.5px/1.45 var(--font-ui)", color: "var(--ink)" }}>{s.title}</div>}
@@ -209,6 +212,10 @@ function SubmissionRow({ s, now, stacked, acts }: { s: Submission; now: number; 
           </div>
         )}
         {s.trimmed && <div style={{ font: "400 12.5px var(--font-ui)", color: "var(--warning-text)" }}>This copy is cut short. Watch the full video on {label(s.source)} before approving.</div>}
+        {/* Dan's own note on the creator. Kept out of the decision panel, whose note goes to the creator. */}
+        <div style={{ maxWidth: "62ch", marginTop: 2 }}>
+          <PrivateNote name={s.creator_name} note={mark?.note ?? null} onNote={(n) => acts.onMark(s.source, s.member_id, { note: n })} label={`Your notes on ${firstName(s.creator_name)}, only you see these`} placeholder="Add a note" />
+        </div>
         <div style={{ display: "flex", gap: 16, flexWrap: "wrap", marginTop: 2 }}>
           {s.transcript && (
             <button type="button" onClick={() => setShowWords((v) => !v)} style={{ ...linkStyle, background: "none", border: "none", padding: 0, cursor: "pointer" }} aria-expanded={showWords}>
@@ -240,8 +247,8 @@ function Group({ title, hint, rows, now, stacked, acts }: { title: string; hint?
   );
 }
 
-export function CreatorReview({ submissions, error, now, onDecide, onTable }: { submissions: Submission[] | null; error: string | null; now: number } & Acts) {
-  const acts: Acts = { onDecide, onTable };
+export function CreatorReview({ submissions, error, now, onDecide, onTable, markFor, onMark }: { submissions: Submission[] | null; error: string | null; now: number } & Acts) {
+  const acts: Acts = { onDecide, onTable, markFor, onMark };
   const [ref, width] = useElementWidth<HTMLDivElement>();
   // Three columns need about 760px of page; the sidebar takes part of the window, so measure the page itself.
   const stacked = width > 0 && width < 760;
