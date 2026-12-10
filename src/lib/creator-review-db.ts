@@ -1,5 +1,5 @@
 /** creator_submissions (migration 0150). Server only. The page writes Dan's decision columns and nothing else. */
-import { checkDecision, type Decision, type Submission } from "./creator-review";
+import { checkDecision, checkTable, TABLE_HOURS, type Decision, type Submission } from "./creator-review";
 
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
 const SERVICE_ROLE =
@@ -31,8 +31,9 @@ export async function decide(source: string, submissionId: string, decision: Dec
   if (!rows.length) throw new Error("No such video");
   const why = checkDecision(rows[0], decision, note);
   if (why) throw new DecisionRefused(why);
+  // A decision ends a table, so Undo later puts the video back in the queue, not in Tabled.
   const body = decision
-    ? { decision, decision_note: note?.trim() || null, decided_at: new Date().toISOString(), send_error: null }
+    ? { decision, decision_note: note?.trim() || null, decided_at: new Date().toISOString(), send_error: null, tabled_until: null }
     : { decision: null, decision_note: null, decided_at: null, send_error: null };
   const out = (await sb(`creator_submissions?${key(source, submissionId)}&status=eq.pending&sent_at=is.null`, {
     method: "PATCH",
@@ -40,6 +41,25 @@ export async function decide(source: string, submissionId: string, decision: Dec
     body: JSON.stringify(body),
   })) as Submission[];
   if (!out?.length) throw new DecisionRefused("It was sent or reviewed on the platform a moment ago. Reload to see it.");
+  return out[0];
+}
+
+/**
+ * Table a video for TABLE_HOURS (on) or bring it back now (off). The time is set here, not by the browser.
+ * Only a video still pending, undecided and unsent can be tabled.
+ */
+export async function table(source: string, submissionId: string, on: boolean): Promise<Submission> {
+  const rows = (await sb(`creator_submissions?select=status,sent_at,decision&${key(source, submissionId)}`)) as Pick<Submission, "status" | "sent_at" | "decision">[];
+  if (!rows.length) throw new Error("No such video");
+  const why = checkTable(rows[0]);
+  if (why) throw new DecisionRefused(why);
+  const tabled_until = on ? new Date(Date.now() + TABLE_HOURS * 3_600_000).toISOString() : null;
+  const out = (await sb(`creator_submissions?${key(source, submissionId)}&status=eq.pending&sent_at=is.null&decision=is.null`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", Prefer: "return=representation" },
+    body: JSON.stringify({ tabled_until }),
+  })) as Submission[];
+  if (!out?.length) throw new DecisionRefused("It was decided or reviewed on the platform a moment ago. Reload to see it.");
   return out[0];
 }
 

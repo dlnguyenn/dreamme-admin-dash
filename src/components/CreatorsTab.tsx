@@ -11,7 +11,7 @@ import * as React from "react";
 import { PageHeader } from "./Shell";
 import { useToast } from "./ui";
 import { Segmented } from "./porcelain";
-import { CreatorReview, type DecideFn } from "./CreatorReview";
+import { CreatorReview, type DecideFn, type TableFn } from "./CreatorReview";
 import { CreatorTeam } from "./CreatorTeam";
 import { Viewer } from "./CreatorViewer";
 import { reviewQueue, withDecisions, type Submission } from "@/lib/creator-review";
@@ -61,13 +61,13 @@ export function CreatorsTab({ initialView, onReviewCount }: { initialView?: Crea
   const toReview = subs ? reviewQueue(subs, now).to_review.length : null;
   React.useEffect(() => { if (toReview != null) onReviewCount?.(toReview); }, [toReview, onReviewCount]);
 
-  const decide: DecideFn = async (s, decision, note) => {
+  const save = async (s: Submission, body: Record<string, unknown>): Promise<string | null> => {
     const same = (x: Submission) => x.source === s.source && x.submission_id === s.submission_id;
     try {
       const res = await fetch("/api/creator-submissions", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ source: s.source, submission_id: s.submission_id, decision, note }),
+        body: JSON.stringify({ source: s.source, submission_id: s.submission_id, ...body }),
       });
       const j = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string; submission?: Submission };
       if (!j.ok || !j.submission) return j.error ?? `Couldn't save (HTTP ${res.status}). Try again.`;
@@ -79,6 +79,8 @@ export function CreatorsTab({ initialView, onReviewCount }: { initialView?: Crea
       return "Couldn't reach the dashboard. Try again.";
     }
   };
+  const decide: DecideFn = (s, decision, note) => save(s, { decision, note });
+  const tableIt: TableFn = (s, on) => save(s, { tabled: on });
 
   const saveTeamNote = async (m: TeamMember, note: string | null) => {
     const same = (x: TeamMember) => x.source === m.source && x.member_id === m.member_id && x.team === m.team;
@@ -127,7 +129,7 @@ export function CreatorsTab({ initialView, onReviewCount }: { initialView?: Crea
           }}
         />
       ) : (
-        <CreatorReview submissions={subs} error={subsError} now={now} onDecide={decide} />
+        <CreatorReview submissions={subs} error={subsError} now={now} onDecide={decide} onTable={tableIt} />
       )}
       {open && viewer && (
         <Viewer creator={open} index={viewer.index} onClose={() => setViewer(null)} onIndex={(i) => setViewer({ ...viewer, index: i })} />

@@ -13,7 +13,7 @@ import { ErrorBanner, InfoWell, InitialsAvatar, hueFromName } from "./porcelain"
 import { linkStyle, SOURCE_LABEL } from "./creator-parts";
 import { useElementWidth } from "@/lib/useElementWidth";
 import {
-  DECIDED_LABEL, DECISION_LABEL, NOTE_MAX, SOURCE_DECISIONS, checkDecision, noCopyText, reviewQueue, reviewState, versionLabel,
+  DECIDED_LABEL, DECISION_LABEL, NOTE_MAX, SOURCE_DECISIONS, TABLE_HOURS, checkDecision, isTabled, noCopyText, reviewQueue, reviewState, versionLabel,
   type Decision, type Submission,
 } from "@/lib/creator-review";
 import { waitLabel } from "@/lib/creator-team";
@@ -25,6 +25,20 @@ const DECISION_VARIANT: Record<Decision, "primary" | "secondary" | "danger"> = {
 const DECIDED_COLOR: Record<Decision, string> = { approve: "var(--success-text)", revise: "var(--warning-text)", reject: "var(--danger-text)" };
 
 export type DecideFn = (s: Submission, decision: Decision | null, note: string | null) => Promise<string | null>;
+export type TableFn = (s: Submission, on: boolean) => Promise<string | null>;
+interface Acts { onDecide: DecideFn; onTable: TableFn }
+
+// Notes Dan has typed, by video. A tabled video moves to another section and its panel remounts; this keeps the words.
+const drafts = new Map<string, string>();
+const rowKey = (s: Submission) => `${s.source}:${s.submission_id}`;
+
+/** "back in 5 hours", "back in 40 min". */
+function backIn(until: string, now: number): string {
+  const min = Math.max(1, Math.round((Date.parse(until) - now) / 60_000));
+  if (min < 60) return `back in ${min} min`;
+  const h = Math.round(min / 60);
+  return `back in ${h} hour${h === 1 ? "" : "s"}`;
+}
 
 function sentLine(s: Submission, now: number): string {
   const bits = [label(s.source), s.campaign, versionLabel(s)];
@@ -54,10 +68,10 @@ function Player({ s, width }: { s: Submission; width: number }) {
   );
 }
 
-function DecisionPanel({ s, onDecide }: { s: Submission; onDecide: DecideFn }) {
-  const [note, setNote] = React.useState(s.decision_note ?? "");
+function DecisionPanel({ s, now, onDecide, onTable }: { s: Submission; now: number } & Acts) {
+  const [note, setNote] = React.useState(drafts.get(rowKey(s)) ?? s.decision_note ?? "");
   const [problem, setProblem] = React.useState<string | null>(null);
-  const [busy, setBusy] = React.useState<Decision | "undo" | null>(null);
+  const [busy, setBusy] = React.useState<Decision | "undo" | "table" | null>(null);
   const noteRef = React.useRef<HTMLTextAreaElement>(null);
   const st = reviewState(s);
   const who = firstName(s.creator_name);
@@ -74,7 +88,16 @@ function DecisionPanel({ s, onDecide }: { s: Submission; onDecide: DecideFn }) {
     const err = await onDecide(s, d, d ? note : null);
     setBusy(null);
     if (err) setProblem(err);
+    else if (d) drafts.delete(rowKey(s));
   };
+  const tableIt = async (on: boolean) => {
+    setProblem(null);
+    setBusy("table");
+    const err = await onTable(s, on);
+    setBusy(null);
+    if (err) setProblem(err);
+  };
+  const tabled = isTabled(s, now);
 
   if (st !== "to_review" && s.decision) {
     const sent = st === "sent";
@@ -119,7 +142,7 @@ function DecisionPanel({ s, onDecide }: { s: Submission; onDecide: DecideFn }) {
         value={note}
         maxLength={NOTE_MAX}
         rows={4}
-        onChange={(e) => { setNote(e.target.value); if (problem) setProblem(null); }}
+        onChange={(e) => { setNote(e.target.value); drafts.set(rowKey(s), e.target.value); if (problem) setProblem(null); }}
         placeholder="Needed to request changes. Optional to approve or reject."
         style={{ width: "100%", boxSizing: "border-box", resize: "vertical", font: "400 13px/1.5 var(--font-ui)", color: "var(--ink)", background: "var(--surface)", border: "1px solid var(--line-2)", borderRadius: 10, padding: "9px 11px" }}
       />
@@ -141,12 +164,27 @@ function DecisionPanel({ s, onDecide }: { s: Submission; onDecide: DecideFn }) {
         })}
       </div>
       {!allowed.includes("reject") && <div style={{ font: "400 12px var(--font-ui)", color: "var(--ink-3)" }}>{label(s.source)} has no reject. Request changes instead.</div>}
+      <div style={{ borderTop: "1px solid var(--line)", paddingTop: 10, display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+        {tabled ? (
+          <>
+            <span style={{ font: "500 12.5px var(--font-ui)", color: "var(--ink-3)" }}>Tabled, {backIn(s.tabled_until!, now)}.</span>
+            <Button size="sm" variant="ghost" disabled={busy != null} onClick={() => tableIt(false)}>{busy === "table" ? "Bringing back…" : "Bring back now"}</Button>
+          </>
+        ) : (
+          <>
+            <Button size="sm" variant="ghost" disabled={busy != null} onClick={() => tableIt(true)}>
+              {busy === "table" ? "Tabling…" : `Table for ${TABLE_HOURS}h`}
+            </Button>
+            <span style={{ font: "400 12px var(--font-ui)", color: "var(--ink-3)" }}>Comes back here on its own.</span>
+          </>
+        )}
+      </div>
       {problem && <div role="alert" style={{ font: "500 12.5px var(--font-ui)", color: "var(--danger-text)" }}>{problem}</div>}
     </div>
   );
 }
 
-function SubmissionRow({ s, now, stacked, onDecide }: { s: Submission; now: number; stacked: boolean; onDecide: DecideFn }) {
+function SubmissionRow({ s, now, stacked, acts }: { s: Submission; now: number; stacked: boolean; acts: Acts }) {
   const [showWords, setShowWords] = React.useState(false);
   return (
     <article
@@ -184,12 +222,12 @@ function SubmissionRow({ s, now, stacked, onDecide }: { s: Submission; now: numb
         )}
       </div>
       {/* No key: the typed note survives a decision and an Undo, so fixing a typo needs no retyping. */}
-      <DecisionPanel s={s} onDecide={onDecide} />
+      <DecisionPanel s={s} now={now} {...acts} />
     </article>
   );
 }
 
-function Group({ title, hint, rows, now, stacked, onDecide }: { title: string; hint?: string; rows: Submission[]; now: number; stacked: boolean; onDecide: DecideFn }) {
+function Group({ title, hint, rows, now, stacked, acts }: { title: string; hint?: string; rows: Submission[]; now: number; stacked: boolean; acts: Acts }) {
   if (!rows.length) return null;
   return (
     <section style={{ display: "grid", gap: 12 }}>
@@ -197,12 +235,13 @@ function Group({ title, hint, rows, now, stacked, onDecide }: { title: string; h
         <h2 style={{ margin: 0, font: "650 15px var(--font-ui)", color: "var(--ink)" }}>{title} <span style={{ color: "var(--ink-3)", fontWeight: 500, fontVariantNumeric: "tabular-nums" }}>{rows.length}</span></h2>
         {hint && <p style={{ margin: "4px 0 0", font: "400 12.5px/1.5 var(--font-ui)", color: "var(--ink-3)", maxWidth: "70ch" }}>{hint}</p>}
       </div>
-      {rows.map((s) => <SubmissionRow key={`${s.source}:${s.submission_id}`} s={s} now={now} stacked={stacked} onDecide={onDecide} />)}
+      {rows.map((s) => <SubmissionRow key={rowKey(s)} s={s} now={now} stacked={stacked} acts={acts} />)}
     </section>
   );
 }
 
-export function CreatorReview({ submissions, error, now, onDecide }: { submissions: Submission[] | null; error: string | null; now: number; onDecide: DecideFn }) {
+export function CreatorReview({ submissions, error, now, onDecide, onTable }: { submissions: Submission[] | null; error: string | null; now: number } & Acts) {
+  const acts: Acts = { onDecide, onTable };
   const [ref, width] = useElementWidth<HTMLDivElement>();
   // Three columns need about 760px of page; the sidebar takes part of the window, so measure the page itself.
   const stacked = width > 0 && width < 760;
@@ -216,14 +255,15 @@ export function CreatorReview({ submissions, error, now, onDecide }: { submissio
       {error && <ErrorBanner>{error}</ErrorBanner>}
       {q.to_review.length === 0 ? (
         <InfoWell>
-          Nothing waiting on you. New videos from Sideshift, Trybe and Kora show up here after each refresh{loaded ? ` (last one ${shortDate(loaded)} at ${new Date(loaded).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })})` : ""}.
+          {q.tabled.length ? `Nothing else waiting on you: ${q.tabled.length} tabled below.` : "Nothing waiting on you."} New videos from Sideshift, Trybe and Kora show up here within the hour{loaded ? ` (last one ${shortDate(loaded)} at ${new Date(loaded).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })})` : ""}.
         </InfoWell>
       ) : (
-        <Group title="To review" hint="Oldest first. Your choice is saved here, and nobody is told until you say go in Claude." rows={q.to_review} now={now} stacked={stacked} onDecide={onDecide} />
+        <Group title="To review" hint="Oldest first. Your choice is saved here, and nobody is told until you say go in Claude." rows={q.to_review} now={now} stacked={stacked} acts={acts} />
       )}
-      <Group title="Not sent yet" hint="Decided here, not on the platform yet. Ask Claude to send your reviews; it shows you each one first. Undo works until then." rows={q.to_send} now={now} stacked={stacked} onDecide={onDecide} />
-      <Group title="Couldn't send" rows={q.send_failed} now={now} stacked={stacked} onDecide={onDecide} />
-      <Group title="Done in the last two weeks" rows={q.done} now={now} stacked={stacked} onDecide={onDecide} />
+      <Group title="Tabled" hint={`Each one comes back to To review ${TABLE_HOURS} hours after you tabled it. You can still decide it here.`} rows={q.tabled} now={now} stacked={stacked} acts={acts} />
+      <Group title="Not sent yet" hint="Decided here, not on the platform yet. Ask Claude to send your reviews; it shows you each one first. Undo works until then." rows={q.to_send} now={now} stacked={stacked} acts={acts} />
+      <Group title="Couldn't send" rows={q.send_failed} now={now} stacked={stacked} acts={acts} />
+      <Group title="Done in the last two weeks" rows={q.done} now={now} stacked={stacked} acts={acts} />
     </div>
   );
 }

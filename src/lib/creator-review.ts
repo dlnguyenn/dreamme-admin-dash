@@ -42,6 +42,8 @@ export interface Submission {
   decided_at: string | null;
   sent_at: string | null;
   send_error: string | null;
+  /** Tabled by Dan until then: out of the queue, in the Tabled section. Missing before migration 0153. */
+  tabled_until?: string | null;
   loaded_at: string;
 }
 
@@ -78,8 +80,24 @@ export function checkDecision(s: Pick<Submission, "source" | "status" | "sent_at
   return null;
 }
 
+export const TABLE_HOURS = 24;
+
+/** True while Dan has tabled a video that still waits on him. A decision or a platform review ends it. */
+export function isTabled(s: Pick<Submission, "tabled_until">, now: number): boolean {
+  return !!s.tabled_until && Date.parse(s.tabled_until) > now;
+}
+
+/** Null when the video can be tabled (or brought back), else why not. */
+export function checkTable(s: Pick<Submission, "status" | "sent_at" | "decision">): string | null {
+  if (s.status !== "pending") return "This video was already reviewed on the platform.";
+  if (s.decision || s.sent_at) return "You already decided this one. Undo first to table it.";
+  return null;
+}
+
 export interface ReviewQueue {
   to_review: Submission[];
+  /** Waiting on Dan but tabled: back in to_review once tabled_until passes. Soonest back first. */
+  tabled: Submission[];
   to_send: Submission[];
   send_failed: Submission[];
   /** Sent from here, or closed on the platform, in the last `recentDays`. Newest first. */
@@ -89,17 +107,18 @@ export interface ReviewQueue {
 const at = (s: string | null, fallback: number) => (s ? Date.parse(s) : fallback);
 
 export function reviewQueue(subs: Submission[], now: number, recentDays = 14): ReviewQueue {
-  const out: ReviewQueue = { to_review: [], to_send: [], send_failed: [], done: [] };
+  const out: ReviewQueue = { to_review: [], tabled: [], to_send: [], send_failed: [], done: [] };
   const since = now - recentDays * 86_400_000;
   for (const s of subs) {
     const st = reviewState(s);
-    if (st === "to_review") out.to_review.push(s);
+    if (st === "to_review") (isTabled(s, now) ? out.tabled : out.to_review).push(s);
     else if (st === "to_send") out.to_send.push(s);
     else if (st === "send_failed") out.send_failed.push(s);
     else if (at(s.sent_at ?? s.decided_at ?? s.submitted_at, 0) >= since) out.done.push(s);
   }
   // Longest wait first in the queue; newest first in the history.
   out.to_review.sort((a, b) => at(a.submitted_at, Infinity) - at(b.submitted_at, Infinity) || a.creator_name.localeCompare(b.creator_name));
+  out.tabled.sort((a, b) => at(a.tabled_until ?? null, 0) - at(b.tabled_until ?? null, 0));
   out.to_send.sort((a, b) => at(a.decided_at, 0) - at(b.decided_at, 0));
   out.send_failed.sort((a, b) => at(a.decided_at, 0) - at(b.decided_at, 0));
   out.done.sort((a, b) => at(b.sent_at ?? b.decided_at ?? b.submitted_at, 0) - at(a.sent_at ?? a.decided_at ?? a.submitted_at, 0));
@@ -141,14 +160,14 @@ export function withDecisions(members: TeamMember[], subs: Submission[]): TeamMe
   });
 }
 
-/** "Version 2" when the platform numbers them and this isn't the first. */
 /** What the player box says when we have no copy of the video. Copies are made only for videos
- *  waiting on Dan, at the 8 AM / 8 PM refresh; decided ones are watched on the platform. */
+ *  waiting on Dan, by the hourly refresh; decided ones are watched on the platform. */
 export function noCopyText(s: Pick<Submission, "source" | "status">, platform: string): string {
-  if (s.status === "pending") return `This video shows up here after the next refresh (8 AM or 8 PM). Until then, watch it on ${platform}.`;
+  if (s.status === "pending") return `This video shows up here within the hour. Until then, watch it on ${platform}.`;
   return `Watch this one on ${platform}. Copies are kept only for videos waiting on you.`;
 }
 
+/** "Version 2" when the platform numbers them and this isn't the first. */
 export function versionLabel(s: Submission): string | null {
   if (s.version && s.version > 1) return `Version ${s.version}`;
   if (s.revises_id) return "New version";
