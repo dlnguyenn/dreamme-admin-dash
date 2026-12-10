@@ -64,23 +64,31 @@ export interface TeamActions {
   onNote: (m: TeamMember, note: string | null) => void;
 }
 
-function NoteInput({ m, onNote }: { m: TeamMember; onNote: TeamActions["onNote"] }) {
+function NoteBox({ m, onNote, rows }: { m: TeamMember; onNote: TeamActions["onNote"]; rows: number }) {
   const [text, setText] = React.useState(m.note ?? "");
   React.useEffect(() => setText(m.note ?? ""), [m.note]);
   return (
-    <input
+    <textarea
       value={text}
+      rows={rows}
       placeholder="Notes"
       onChange={(e) => setText(e.target.value)}
       onBlur={() => text.trim() !== (m.note ?? "") && onNote(m, text.trim() || null)}
-      onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
+      onKeyDown={(e) => (e.metaKey || e.ctrlKey) && e.key === "Enter" && (e.target as HTMLTextAreaElement).blur()}
       aria-label={`Notes for ${m.name}`}
-      style={{ width: "100%", boxSizing: "border-box", font: "400 13px var(--font-ui)", color: "var(--ink)", background: "var(--surface)", border: "1px solid var(--line)", borderRadius: 10, padding: "7px 10px" }}
+      style={{
+        display: "block", width: "100%", boxSizing: "border-box", flex: 1, resize: "vertical", minHeight: 40,
+        font: "400 13px/1.45 var(--font-ui)", color: "var(--ink)", background: "var(--surface)",
+        border: "1px solid var(--line)", borderRadius: 10, padding: "8px 10px",
+      }}
     />
   );
 }
 
-const COLS = "36px minmax(150px, 1.2fr) 150px minmax(0, 2fr) 150px";
+const TILE = 92;
+const TILE_GAP = 8;
+const MEDIA_W = TILE * 2 + TILE_GAP;
+const COLS = `${MEDIA_W}px minmax(0, 1fr) minmax(220px, 300px)`;
 
 function MemberRow({ m, now, first, stacked, act }: { m: TeamMember; now: number; first: boolean; stacked: boolean; act: TeamActions }) {
   const v = videosCell(m);
@@ -89,52 +97,73 @@ function MemberRow({ m, now, first, stacked, act }: { m: TeamMember; now: number
   const reviewing = (m.pending ?? 0) > 0;
   const meta = [label(m.source), m.team === "ugc" ? m.campaign : null].filter(Boolean).join(", ");
   const call = shortDate(m.call_at);
-  return (
-    <li
-      style={{
-        display: "grid", gridTemplateColumns: stacked ? "36px minmax(0, 1fr)" : COLS, gap: stacked ? "8px 12px" : 16,
-        alignItems: stacked ? "start" : "center", padding: stacked ? 16 : "14px 22px", borderTop: first ? "none" : "1px solid var(--line)",
-      }}
-    >
-      <InitialsAvatar name={m.name} hue={hueFromName(m.name)} size={36} />
-      <div style={{ minWidth: 0 }}>
+  const hasClips = clips.videos.length > 0 && !!card;
+  const media = hasClips ? (
+    <div style={{ display: "flex", gap: TILE_GAP }}>
+      {clips.videos.map((vid, i) => (
+        <VideoTile key={vid.video_url ?? vid.preview_url ?? i} v={vid} w={TILE} onOpen={() => act.onOpenVideo(card!, i, clips.applicant)} />
+      ))}
+    </div>
+  ) : (
+    <InitialsAvatar name={m.name} hue={hueFromName(m.name)} size={40} />
+  );
+  const facts = (
+    <div style={{ minWidth: 0, display: "flex", flexDirection: "column", gap: 10 }}>
+      <div>
         <div style={{ font: "650 15px var(--font-ui)", color: "var(--ink)", overflowWrap: "anywhere" }}>{m.name}</div>
         <div style={{ font: "500 12.5px var(--font-ui)", color: "var(--ink-3)", marginTop: 2 }}>
           {meta}{call ? `, call ${call}` : m.team === "paid" ? ", no call on record" : ""}
         </div>
       </div>
-      <div style={{ gridColumn: stacked ? 2 : undefined, minWidth: 0 }}>
-        <div style={{ font: "650 14px var(--font-ui)", color: v.main === "Not counted" || !m.signed_at ? "var(--ink-3)" : "var(--ink)", fontVariantNumeric: "tabular-nums" }}>{v.main}</div>
-        {v.sub && <div style={{ font: "500 12.5px var(--font-ui)", color: "var(--ink-3)", marginTop: 2 }}>{v.sub}</div>}
-      </div>
-      <div style={{ gridColumn: stacked ? 2 : undefined, minWidth: 0 }}>
+      <div>
         <div style={{ font: "500 14px/1.45 var(--font-ui)", color: "var(--ink)" }}>{statusLine(m, now)}</div>
-        {card?.notes && (
-          <div style={{ font: "400 13px/1.45 var(--font-ui)", color: "var(--ink-3)", marginTop: 3, overflowWrap: "anywhere" }}>From the call card: {card.notes}</div>
+        {v.main !== "0 sent" && (
+          <div style={{ font: "500 12.5px var(--font-ui)", color: "var(--ink-3)", marginTop: 2, fontVariantNumeric: "tabular-nums" }}>
+            {[v.main, v.sub].filter(Boolean).join(", ")}
+          </div>
         )}
       </div>
-      <div style={{ gridColumn: stacked ? 2 : undefined, justifySelf: stacked ? "start" : "end" }}>
-        {m.review_url && (
+      {m.review_url && (
+        <div>
           <Button variant={reviewing ? "primary" : undefined} onClick={() => window.open(m.review_url!, "_blank", "noopener")}>
             {reviewing ? "Review" : "Open"} in {label(m.source)}
           </Button>
-        )}
-      </div>
-      <div style={{ gridColumn: stacked ? 2 : "2 / -1", display: "flex", gap: 12, alignItems: "flex-start", flexWrap: stacked ? "wrap" : "nowrap", minWidth: 0 }}>
-        {clips.videos.length > 0 && card && (
-          <div style={{ display: "flex", gap: 8, flex: "none" }}>
-            {clips.videos.map((vid, i) => (
-              <VideoTile key={vid.video_url ?? vid.preview_url ?? i} v={vid} w={stacked ? 96 : 104} onOpen={() => act.onOpenVideo(card, i, clips.applicant)} />
-            ))}
-          </div>
-        )}
-        <div style={{ flex: "1 1 220px", minWidth: 0 }}>
-          <NoteInput m={m} onNote={act.onNote} />
-          {clips.videos.length === 0 && (
-            <div style={{ font: "400 12.5px var(--font-ui)", color: "var(--ink-3)", marginTop: 6 }}>No videos loaded for {m.name.split(" ")[0]} yet.</div>
-          )}
         </div>
-      </div>
+      )}
+    </div>
+  );
+  const notes = (
+    <div style={{ minWidth: 0, display: "flex", flexDirection: "column", gap: 6, alignSelf: "stretch" }}>
+      {card?.notes && (
+        <div style={{ font: "400 12.5px/1.45 var(--font-ui)", color: "var(--ink-2)", overflowWrap: "anywhere" }}>From the call: {card.notes}</div>
+      )}
+      <NoteBox m={m} onNote={act.onNote} rows={hasClips ? 4 : 2} />
+    </div>
+  );
+  return (
+    <li
+      style={{
+        display: "grid", gridTemplateColumns: stacked ? "minmax(0, 1fr)" : COLS, gap: stacked ? 12 : 20,
+        alignItems: "start", padding: stacked ? 16 : "16px 20px", borderTop: first ? "none" : "1px solid var(--line)",
+      }}
+    >
+      {stacked ? (
+        <>
+          <div style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
+            {hasClips ? media : null}
+            {hasClips ? null : media}
+            {!hasClips && <div style={{ flex: 1, minWidth: 0 }}>{facts}</div>}
+          </div>
+          {hasClips && facts}
+          {notes}
+        </>
+      ) : (
+        <>
+          <div style={{ width: MEDIA_W }}>{media}</div>
+          {facts}
+          {notes}
+        </>
+      )}
     </li>
   );
 }
