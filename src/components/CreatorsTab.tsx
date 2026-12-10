@@ -16,6 +16,7 @@ import { CreatorTeam } from "./CreatorTeam";
 import { Viewer } from "./CreatorViewer";
 import { reviewQueue, withDecisions, type Submission } from "@/lib/creator-review";
 import { markKey, type CreatorMark } from "@/lib/creator-ratings";
+import { rawsFor, type DriveFolder } from "@/lib/creator-raws";
 import type { MarkFor, SaveMark } from "./CreatorMark";
 import type { CreatorsView } from "@/lib/creator-tabs";
 import type { PipelineCreator } from "@/lib/creative-pipeline";
@@ -39,6 +40,8 @@ export function CreatorsTab({ initialView, onReviewCount }: { initialView?: Crea
   const [cards, setCards] = React.useState<PipelineCreator[] | null>(null);
   // Dan's rating and note per creator, shared by both views so one change shows everywhere at once.
   const [marks, setMarks] = React.useState<Map<string, CreatorMark>>(() => new Map());
+  // Raw-clip folders in Drive. null until loaded, or when the load fails: the cards then say "not checked".
+  const [raws, setRaws] = React.useState<{ folders: DriveFolder[]; checked_at: string | null } | null>(null);
   const [viewer, setViewer] = React.useState<{ id: string; index: number; applicant?: boolean } | null>(null);
   const toast = useToast();
 
@@ -59,6 +62,9 @@ export function CreatorsTab({ initialView, onReviewCount }: { initialView?: Crea
     // Team rows take their two clips from the creator's pipeline card.
     getJson("/api/creative-pipeline", (j) => j.creators as PipelineCreator[]).then(setCards).catch(() => setCards([]));
     // Fails soft: without it the views still work, just with no ratings showing.
+    getJson("/api/creator-raws", (j) => ({ folders: j.folders as DriveFolder[], checked_at: (j.checked_at as string | null) ?? null }))
+      .then(setRaws)
+      .catch((e) => console.error("creator-raws load failed", e));
     getJson("/api/creator-ratings", (j) => j.marks as CreatorMark[])
       .then((rows) => setMarks(new Map(rows.map((r) => [markKey(r.source, r.member_id), r]))))
       .catch((e) => console.error("creator-ratings load failed", e));
@@ -141,7 +147,7 @@ export function CreatorsTab({ initialView, onReviewCount }: { initialView?: Crea
           }}
         />
       ) : (
-        <CreatorReview submissions={subs} error={subsError} now={now} onDecide={decide} onTable={tableIt} markFor={markFor} onMark={saveMark} />
+        <CreatorReview submissions={subs} error={subsError} now={now} onDecide={decide} onTable={tableIt} markFor={markFor} onMark={saveMark} rawsOf={(s) => rawsFor(s, raws?.folders ?? null, raws?.checked_at ?? null, now)} />
       )}
       {open && viewer && (
         <Viewer creator={open} index={viewer.index} onClose={() => setViewer(null)} onIndex={(i) => setViewer({ ...viewer, index: i })} />
