@@ -10,6 +10,7 @@
 import * as React from "react";
 import { Card, ErrorBanner, InfoWell } from "../porcelain";
 import type { RosterRef } from "@/lib/creator-tracker";
+import { accountLabel } from "@/lib/creator-watch";
 import type { WatchPayload, WatchVideo } from "@/lib/creator-watch-data";
 import { fmtCompact, relTime } from "./shared";
 
@@ -142,7 +143,8 @@ const firstLine = (s: string | null) => (s ? s.split("\n")[0].trim().slice(0, 16
 
 function Candidate({ v, busy, onAnswer, isMobile }: { v: WatchVideo; busy: string | null; onAnswer: (v: WatchVideo, s: "ours" | "not_ours") => void; isMobile: boolean }) {
   const [broken, setBroken] = React.useState(false);
-  const meta = [`@${v.handle}`, v.creator_name, v.posted_at ? day(v.posted_at) : null, v.views != null ? `${fmtCompact(v.views)} views` : null].filter(Boolean).join(" · ");
+  const isFb = v.platform === "facebook";
+  const meta = [isFb ? "Facebook" : `@${v.handle}`, v.creator_name, v.posted_at ? day(v.posted_at) : null, v.views != null ? `${fmtCompact(v.views)} views` : null].filter(Boolean).join(" · ");
   const buttons = (
     <div style={{ display: "flex", gap: 8, flexShrink: 0 }}>
       <button style={primary} disabled={busy != null} onClick={() => onAnswer(v, "ours")}>
@@ -155,7 +157,7 @@ function Candidate({ v, busy, onAnswer, isMobile }: { v: WatchVideo; busy: strin
   );
   return (
     <li style={{ display: "grid", gridTemplateColumns: isMobile ? "52px minmax(0, 1fr)" : "60px minmax(0, 1fr) auto", gap: 12, alignItems: "center" }}>
-      <a href={v.url} target="_blank" rel="noreferrer" title="Open on TikTok" style={{ display: "block", aspectRatio: "9 / 16", borderRadius: 8, overflow: "hidden", background: "var(--surface-2)" }}>
+      <a href={v.url} target="_blank" rel="noreferrer" title={isFb ? "Open on Facebook" : "Open on TikTok"} style={{ display: "block", aspectRatio: "9 / 16", borderRadius: 8, overflow: "hidden", background: "var(--surface-2)" }}>
         {v.thumbnail_url && !broken && (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={v.thumbnail_url} alt="" loading="lazy" onError={() => setBroken(true)} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
@@ -215,7 +217,7 @@ function Accounts({
         <div style={{ ...small, color: "var(--ink-2)" }}>
           {watch.accounts.length === 0
             ? "Not watching any accounts."
-            : `Watching ${watch.accounts.map((a) => `@${a.handle} (${a.creator_name})`).join(", ")}`}
+            : `Watching ${watch.accounts.map((a) => `${accountLabel(a)} (${a.creator_name})`).join(", ")}`}
         </div>
         <button style={textButton} onClick={() => setOpen(!open)} aria-expanded={open}>
           {open ? "Done" : "Change accounts"}
@@ -228,7 +230,7 @@ function Accounts({
               {watch.accounts.map((a) => (
                 <li key={a.id} style={{ display: "flex", alignItems: "center", gap: 10 }}>
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ font: "500 13px var(--font-ui)", color: "var(--ink)" }}>TikTok @{a.handle} · {a.creator_name}</div>
+                    <div style={{ font: "500 13px var(--font-ui)", color: "var(--ink)" }}>{accountLabel(a)} · {a.creator_name}</div>
                     <div style={small}>
                       Videos since {day(a.start_at)}
                       {a.last_error ? ` · last check failed: ${a.last_error}` : ""}
@@ -242,7 +244,7 @@ function Accounts({
             </ul>
           )}
           <form onSubmit={add} style={{ display: "grid", gridTemplateColumns: isMobile ? "minmax(0, 1fr)" : "minmax(0, 1fr) minmax(0, 1fr) auto", gap: 8, marginTop: 12 }}>
-            <input aria-label="TikTok handle" placeholder="TikTok @handle" value={handle} onChange={(e) => setHandle(e.target.value)} style={field} />
+            <input aria-label="TikTok handle or Facebook link" placeholder="TikTok @handle or Facebook profile link" value={handle} onChange={(e) => setHandle(e.target.value)} style={field} />
             <select aria-label="Whose account" value={who} onChange={(e) => setWho(e.target.value)} style={field}>
               <option value="">Whose account?</option>
               {pickList.map((p) => (

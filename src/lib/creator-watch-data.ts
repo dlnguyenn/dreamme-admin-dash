@@ -15,17 +15,21 @@ import { addManualPost, TrackerInputError } from "@/lib/creator-tracker-data";
 import { MissingTableError, mapLimit, sbAll, sbDelete, sbGet, sbInsertIgnore, sbPatch } from "@/lib/revenue-plan/db";
 import {
   MAX_TRANSCRIPTS,
+  accountLabel,
   easternDay,
+  fbFeedVideo,
+  feedVideo,
   likelyOurs,
-  normalizeHandle,
   pageBudget,
-  planPage,
+  planVideos,
   recentDecisions,
   sortPending,
   startOfEasternDay,
   UNDO_DAYS,
+  type FbReel,
   type FeedItem,
   type FeedVideo,
+  watchTarget,
   type WatchAccountRow,
   type WatchStatus,
   type WatchVideoRow,
@@ -43,14 +47,14 @@ export interface WatchIO {
   listAccounts(): Promise<WatchAccountRow[]>;
   /** Every stored video of an account, any status. */
   storedVideos(accountId: string): Promise<Pick<WatchVideoRow, "video_id" | "status" | "transcript_checked_at" | "caption" | "url" | "is_photo">[]>;
-  /** One page of the account's newest-first feed (1 ScrapeCreators credit). */
-  fetchFeed(handle: string, cursor: string | null): Promise<{ items: FeedItem[]; hasMore: boolean; cursor: string | null }>;
+  /** One page of the account's newest-first feed, read into FeedVideo (1 ScrapeCreators credit). */
+  fetchFeed(account: WatchAccountRow, cursor: string | null): Promise<{ videos: (FeedVideo | null)[]; hasMore: boolean; cursor: string | null }>;
   /** A video's transcript (1 credit when there is one, 0 when not). */
-  fetchTranscript(url: string): Promise<{ text: string | null; note: string | null }>;
+  fetchTranscript(url: string, platform: string): Promise<{ text: string | null; note: string | null }>;
   /** Insert new videos; a video already stored is skipped, never overwritten. */
   insertVideos(rows: Record<string, unknown>[]): Promise<void>;
   /** PATCH one video by its platform id, only while it is still pending. */
-  patchPendingVideo(videoId: string, fields: Record<string, unknown>): Promise<void>;
+  patchPendingVideo(videoId: string, fields: Record<string, unknown>, platform: string): Promise<void>;
   patchAccount(id: string, fields: Record<string, unknown>): Promise<void>;
 }
 
@@ -78,15 +82,16 @@ export async function pullWatchedAccounts(io: WatchIO, now = Date.now(), budgetM
   const out: PullResult = { accounts: 0, pages: 0, found: 0, transcripts: 0, flagged: 0, errors: [] };
   const accounts = await io.listAccounts();
   out.accounts = accounts.length;
-  const queue: { handle: string; videoId: string; url: string; caption: string | null }[] = [];
+  const queue: { platform: string; videoId: string; url: string; caption: string | null }[] = [];
 
   for (const acc of accounts) {
+    const label = accountLabel(acc);
     try {
       const stored = await io.storedVideos(acc.id);
       const storedIds = new Set(stored.map((s) => s.video_id));
       const taken = new Set<string>();
       // Left over from an earlier run's transcript cap.
-      for (const s of stored) if (s.status === "pending" && !s.transcript_checked_at && !s.is_photo) queue.push({ handle: acc.handle, videoId: s.video_id, url: s.url, caption: s.caption });
+      for (const s of stored) if (s.status === "pending" && !s.transcript_checked_at && !s.is_photo) queue.push({ platform: acc.platform, videoId: s.video_id, url: s.url, caption: s.caption });
 
       const fresh: FeedVideo[] = [];
       const known: FeedVideo[] = [];
@@ -94,9 +99,9 @@ export async function pullWatchedAccounts(io: WatchIO, now = Date.now(), budgetM
       let reachedEnd = false;
       const budget = pageBudget(stored.length, acc.last_checked_at, now);
       for (let page = 0; page < budget; page++) {
-        const feed = await io.fetchFeed(acc.handle, cursor);
+        const feed = await io.fetchFeed(acc, cursor);
         out.pages++;
-        const plan = planPage(feed.items, acc.handle, acc.start_at, storedIds, taken);
+        const plan = planVideos(feed.videos, acc.start_at, storedIds, taken);
         fresh.push(...plan.fresh);
         known.push(...plan.known);
         if (plan.done || !feed.hasMore || !feed.cursor) {
@@ -108,7 +113,7 @@ export async function pullWatchedAccounts(io: WatchIO, now = Date.now(), budgetM
       // Ran out of pages before reaching a stored video or the start date: older
       // videos in between will never be asked about. Say so rather than hide it.
       const gap = reachedEnd ? null : `read ${budget} pages without reaching the last stored video or the start date; older videos were skipped`;
-      if (gap) out.errors.push(`@${acc.handle}: ${gap}`);
+      if (gap) out.errors.push(`${label}: ${gap}`);
 
       const nowIso = new Date(now).toISOString();
       await io.insertVideos(
@@ -116,7 +121,7 @@ export async function pullWatchedAccounts(io: WatchIO, now = Date.now(), budgetM
           const hint = likelyOurs(v.caption, null);
           return {
             account_id: acc.id,
-            platform: "tiktok",
+            platform: acc.platform,
             video_id: v.videoId,
             url: v.url,
             caption: v.caption,
@@ -134,20 +139,20 @@ export async function pullWatchedAccounts(io: WatchIO, now = Date.now(), budgetM
         }),
       );
       out.found += fresh.length;
-      for (const v of fresh) if (!v.isPhoto) queue.push({ handle: acc.handle, videoId: v.videoId, url: v.url, caption: v.caption });
+      for (const v of fresh) if (!v.isPhoto) queue.push({ platform: acc.platform, videoId: v.videoId, url: v.url, caption: v.caption });
 
       // Same call, so fresher numbers and covers for videos still waiting for an answer.
       for (const v of known) {
         try {
-          await io.patchPendingVideo(v.videoId, { views: v.views, ...(v.thumbnail ? { thumbnail_url: v.thumbnail } : {}) });
+          await io.patchPendingVideo(v.videoId, { views: v.views, ...(v.thumbnail ? { thumbnail_url: v.thumbnail } : {}) }, acc.platform);
         } catch (e) {
-          out.errors.push(`@${acc.handle} ${v.videoId}: ${(e as Error).message.slice(0, 120)}`);
+          out.errors.push(`${label} ${v.videoId}: ${(e as Error).message.slice(0, 120)}`);
         }
       }
       await io.patchAccount(acc.id, { last_checked_at: nowIso, last_error: gap });
     } catch (e) {
       const msg = (e as Error).message.slice(0, 200);
-      out.errors.push(`@${acc.handle}: ${msg}`);
+      out.errors.push(`${label}: ${msg}`);
       try {
         await io.patchAccount(acc.id, { last_checked_at: new Date(now).toISOString(), last_error: msg });
       } catch {
@@ -163,7 +168,7 @@ export async function pullWatchedAccounts(io: WatchIO, now = Date.now(), budgetM
     if (Date.now() - started > budgetMs) return;
     let fields: Record<string, unknown>;
     try {
-      const t = await io.fetchTranscript(q.url);
+      const t = await io.fetchTranscript(q.url, q.platform);
       out.transcripts++;
       const hint = likelyOurs(q.caption, t.text);
       if (hint.likely) out.flagged++;
@@ -174,7 +179,7 @@ export async function pullWatchedAccounts(io: WatchIO, now = Date.now(), budgetM
       fields = { transcript_note: `Transcript could not be read: ${msg}` };
     }
     try {
-      await io.patchPendingVideo(q.videoId, { ...fields, transcript_checked_at: new Date(now).toISOString() });
+      await io.patchPendingVideo(q.videoId, { ...fields, transcript_checked_at: new Date(now).toISOString() }, q.platform);
     } catch (e) {
       out.errors.push(`save transcript ${q.videoId}: ${(e as Error).message.slice(0, 120)}`);
     }
@@ -277,22 +282,25 @@ export async function loadWatch(now = Date.now()): Promise<WatchPayload> {
 // Watched accounts
 
 export async function addWatchAccount(input: { handle: string; creatorId: string | null; creatorName: string; startDay?: string }, now = Date.now()): Promise<WatchAccountRow> {
-  const handle = normalizeHandle(input.handle);
-  if (!handle) throw new WatchInputError("That is not a TikTok handle");
+  const target = watchTarget(input.handle);
+  if (!target) throw new WatchInputError("That is not a TikTok handle or a Facebook profile or Page link");
+  const { platform, handle } = target;
+  const label = accountLabel(target);
   const name = input.creatorName.trim();
   if (!name) throw new WatchInputError("Pick whose account it is");
   const creatorId = input.creatorId && !input.creatorId.startsWith("name:") ? input.creatorId : null;
   try {
-    const [existing] = await sbGet<WatchAccountRow[]>("internal", `creator_watch_accounts?select=${ACCOUNT_COLS}&platform=eq.tiktok&handle=eq.${encodeURIComponent(handle)}&limit=1`);
+    const one = `creator_watch_accounts?select=${ACCOUNT_COLS}&platform=eq.${platform}&handle=eq.${encodeURIComponent(handle)}&limit=1`;
+    const [existing] = await sbGet<WatchAccountRow[]>("internal", one);
     if (existing) {
-      if (existing.active) throw new WatchInputError(`@${handle} is already watched`);
+      if (existing.active) throw new WatchInputError(`${label} is already watched`);
       // Back on: answers given before are kept, and their videos are never asked about again.
       await sbPatch(`creator_watch_accounts?id=eq.${existing.id}`, { active: true, creator_id: creatorId, creator_name: name });
     } else {
       const startAt = startOfEasternDay(input.startDay ?? easternDay(now));
-      await sbInsertIgnore("creator_watch_accounts", [{ creator_id: creatorId, creator_name: name, platform: "tiktok", handle, start_at: startAt }], "platform,handle");
+      await sbInsertIgnore("creator_watch_accounts", [{ creator_id: creatorId, creator_name: name, platform, handle, start_at: startAt }], "platform,handle");
     }
-    const [saved] = await sbGet<WatchAccountRow[]>("internal", `creator_watch_accounts?select=${ACCOUNT_COLS}&platform=eq.tiktok&handle=eq.${encodeURIComponent(handle)}&limit=1`);
+    const [saved] = await sbGet<WatchAccountRow[]>("internal", one);
     return saved;
   } catch (e) {
     if (e instanceof MissingTableError) throw new WatchInputError("Watching accounts needs migration 0152 to run first");
@@ -325,16 +333,26 @@ export const liveWatchIO: WatchIO = {
   // Paged: PostgREST hands back at most 1000 rows a request.
   storedVideos: (accountId) =>
     sbAll("internal", `creator_watch_videos?select=video_id,status,transcript_checked_at,caption,url,is_photo&account_id=eq.${accountId}&order=id.asc`),
-  async fetchFeed(handle, cursor) {
-    const params: Record<string, string> = { handle, sort_by: "latest" };
+  async fetchFeed(acc, cursor) {
+    if (acc.platform === "facebook") {
+      // Public reels only. The next page needs both next_page_id and cursor; they travel together as JSON.
+      const params: Record<string, string> = { url: acc.handle };
+      if (cursor) Object.assign(params, JSON.parse(cursor) as Record<string, string>);
+      const res = await sc("/v1/facebook/profile/reels", params);
+      if (!res.ok) throw new Error(`ScrapeCreators Facebook reels ${res.status}: ${(await res.text()).slice(0, 160)}`);
+      const d = (await res.json()) as { reels?: FbReel[]; next_page_id?: string | null; cursor?: string | null };
+      const next = d.next_page_id && d.cursor ? JSON.stringify({ next_page_id: d.next_page_id, cursor: d.cursor }) : null;
+      return { videos: (d.reels ?? []).map(fbFeedVideo), hasMore: !!next, cursor: next };
+    }
+    const params: Record<string, string> = { handle: acc.handle, sort_by: "latest" };
     if (cursor) params.max_cursor = cursor;
     const res = await sc("/v3/tiktok/profile/videos", params);
     if (!res.ok) throw new Error(`ScrapeCreators profile ${res.status}: ${(await res.text()).slice(0, 160)}`);
     const d = (await res.json()) as { aweme_list?: FeedItem[]; has_more?: boolean | number; max_cursor?: number | string };
-    return { items: d.aweme_list ?? [], hasMore: !!d.has_more, cursor: d.max_cursor != null ? String(d.max_cursor) : null };
+    return { videos: (d.aweme_list ?? []).map((a) => feedVideo(a, acc.handle)), hasMore: !!d.has_more, cursor: d.max_cursor != null ? String(d.max_cursor) : null };
   },
-  async fetchTranscript(url) {
-    const res = await sc("/v1/tiktok/video/transcript", { url });
+  async fetchTranscript(url, platform) {
+    const res = await sc(platform === "facebook" ? "/v1/facebook/post/transcript" : "/v1/tiktok/video/transcript", { url });
     if (!res.ok) {
       const body = (await res.text()).slice(0, 160);
       // ScrapeCreators charges nothing and answers 4xx when a video has no captions.
@@ -345,8 +363,8 @@ export const liveWatchIO: WatchIO = {
     return { text: d.transcript?.trim() || null, note: d.transcript ? null : "No speech captions on this video" };
   },
   insertVideos: (rows) => sbInsertIgnore("creator_watch_videos", rows, "platform,video_id"),
-  async patchPendingVideo(videoId, fields) {
-    await sbPatch(`creator_watch_videos?platform=eq.tiktok&video_id=eq.${encodeURIComponent(videoId)}&status=eq.pending`, fields);
+  async patchPendingVideo(videoId, fields, platform) {
+    await sbPatch(`creator_watch_videos?platform=eq.${platform}&video_id=eq.${encodeURIComponent(videoId)}&status=eq.pending`, fields);
   },
   async patchAccount(id, fields) {
     await sbPatch(`creator_watch_accounts?id=eq.${id}`, fields);
