@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkDecision, noCopyText, reviewQueue, reviewState, versionLabel, withDecisions, type Submission } from "@/lib/creator-review";
+import { checkDecision, checkTable, isTabled, noCopyText, reviewQueue, reviewState, versionLabel, withDecisions, type Submission } from "@/lib/creator-review";
 import { resolveTabLink } from "@/lib/creator-tabs";
 import { teamGroup, type TeamMember } from "@/lib/creator-team";
 
@@ -8,7 +8,7 @@ const sub = (p: Partial<Submission>): Submission => ({
   source: "trybe", submission_id: "s1", member_id: "c1", team: "paid", creator_name: "Test Creator", campaign: null,
   title: null, creator_note: null, status: "pending", version: null, revises_id: null, submitted_at: "2026-01-08T12:00:00Z",
   video_url: "https://example.com/v.mp4", poster_url: null, trimmed: false, transcript: null, review_url: null,
-  decision: null, decision_note: null, decided_at: null, sent_at: null, send_error: null, loaded_at: "2026-01-10T08:00:00Z", ...p,
+  decision: null, decision_note: null, decided_at: null, sent_at: null, send_error: null, tabled_until: null, loaded_at: "2026-01-10T08:00:00Z", ...p,
 });
 const member = (p: Partial<TeamMember>): TeamMember => ({
   source: "trybe", member_id: "c1", team: "paid", name: "Test Creator", campaign: null, pipeline_id: null,
@@ -112,11 +112,50 @@ describe("resolveTabLink", () => {
 describe("noCopyText", () => {
   it("tells Dan when a waiting video will show up", () => {
     const t = noCopyText({ source: "kora", status: "pending" }, "Kora");
-    expect(t).toContain("next refresh");
+    expect(t).toContain("within the hour");
     expect(t).toContain("watch it on Kora");
     expect(t).not.toMatch(/No copy saved yet/);
   });
   it("sends decided videos to the platform", () => {
     expect(noCopyText({ source: "sideshift", status: "approved" }, "Sideshift")).toMatch(/^Watch this one on Sideshift\./);
+  });
+});
+
+describe("tabling", () => {
+  const later = new Date(NOW + 5 * 3_600_000).toISOString();
+  it("moves a tabled video out of To review and back once the time passes", () => {
+    const s = sub({ tabled_until: later });
+    expect(reviewQueue([s], NOW).to_review).toHaveLength(0);
+    expect(reviewQueue([s], NOW).tabled).toHaveLength(1);
+    const back = reviewQueue([s], Date.parse(later) + 1);
+    expect(back.tabled).toHaveLength(0);
+    expect(back.to_review).toHaveLength(1);
+  });
+  it("reads a row from before the migration as not tabled", () => {
+    const s = sub({});
+    delete (s as Partial<Submission>).tabled_until;
+    expect(isTabled(s, NOW)).toBe(false);
+    expect(reviewQueue([s], NOW).to_review).toHaveLength(1);
+  });
+  it("lets a decision or a platform review win over a table", () => {
+    const q = reviewQueue([
+      sub({ submission_id: "a", tabled_until: later, decision: "approve", decided_at: "2026-01-10T11:00:00Z" }),
+      sub({ submission_id: "b", tabled_until: later, status: "approved" }),
+    ], NOW);
+    expect(q.tabled).toHaveLength(0);
+    expect(q.to_send.map((x) => x.submission_id)).toEqual(["a"]);
+    expect(q.done.map((x) => x.submission_id)).toEqual(["b"]);
+  });
+  it("puts the soonest back first", () => {
+    const q = reviewQueue([
+      sub({ submission_id: "late", tabled_until: new Date(NOW + 20 * 3_600_000).toISOString() }),
+      sub({ submission_id: "soon", tabled_until: later }),
+    ], NOW);
+    expect(q.tabled.map((x) => x.submission_id)).toEqual(["soon", "late"]);
+  });
+  it("only tables videos still waiting on Dan", () => {
+    expect(checkTable(sub({}))).toBeNull();
+    expect(checkTable(sub({ decision: "approve" }))).toMatch(/Undo first/);
+    expect(checkTable(sub({ status: "rejected" }))).toMatch(/already reviewed/);
   });
 });
