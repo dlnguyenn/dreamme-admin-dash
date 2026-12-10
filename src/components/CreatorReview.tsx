@@ -12,6 +12,7 @@ import { Button } from "./ui";
 import { ErrorBanner, InfoWell, InitialsAvatar, hueFromName } from "./porcelain";
 import { linkStyle, SOURCE_LABEL } from "./creator-parts";
 import { PrivateNote, RatingSelect, type MarkFor, type SaveMark } from "./CreatorMark";
+import type { RawsState } from "@/lib/creator-raws";
 import { useElementWidth } from "@/lib/useElementWidth";
 import {
   DECIDED_LABEL, DECISION_LABEL, NOTE_MAX, SOURCE_DECISIONS, TABLE_HOURS, checkDecision, isTabled, noCopyText, reviewQueue, reviewState, versionLabel,
@@ -27,7 +28,33 @@ const DECIDED_COLOR: Record<Decision, string> = { approve: "var(--success-text)"
 
 export type DecideFn = (s: Submission, decision: Decision | null, note: string | null) => Promise<string | null>;
 export type TableFn = (s: Submission, on: boolean) => Promise<string | null>;
-interface Acts { onDecide: DecideFn; onTable: TableFn; markFor: MarkFor; onMark: SaveMark }
+interface Acts { onDecide: DecideFn; onTable: TableFn; markFor: MarkFor; onMark: SaveMark; rawsOf: (s: Submission) => RawsState | null }
+
+const dayMonth = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+
+/** Raw clips the creator uploaded from the brief, as the hourly task last read Drive. See src/lib/creator-raws.ts. */
+function RawsLine({ s, raws }: { s: Submission; raws: RawsState | null }) {
+  if (!raws) return null;
+  const text = { font: "500 12.5px/1.5 var(--font-ui)", fontVariantNumeric: "tabular-nums" as const };
+  const brief = `${s.creator_name} (${s.source === "sideshift" ? "SideShift" : label(s.source)})`;
+  if (raws.state === "found") {
+    return (
+      <div style={{ ...text, color: "var(--ink-2)" }}>
+        Raws in Drive: {raws.files} {raws.files === 1 ? "file" : "files"}{raws.latest ? `, latest ${dayMonth(raws.latest)}` : ""}.{" "}
+        <a href={raws.url} target="_blank" rel="noreferrer" style={linkStyle}>Open folder</a>
+      </div>
+    );
+  }
+  if (raws.state === "none") return <div style={{ ...text, color: "var(--ink-3)" }}>No raws in Drive yet.</div>;
+  if (raws.state === "unchecked") return <div style={{ ...text, color: "var(--ink-3)" }}>Raws in Drive: not checked in the last few hours.</div>;
+  return (
+    <div style={{ ...text, color: "var(--warning-text)", maxWidth: "62ch" }}>
+      No Drive folder named &ldquo;{brief}&rdquo;. Closest is &ldquo;{raws.closest}&rdquo; ({raws.files} {raws.files === 1 ? "file" : "files"}).{" "}
+      <a href={raws.url} target="_blank" rel="noreferrer" style={linkStyle}>Open it</a>
+      <div style={{ color: "var(--ink-3)", fontWeight: 400 }}>If it&apos;s {firstName(s.creator_name)}&apos;s, rename it to match. Later uploads still land there.</div>
+    </div>
+  );
+}
 
 // Notes Dan has typed, by video. A tabled video moves to another section and its panel remounts; this keeps the words.
 const drafts = new Map<string, string>();
@@ -212,6 +239,7 @@ function SubmissionRow({ s, now, stacked, acts }: { s: Submission; now: number; 
           </div>
         )}
         {s.trimmed && <div style={{ font: "400 12.5px var(--font-ui)", color: "var(--warning-text)" }}>This copy is cut short. Watch the full video on {label(s.source)} before approving.</div>}
+        <RawsLine s={s} raws={acts.rawsOf(s)} />
         {/* Dan's own note on the creator. Kept out of the decision panel, whose note goes to the creator. */}
         <div style={{ maxWidth: "62ch", marginTop: 2 }}>
           <PrivateNote name={s.creator_name} note={mark?.note ?? null} onNote={(n) => acts.onMark(s.source, s.member_id, { note: n })} label={`Your notes on ${firstName(s.creator_name)}, only you see these`} placeholder="Add a note" />
@@ -247,8 +275,8 @@ function Group({ title, hint, rows, now, stacked, acts }: { title: string; hint?
   );
 }
 
-export function CreatorReview({ submissions, error, now, onDecide, onTable, markFor, onMark }: { submissions: Submission[] | null; error: string | null; now: number } & Acts) {
-  const acts: Acts = { onDecide, onTable, markFor, onMark };
+export function CreatorReview({ submissions, error, now, onDecide, onTable, markFor, onMark, rawsOf }: { submissions: Submission[] | null; error: string | null; now: number } & Acts) {
+  const acts: Acts = { onDecide, onTable, markFor, onMark, rawsOf };
   const [ref, width] = useElementWidth<HTMLDivElement>();
   // Three columns need about 760px of page; the sidebar takes part of the window, so measure the page itself.
   const stacked = width > 0 && width < 760;
