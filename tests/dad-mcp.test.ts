@@ -10,6 +10,12 @@ describe("DAD MCP tools", () => {
     expect(new Set(names).size).toBe(names.length);
   });
 
+  it("reads the vault through knowledge_search and knowledge_page", () => {
+    const names = DAD_TOOLS.map((t) => t.name);
+    expect(names).toContain("knowledge_search");
+    expect(names).toContain("knowledge_page");
+  });
+
   it("still finds every analyst tool it names", () => {
     const names = DAD_TOOLS.map((t) => t.name);
     for (const n of GROWTH_READ_TOOLS) expect(names).toContain(n);
