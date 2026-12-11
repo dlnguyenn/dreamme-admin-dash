@@ -88,8 +88,8 @@ export async function loadPerformanceInputs(now = Date.now()): Promise<Performan
   return { posts, stats, pipeline: pipeline ?? [], asOf };
 }
 
-export async function loadCreatorPerformance(now = Date.now()): Promise<CreatorPerformancePayload> {
-  const { posts, stats, pipeline, asOf } = await loadPerformanceInputs(now);
+export async function loadCreatorPerformance(now = Date.now(), preloaded?: PerformanceInputs): Promise<CreatorPerformancePayload> {
+  const { posts, stats, pipeline, asOf } = preloaded ?? (await loadPerformanceInputs(now));
   const snapshots = await loadSnapshots(trendPostIds(posts, now), now);
   return {
     creators: buildCreators({ now, posts, stats: stats ?? [], pipeline, snapshots }),

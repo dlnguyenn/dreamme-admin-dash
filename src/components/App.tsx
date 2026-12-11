@@ -466,7 +466,7 @@ export function App() {
       ? <CreatorPipeline onInboxCount={setCreatorWaiting} initialView={viewFor("creator-pipeline") as PipelineView | null} />
       : <ComingSoon item={currentItem} />;
   } else if (current === "creator-performance") {
-    screen = role === "admin" ? <CreatorPerformance /> : <ComingSoon item={currentItem} />;
+    screen = role === "admin" ? <CreatorPerformance onNavigate={setCurrent} /> : <ComingSoon item={currentItem} />;
   } else if (current === "reviews") {
     screen = role === "admin" ? <StoreReviews isAdmin /> : <ComingSoon item={currentItem} />;
   } else if (current === "support") {
