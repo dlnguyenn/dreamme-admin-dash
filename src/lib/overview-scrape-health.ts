@@ -9,6 +9,11 @@
  * ever an issue let me know in the DAD overview".
  *
  * Rules (pure, tested in tests/overview-scrape-health.test.ts):
+ *  - failing now: Outlier saved an error on the brand (`last_scrape_error_at`)
+ *    after its last good scrape. ScrapeCreators running out of credits
+ *    (HTTP 402) gets one alert for all brands that says to top up; any other
+ *    failure gets one per brand with the error. Shown the same day, instead
+ *    of waiting 36h for "stale" (Dec 11: credits ran out, nobody knew).
  *  - stale: `competitor_brands.last_scraped_at` older than 36h (or never).
  *    Keyed on the scrape time, not the newest ad row, because a page with no
  *    live ads (glowise) keeps an old newest row while scraping fine.
@@ -33,6 +38,10 @@ export interface BrandScrapeInput {
   pageId: string;
   name: string;
   lastScrapedAt: string | null;
+  /** Outlier's note on the newest failed pull for this brand (columns added
+   *  2026-12-11). Failing now = lastErrorAt newer than lastScrapedAt. */
+  lastError?: string | null;
+  lastErrorAt?: string | null;
   /** Live ads (`is_active`) in competitor_ads. */
   live: number;
   /** Live ads saved with no video or image. */
@@ -49,12 +58,57 @@ export interface BrandScrapeInput {
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 const LINK = { tab: "competitor-ads", label: "Competitor ads" } as const;
 
+/** The brand's newest pull failed after its last good one. */
+export function failingNow(b: Pick<BrandScrapeInput, "lastScrapedAt" | "lastErrorAt">): boolean {
+  if (!b.lastErrorAt) return false;
+  return !b.lastScrapedAt || Date.parse(b.lastErrorAt) > Date.parse(b.lastScrapedAt);
+}
+
+/** ScrapeCreators' "out of credits" answer (HTTP 402). */
+export const OUT_OF_CREDITS = /\b402\b|out of credits/i;
+
+const shortTime = (iso: string) =>
+  new Date(iso).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "UTC" }) + " UTC";
+
 export function buildScrapeHealthAlerts(now: Date, brands: BrandScrapeInput[]): UrgentAlert[] {
   const out: UrgentAlert[] = [];
+
+  // 0. Pulls that are failing right now, with the reason.
+  const failing = brands.filter(failingNow);
+  const credits = failing.filter((b) => OUT_OF_CREDITS.test(b.lastError ?? ""));
+  if (credits.length) {
+    const since = credits.map((b) => b.lastErrorAt as string).sort()[0];
+    out.push({
+      id: "scrape:sc-credits",
+      fingerprint: since.slice(0, 10),
+      level: "critical",
+      title: "ScrapeCreators is out of credits, so competitor ads aren't being scraped",
+      detail:
+        `Top up ScrapeCreators, then re-run the scrape. Failing since ${shortTime(since)} for ` +
+        `${credits.map((b) => b.name).join(", ")}.` +
+        (credits.some((b) => /apify:[^|]*\b401\b/i.test(b.lastError ?? ""))
+          ? " The Apify backup failed too: Apify rejects its key."
+          : ""),
+      link: LINK,
+    });
+  }
+  for (const b of failing) {
+    if (credits.includes(b)) continue;
+    const err = (b.lastError ?? "unknown error").replace(/\s+/g, " ").trim();
+    out.push({
+      id: `scrape:failed:${b.pageId}`,
+      fingerprint: (b.lastErrorAt as string).slice(0, 10),
+      level: "critical",
+      title: `The ${b.name} ad scrape failed`,
+      detail: `Outlier's scrape at ${shortTime(b.lastErrorAt as string)} saved nothing for ${b.name}: ${err.length > 220 ? `${err.slice(0, 220)}…` : err}`,
+      link: LINK,
+    });
+  }
+
   for (const b of brands) {
-    // 1. The scrape stopped running for this page.
+    // 1. The scrape stopped running for this page (unless 0 already says why).
     const ageH = b.lastScrapedAt ? (now.getTime() - Date.parse(b.lastScrapedAt)) / 3_600_000 : null;
-    if (ageH == null || ageH > STALE_HOURS) {
+    if ((ageH == null || ageH > STALE_HOURS) && !failingNow(b)) {
       out.push({
         id: `scrape:stale:${b.pageId}`,
         fingerprint: b.lastScrapedAt ?? "never",
@@ -124,6 +178,8 @@ interface BrandRow {
   brand_name: string | null;
   page_name: string | null;
   last_scraped_at: string | null;
+  last_scrape_error: string | null;
+  last_scrape_error_at: string | null;
 }
 
 /** Live ads with no saved creative: Outlier writes media_type 'unknown'. */
@@ -161,7 +217,7 @@ async function countWithCopy(page: string): Promise<number> {
 export async function loadScrapeHealthAlerts(now = new Date()): Promise<UrgentAlert[]> {
   const brands = await sbGet<BrandRow[]>(
     "internal",
-    "competitor_brands?select=page_id,brand_name,page_name,last_scraped_at&active=is.true&order=page_id",
+    "competitor_brands?select=page_id,brand_name,page_name,last_scraped_at,last_scrape_error,last_scrape_error_at&active=is.true&order=page_id",
   );
   const inputs = await Promise.all(
     brands.map(async (b): Promise<BrandScrapeInput> => {
@@ -187,6 +243,8 @@ export async function loadScrapeHealthAlerts(now = new Date()): Promise<UrgentAl
         pageId: b.page_id,
         name: b.brand_name || b.page_name || b.page_id,
         lastScrapedAt: b.last_scraped_at,
+        lastError: b.last_scrape_error,
+        lastErrorAt: b.last_scrape_error_at,
         live,
         noMedia,
         noMediaNew,
