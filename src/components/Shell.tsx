@@ -48,6 +48,7 @@ export type DashId =
   | "creators"
   | "creator-pipeline"
   | "creator-performance"
+  | "organic-pipeline"
   | "support"
   | "reviews";
 
@@ -70,6 +71,8 @@ export const NAV_ITEMS: NavItem[] = [
   // adminOnly, and its API routes also check a passphrase of their own (the vault holds private notes).
   { id: "knowledge", label: "Knowledge", icon: "BookmarkFilled", status: "live", desc: "Playbooks, research and notes from the vault", adminOnly: true },
   { id: "content", label: "Content Pipeline", icon: "Sun", status: "live", desc: "Daily 3-persona output", group: "Content" },
+  // adminOnly: names of the accounts we post from, and their numbers.
+  { id: "organic-pipeline", label: "Organic Pipeline", icon: "Send", status: "live", desc: "Posts you make yourself: drafts going out, where they go, and how they do", adminOnly: true },
   { id: "captions", label: "Caption Library", icon: "Chat", status: "live", desc: "All captions, searchable" },
   { id: "comments", label: "Comment Monitoring", icon: "ChatLines", status: "soon", desc: "Replies across personas", adminOnly: true },
   { id: "spy", label: "Spy Tool", icon: "Search", status: "live", desc: "What's going viral in GLP-1", adminOnly: true },
