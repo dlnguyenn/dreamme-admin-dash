@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildScrapeHealthAlerts, type BrandScrapeInput } from "@/lib/overview-scrape-health";
+import { buildScrapeHealthAlerts, failingNow, type BrandScrapeInput } from "@/lib/overview-scrape-health";
 
 // Invented numbers throughout.
 const NOW = new Date("2026-12-05T15:00:00Z");
@@ -76,5 +76,44 @@ describe("buildScrapeHealthAlerts", () => {
     expect(drop(300, 170)).toEqual(["scrape:drop:111"]);
     expect(drop(300, 210)).toEqual([]); // 30%, inside normal swings
     expect(drop(15, 3)).toEqual([]); // base too small
+  });
+});
+
+describe("failing scrapes (last_scrape_error)", () => {
+  // The body Outlier's log showed on 2026-12-11, as fetchCompanyAdsVia now words it.
+  const CREDITS =
+    'scrapecreators: ScrapeCreators company/ads failed: 402 {"success":false,"message":"Looks like you\'re out of credits :( You\'ll need to buy more to continue using the service."} | apify: Apify ad-library run failed: 401 {}';
+
+  it("is failing only when the error is newer than the last good scrape", () => {
+    expect(failingNow({ lastScrapedAt: SCRAPED, lastErrorAt: null })).toBe(false);
+    expect(failingNow({ lastScrapedAt: SCRAPED, lastErrorAt: "2026-12-05T05:00:00Z" })).toBe(false);
+    expect(failingNow({ lastScrapedAt: SCRAPED, lastErrorAt: "2026-12-05T07:00:00Z" })).toBe(true);
+    expect(failingNow({ lastScrapedAt: null, lastErrorAt: "2026-12-05T07:00:00Z" })).toBe(true);
+  });
+
+  it("gives one out-of-credits alert for every brand it hits, the same day", () => {
+    const err = { lastError: CREDITS, lastErrorAt: "2026-12-05T05:46:00Z", lastScrapedAt: "2026-12-04T05:46:00Z" };
+    const alerts = buildScrapeHealthAlerts(NOW, [
+      brand({ ...err }),
+      brand({ ...err, pageId: "222", name: "BrandB", lastErrorAt: "2026-12-05T05:47:00Z" }),
+    ]);
+    expect(alerts.map((a) => a.id)).toEqual(["scrape:sc-credits"]);
+    expect(alerts[0].level).toBe("critical");
+    expect(alerts[0].title).toContain("out of credits");
+    expect(alerts[0].detail).toContain("BrandA, BrandB");
+    expect(alerts[0].fingerprint).toBe("2026-12-05");
+    expect(alerts[0].detail).toContain("Apify rejects its key");
+  });
+
+  it("names any other failure per brand and drops the stale alert it explains", () => {
+    const alerts = buildScrapeHealthAlerts(NOW, [
+      brand({ lastScrapedAt: "2026-12-03T05:00:00Z", lastError: "scrapecreators: 500 boom", lastErrorAt: "2026-12-05T05:46:00Z" }),
+    ]);
+    expect(alerts.map((a) => a.id)).toEqual(["scrape:failed:111"]);
+    expect(alerts[0].detail).toContain("500 boom");
+  });
+
+  it("stays quiet once a later scrape succeeds", () => {
+    expect(ids([brand({ lastError: CREDITS, lastErrorAt: "2026-12-05T05:00:00Z" })])).toEqual([]);
   });
 });
