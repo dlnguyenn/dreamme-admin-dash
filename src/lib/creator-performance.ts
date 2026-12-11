@@ -50,6 +50,10 @@ export interface PostRow {
   handle: string | null;
   posted_at: string | null;
   views: number | null;
+  /** Lifetime counts the platform reports alongside views (0057); null when not read. */
+  likes?: number | null;
+  comments?: number | null;
+  shares?: number | null;
   hook: string | null;
   post_url: string | null;
   contract_id?: string | null;

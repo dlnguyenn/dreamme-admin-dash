@@ -4,6 +4,7 @@ import {
   Registry,
   buildWindow,
   canonicalPostUrl,
+  compareWithBefore,
   easternWeekday,
   gainedSeries,
   pctChange,
@@ -279,5 +280,36 @@ describe("pick list", () => {
       manual: [],
     });
     expect(list.map((p) => p.name)).toEqual(["Pat Sample", "Robin Example", "Sam Sample"]);
+  });
+});
+
+describe("likes, comments and shares (Creator Performance totals)", () => {
+  it("adds them up on DreamMe posts in the window only, and counts the other brands' posts it left out", () => {
+    const w = buildWindow(
+      input({
+        posts: [
+          post({ likes: 10, comments: 2, shares: 1 }),
+          post({ likes: 5, comments: null, shares: 3 }),
+          post({ hook: "amazon finds #deal", likes: 9_000, comments: 90, shares: 400 }),
+          post({ posted_at: ago(20), likes: 700, comments: 70, shares: 7 }),
+        ],
+        manual: [manual({ views: 1000 })],
+      }),
+      14,
+    );
+    expect([w.likes, w.comments, w.shares]).toEqual([15, 2, 4]);
+    expect(w.otherBrandPosts).toBe(1);
+    // A hand-added post has views but no likes: it is listed with nulls, not zeros.
+    const m = w.topPosts.find((p) => p.manual)!;
+    expect([m.likes, m.comments, m.shares]).toEqual([null, null, null]);
+  });
+
+  it("gives a percent only when the window before had enough to compare with", () => {
+    expect(compareWithBefore({ value: 12, prev: 8 }, 14)).toEqual({ text: "+50% on the 14 days before", family: "success" });
+    expect(compareWithBefore({ value: 4, prev: 8 }, 30)).toEqual({ text: "−50% on the 30 days before", family: "danger" });
+    expect(compareWithBefore({ value: 6, prev: 6 }, 14)).toEqual({ text: "same as the 14 days before", family: "neutral" });
+    expect(compareWithBefore({ value: 5, prev: 1 }, 14)).toEqual({ text: "1 in the 14 days before", family: "neutral" });
+    expect(compareWithBefore({ value: 5, prev: 0 }, 14)).toEqual({ text: "none in the 14 days before", family: "neutral" });
+    expect(compareWithBefore({ value: 5, prev: null }, 14)).toBeNull();
   });
 });

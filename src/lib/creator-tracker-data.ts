@@ -6,7 +6,7 @@
  */
 import { acceptViewUpdate } from "@/lib/clipperSync";
 import { isBrandVideo, type ViewSnapshot } from "@/lib/creator-performance";
-import { loadPerformanceInputs, loadSnapshots, soft, ssAll } from "@/lib/creator-performance-data";
+import { loadPerformanceInputs, loadSnapshots, soft, ssAll, type PerformanceInputs } from "@/lib/creator-performance-data";
 import { fetchViewsForUrls } from "@/lib/facebookViews";
 import { MissingTableError, sbDelete, sbGet, sbUpsert } from "@/lib/revenue-plan/db";
 import {
@@ -56,10 +56,11 @@ async function loadPayouts(): Promise<{ rows: PayoutRow[] | null; error: string 
   }
 }
 
-export async function loadCreatorTracker(now = Date.now()): Promise<TrackerPayload> {
+/** `inputs` lets a caller that already read them (the Creator Performance route) skip a second read. */
+export async function loadCreatorTracker(now = Date.now(), preloaded?: PerformanceInputs): Promise<TrackerPayload> {
   const maxDays = Math.max(...TRACKER_WINDOWS);
   const [inputs, manual, submissions, team, payouts] = await Promise.all([
-    loadPerformanceInputs(now),
+    preloaded ?? loadPerformanceInputs(now),
     loadManual(),
     soft(sbGet<(SubmissionRow & { loaded_at: string })[]>("internal", `creator_submissions?select=source,member_id,creator_name,status,submitted_at,loaded_at&submitted_at=gte.${new Date(now - 2 * maxDays * DAY).toISOString()}&limit=1000`)),
     soft(sbGet<{ source: string; member_id: string; name: string }[]>("internal", "creator_team?select=source,member_id,name&on_team=eq.true&limit=1000")),

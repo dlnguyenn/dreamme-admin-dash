@@ -130,6 +130,10 @@ export interface TrackerPost {
   handle: string | null;
   postedAt: string | null;
   views: number | null;
+  /** Lifetime counts; null for posts added by hand, which only read views. */
+  likes: number | null;
+  comments: number | null;
+  shares: number | null;
   url: string | null;
   thumbnail: string | null;
   text: string | null;
@@ -165,8 +169,14 @@ export interface Kpi {
 export interface TrackerWindow {
   days: TrackerDays;
   views: Kpi;
+  /** Lifetime likes, comments and shares on posts published in the window (posts added by hand have none). */
+  likes: number;
+  comments: number;
+  shares: number;
   posts: Kpi;
   creatorsPosting: Kpi;
+  /** Sideshift posts in the window whose caption is not DreamMe's: tracked, never counted. */
+  otherBrandPosts: number;
   submissions: { pending: number; approved: number; other: number };
   adsLive: number | null;
   paidCents: number | null;
@@ -291,6 +301,9 @@ export function trackedPosts(input: Pick<TrackerInput, "posts" | "stats" | "manu
       handle: p.account_handle ?? null,
       postedAt: p.posted_at,
       views: p.views,
+      likes: p.likes ?? null,
+      comments: p.comments ?? null,
+      shares: p.shares ?? null,
       url: p.post_url,
       thumbnail: p.thumbnail_url ?? null,
       text: text ? text.split("\n")[0].trim().slice(0, 140) : null,
@@ -307,6 +320,9 @@ export function trackedPosts(input: Pick<TrackerInput, "posts" | "stats" | "manu
       handle: m.account_handle,
       postedAt: m.posted_at ?? m.added_at,
       views: m.views,
+      likes: null,
+      comments: null,
+      shares: null,
       url: m.url,
       thumbnail: m.thumbnail_url,
       text: m.caption ? m.caption.split("\n")[0].trim().slice(0, 140) : null,
@@ -428,8 +444,13 @@ export function buildWindow(input: TrackerInput, days: TrackerDays): TrackerWind
     // Lifetime views on posts published in the window. No comparison: older
     // posts have had longer to collect views, so it would flatter the past.
     views: { value: counted.reduce((n, p) => n + (p.views ?? 0), 0), prev: null },
+    // Same reason: lifetime totals, so no comparison with the window before.
+    likes: cur.reduce((n, p) => n + (p.likes ?? 0), 0),
+    comments: cur.reduce((n, p) => n + (p.comments ?? 0), 0),
+    shares: cur.reduce((n, p) => n + (p.shares ?? 0), 0),
     posts: { value: cur.length, prev: prev.length },
     creatorsPosting: { value: creatorsWith(cur), prev: creatorsWith(prev) },
+    otherBrandPosts: input.posts.filter((p) => inWindow(ms(p.posted_at), now, days) && !isBrandVideo(p.caption ?? p.hook)).length,
     submissions: subs,
     adsLive,
     paidCents,
@@ -441,6 +462,23 @@ export function buildWindow(input: TrackerInput, days: TrackerDays): TrackerWind
     creators,
     topPosts: [...cur].sort((a, b) => (b.views ?? -1) - (a.views ?? -1)).slice(0, TOP_POSTS_LIMIT),
   };
+}
+
+/** Below this many in the window before, a percent change says more about the small number than about the trend. */
+export const MIN_COMPARE_BASE = 5;
+
+/**
+ * How a count compares with the window before, in words: a percent change when
+ * the earlier figure is big enough to carry one, otherwise the earlier count.
+ * `family` is the colour a percent gets; counts stay neutral.
+ */
+export function compareWithBefore(k: Kpi, days: number): { text: string; family: "success" | "danger" | "neutral" } | null {
+  if (k.value == null || k.prev == null) return null;
+  const before = `the ${days} days before`;
+  if (k.prev < MIN_COMPARE_BASE) return { text: `${k.prev === 0 ? "none" : k.prev} in ${before}`, family: "neutral" };
+  const p = Math.round(((k.value - k.prev) / k.prev) * 100);
+  if (p === 0) return { text: `same as ${before}`, family: "neutral" };
+  return { text: `${p > 0 ? "+" : "−"}${Math.abs(p)}% on ${before}`, family: p > 0 ? "success" : "danger" };
 }
 
 /** Percent change, or null when there is nothing to compare with. */
