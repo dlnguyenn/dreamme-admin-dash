@@ -17,12 +17,12 @@ import { PageHeader, type DashId } from "./Shell";
 import { Icons, type IconName } from "./Icons";
 import { Card, ErrorBanner, FilterPill, InfoWell, Segmented } from "./porcelain";
 import { useIsMobile } from "@/lib/useIsMobile";
-import { ALERT_WINDOW_DAYS, VIEW_FLOOR, type PerfCreator, type PerfVideo } from "@/lib/creator-performance";
+import { ALERT_WINDOW_DAYS, VIEW_FLOOR, type PerfCreator, type PerfVideo, type WindowKey } from "@/lib/creator-performance";
 import { compareWithBefore, type TrackerPost, type TrackerWindow } from "@/lib/creator-tracker";
 import { axisTicks, waited, windowRange, type CreatorPerformanceView, type QueueItem } from "@/lib/creator-performance-view";
 
 type WinKey = "d14" | "d30";
-type Filter = "everyone" | "flagged";
+type Filter = "everyone" | "flagged" | "active";
 
 const SOURCE_LABEL: Record<string, string> = { sideshift: "Sideshift", trybe: "Trybe", kora: "Kora", manual: "Added by hand" };
 const PLATFORM_LABEL: Record<string, string> = { tiktok: "TikTok", instagram: "Instagram", facebook: "Facebook", youtube: "YouTube" };
@@ -130,7 +130,7 @@ export function CreatorPerformance({ onNavigate }: { onNavigate?: (id: DashId) =
           <section ref={tableRef} style={{ marginTop: 28, scrollMarginTop: 16 }}>
             <CreatorTable
               creators={data.creators}
-              win={win}
+              pageWin={win}
               filter={filter}
               setFilter={setFilter}
               source={source}
@@ -249,7 +249,7 @@ function ViewsChart({ w, height }: { w: TrackerWindow; height: number }) {
           <h2 style={heading}>Views gained each day</h2>
           <div style={{ font: "650 24px/1.2 var(--font-ui)", color: "var(--ink)", fontVariantNumeric: "tabular-nums", marginTop: 6 }}>
             {known.length ? num(total) : "—"}
-            <span style={{ ...small, marginLeft: 8 }}>in these days</span>
+            <span style={{ ...small, marginLeft: 8 }}>in these days, older DreamMe videos included</span>
           </div>
         </div>
         <div style={{ ...small, minHeight: 18 }} aria-live="polite">
@@ -561,15 +561,23 @@ function Avatar({ c }: { c: PerfCreator }) {
 }
 
 function CreatorTable({
-  creators, win, filter, setFilter, source, setSource, isPhone, rosterReady,
+  creators, pageWin, filter, setFilter, source, setSource, isPhone, rosterReady,
 }: {
-  creators: PerfCreator[]; win: WinKey; filter: Filter; setFilter: (f: Filter) => void; source: string; setSource: (s: string) => void; isPhone: boolean; rosterReady: boolean;
+  creators: PerfCreator[]; pageWin: WinKey; filter: Filter; setFilter: (f: Filter) => void; source: string; setSource: (s: string) => void; isPhone: boolean; rosterReady: boolean;
 }) {
   const [open, setOpen] = React.useState<string | null>(null);
+  // The list can also look at all time: with few recent videos, most rows are empty in 14 or 30 days.
+  const [win, setWin] = React.useState<WindowKey>(pageWin);
+  React.useEffect(() => setWin(pageWin), [pageWin]);
   const flagged = creators.filter((c) => c.alert);
-  const pool = filter === "flagged" ? flagged : creators;
+  const active = creators.filter((c) => c.status === "active");
+  const pool = filter === "flagged" ? flagged : filter === "active" ? active : creators;
   const sources = Array.from(new Set(pool.map((c) => c.source)));
-  const shown = pool.filter((c) => source === "all" || c.source === source);
+  // Same groups as the server (flagged, active with recent work, quiet, contract ended); inside each group, most views in the window picked.
+  const group = (c: PerfCreator) => (c.alert ? 0 : c.status === "ended" ? 3 : c.windows.d14.videos || c.delivered?.submitted ? 1 : 2);
+  const shown = pool
+    .filter((c) => source === "all" || c.source === source)
+    .sort((a, b) => group(a) - group(b) || b.windows[win].views - a.windows[win].views);
   const seen = new Set(shown.flatMap((c) => c.windows[win].platforms.map((p) => p.platform)));
   const platforms = PLATFORM_ORDER.filter((p) => seen.has(p) || p === "tiktok" || p === "instagram");
   const th: React.CSSProperties = { padding: "0 14px 10px", font: "500 12.5px var(--font-ui)", color: "var(--ink-3)", textAlign: "right", whiteSpace: "nowrap" };
@@ -605,9 +613,20 @@ function CreatorTable({
     <>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap", marginBottom: 12 }}>
         <h2 style={{ ...heading, fontSize: 18 }}>Creators</h2>
+        <Segmented
+          size="sm"
+          value={win}
+          onChange={(v) => setWin(v as WindowKey)}
+          options={[{ value: "d14", label: "14 days" }, { value: "d30", label: "30 days" }, { value: "all", label: "All time" }]}
+        />
+      </div>
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
           <FilterPill label="Everyone" count={creators.length} selected={filter === "everyone"} onClick={() => { setFilter("everyone"); setSource("all"); }} />
           <FilterPill label="Needs a look" count={flagged.length} attention={flagged.length > 0} selected={filter === "flagged"} onClick={() => { setFilter("flagged"); setSource("all"); }} />
+          {active.length > 0 && active.length < creators.length && (
+            <FilterPill label="On a roster now" count={active.length} selected={filter === "active"} onClick={() => { setFilter("active"); setSource("all"); }} />
+          )}
           {sources.length > 1 && sources.map((s) => (
             <FilterPill key={s} label={SOURCE_LABEL[s] ?? s} count={pool.filter((c) => c.source === s).length} selected={source === s} onClick={() => setSource(source === s ? "all" : s)} />
           ))}
@@ -634,14 +653,20 @@ function CreatorTable({
                         <PhoneStat name="Videos" value={String(wd.videos)} />
                         <PhoneStat name="Views" value={num(wd.views)} />
                         {c.trend.some((v) => v > 0) && <PhoneStat name="Last 7 days" value={`+${num(c.gained7)}`} />}
+                        {c.lastVideoAt && <PhoneStat name="Last video" value={day(c.lastVideoAt)} />}
                       </>
                     ) : (
-                      <span style={small}>No DreamMe videos in these days</span>
+                      <span style={small}>{win === "all" ? "No DreamMe videos yet" : "No DreamMe videos in these days"}</span>
                     )}
                     <span style={{ marginLeft: "auto" }}>{toggle(c)}</span>
                   </div>
                 )}
-                {open === c.id && <VideoList videos={c.videos} isPhone />}
+                {open === c.id && (
+                  <>
+                    <Details c={c} />
+                    <VideoList videos={c.videos} isPhone />
+                  </>
+                )}
               </div>
             );
           })}
@@ -684,6 +709,7 @@ function CreatorTable({
                     {open === c.id && (
                       <tr>
                         <td colSpan={platforms.length + 5} style={{ padding: "0 14px 12px 56px" }}>
+                          <Details c={c} />
                           <VideoList videos={c.videos} isPhone={false} />
                         </td>
                       </tr>
@@ -696,6 +722,23 @@ function CreatorTable({
         </Card>
       )}
     </>
+  );
+}
+
+/** Programs and profile links, shown when a creator's videos are open. */
+function Details({ c }: { c: PerfCreator }) {
+  const links = [
+    c.handles?.tiktok && { label: `TikTok @${c.handles.tiktok}`, href: `https://www.tiktok.com/@${c.handles.tiktok}` },
+    c.handles?.instagram && { label: `Instagram @${c.handles.instagram}`, href: `https://www.instagram.com/${c.handles.instagram}/` },
+  ].filter(Boolean) as { label: string; href: string }[];
+  if (!c.programs.length && !links.length) return null;
+  return (
+    <div style={{ display: "flex", gap: 14, flexWrap: "wrap", alignItems: "baseline", marginTop: 10, whiteSpace: "normal" }}>
+      {c.programs.length > 0 && <span style={small}>{c.programs.join(", ")}</span>}
+      {links.map((l) => (
+        <a key={l.href} href={l.href} target="_blank" rel="noreferrer" style={{ font: "500 12.5px var(--font-ui)", color: "var(--accent-text)", textDecoration: "none" }}>{l.label}</a>
+      ))}
+    </div>
   );
 }
 
