@@ -16,7 +16,7 @@
 
 import * as React from "react";
 import { PageHeader } from "./Shell";
-import { useToast } from "./ui";
+import { Button, useToast } from "./ui";
 import { ErrorBanner, FilterPill, InfoWell, Segmented } from "./porcelain";
 import dynamic from "next/dynamic";
 import { ProfileLinks, SOURCE_LABEL, SourceAndProgram, STAGE_LABEL, VerdictBar, VideoTile, type CreatorPatch } from "./creator-parts";
@@ -29,6 +29,8 @@ import type { PipelineCreator, Stage } from "@/lib/creative-pipeline";
 import { queueOrder, type QueueRun } from "@/lib/creator-queue";
 import { waitingCount, type InboxCheck, type InboxThread } from "@/lib/creator-inbox";
 import type { PipelineView } from "@/lib/creator-tabs";
+
+const ADMIN_BRIEF_URL = "https://dreamme-creator-brief.vercel.app/adminbrief";
 
 // The Instagram + TikTok database is big and only needed when its view is open.
 const CreatorLeads = dynamic(() => import("./CreatorLeads").then((m) => m.CreatorLeads), {
@@ -246,6 +248,12 @@ export function CreatorPipeline({ onInboxCount, initialView }: { onInboxCount?: 
       <PageHeader
         title="Creator Pipeline"
         subtitle="Every creator we're talking to about UGC or paid ad videos: where we found them, where they are, and what they make"
+        actions={
+          // Dan's view of all four brief versions with a switcher. Opens with the admin brief password.
+          <Button size="sm" variant="secondary" onClick={() => window.open(ADMIN_BRIEF_URL, "_blank", "noopener")}>
+            Open admin brief
+          </Button>
+        }
       />
       {error && <ErrorBanner>{error}</ErrorBanner>}
       {!creators && !error && (
