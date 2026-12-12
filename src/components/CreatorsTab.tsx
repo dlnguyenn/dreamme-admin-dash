@@ -11,6 +11,7 @@ import * as React from "react";
 import { PageHeader } from "./Shell";
 import { useToast } from "./ui";
 import { Segmented } from "./porcelain";
+import { CreatorCheckNow } from "./CreatorCheckNow";
 import { CreatorReview, type DecideFn, type TableFn } from "./CreatorReview";
 import { CreatorTeam } from "./CreatorTeam";
 import { Viewer } from "./CreatorViewer";
@@ -123,7 +124,7 @@ export function CreatorsTab({ initialView, onReviewCount }: { initialView?: Crea
   return (
     <div>
       <PageHeader title="Creators" subtitle="Videos creators sent you, and who's making paid ads and UGC for us" />
-      <div style={{ margin: "0 0 18px" }}>
+      <div style={{ margin: "0 0 18px", display: "flex", alignItems: "center", gap: "12px 20px", flexWrap: "wrap" }}>
         <Segmented
           value={view}
           onChange={setView}
@@ -132,6 +133,7 @@ export function CreatorsTab({ initialView, onReviewCount }: { initialView?: Crea
             { value: "team", label: "Team" },
           ]}
         />
+        {view === "review" && <CreatorCheckNow onLoaded={loadSubs} />}
       </div>
       {view === "team" ? (
         <CreatorTeam
