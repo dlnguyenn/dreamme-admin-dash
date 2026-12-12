@@ -49,6 +49,7 @@ import {
   type RedemptionCopy,
 } from "@/lib/support/offer-redemptions";
 import { messageText, splitQuotedText } from "@/lib/support/email-text";
+import { isAgentDraft } from "@/lib/support/agent-draft";
 import { UserSidebar } from "./UserSidebar";
 
 export function ThreadDetail({
@@ -912,8 +913,9 @@ function DraftCard({
       }}
     >
       <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+        {/* The departments agent's draft sits in Draft B's place, named so the two can be compared. */}
         <Chip tone={draft.variant === 1 ? "ink" : "neutral"}>
-          Draft {draft.variant === 1 ? "A" : "B"}
+          {isAgentDraft(draft) ? "Agent draft" : `Draft ${draft.variant === 1 ? "A" : "B"}`}
         </Chip>
         {draft.status === "sent" && <Chip tone="success">sent</Chip>}
       </div>
