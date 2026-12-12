@@ -16,6 +16,12 @@
  * Each day is compared against the 7 days immediately before IT, never a
  * trailing week from today. See attributionForDay in src/lib/overview.ts.
  *
+ * The table speaks in people, not shares: "usual" is the prior week's mix
+ * applied to this day's answers, so it stays a share comparison underneath
+ * (src/lib/attribution-reading.ts) without asking anyone to read two
+ * percentages and a point change. The sentence on top only names a source when
+ * the gap is bigger than chance.
+ *
  * History loads from /api/overview/attribution once after first paint —
  * /api/overview is polled on a timer and must not carry ~11,000 raw rows.
  */
@@ -23,11 +29,10 @@
 import * as React from "react";
 import { useIsMobile } from "@/lib/useIsMobile";
 import type { AttributionSection, AttributionSeries } from "@/lib/overview";
-import { Card, DeltaChip, SectionHeader } from "../porcelain";
-import { EmptyState, fmtNum, fmtPct, referralColor, referralLabel } from "./shared";
-
-/** Below this, a share move is noise rather than a signal worth a chip. */
-const MEANINGFUL_SHARE_DELTA = 1.5;
+import { readSource, summarizeAttribution } from "@/lib/attribution-reading";
+import { Icons } from "../Icons";
+import { Card, SectionHeader } from "../porcelain";
+import { EmptyState, fmtNum, fmtPct, referralLabel } from "./shared";
 
 /**
  * The series costs ~11,000 rows server-side, so it is cached per module and
@@ -63,73 +68,6 @@ function loadSeries(): Promise<AttributionSeries | null> {
   return promise;
 }
 
-/**
- * Compact per-row trend. Not porcelain's Sparkline: that one is a filled area
- * sized for a hero card and takes semantic Family colors, where these need to
- * be narrow, unfilled, and tinted to match the row's source swatch.
- *
- * Nulls are gaps (a day with no signups), so the line breaks rather than
- * diving to zero and inventing a crash.
- */
-function ShareTrend({
-  values,
-  color,
-  width = 64,
-  height = 16,
-}: {
-  values: (number | null)[];
-  color: string;
-  width?: number;
-  height?: number;
-}) {
-  const present = values.filter((v): v is number => v != null);
-  if (present.length < 2) return null;
-  const mx = Math.max(...present);
-  const mn = Math.min(...present);
-  const rg = mx - mn || 1;
-  const step = width / Math.max(1, values.length - 1);
-
-  // Split into runs of consecutive non-null points; each run is its own line.
-  const runs: string[][] = [];
-  let run: string[] = [];
-  values.forEach((v, i) => {
-    if (v == null) {
-      if (run.length) runs.push(run);
-      run = [];
-      return;
-    }
-    const y = height - 2 - ((v - mn) / rg) * (height - 4);
-    run.push(`${(i * step).toFixed(1)},${y.toFixed(1)}`);
-  });
-  if (run.length) runs.push(run);
-
-  return (
-    <svg
-      viewBox={`0 0 ${width} ${height}`}
-      width={width}
-      height={height}
-      style={{ display: "block", flex: "none", overflow: "visible" }}
-      aria-hidden="true"
-    >
-      {runs.map((r, i) =>
-        r.length === 1 ? (
-          <circle key={i} cx={r[0].split(",")[0]} cy={r[0].split(",")[1]} r={1.2} fill={color} />
-        ) : (
-          <polyline
-            key={i}
-            points={r.join(" ")}
-            fill="none"
-            stroke={color}
-            strokeWidth={1.5}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        ),
-      )}
-    </svg>
-  );
-}
-
 function StepButton({
   label,
   onClick,
@@ -148,9 +86,9 @@ function StepButton({
       onClick={onClick}
       disabled={disabled}
       style={{
-        width: 24,
-        height: 24,
-        borderRadius: 7,
+        width: 28,
+        height: 28,
+        borderRadius: 8,
         border: "1px solid var(--line)",
         background: "var(--surface)",
         color: disabled ? "var(--ink-4)" : "var(--ink-2)",
@@ -167,6 +105,38 @@ function StepButton({
       {children}
     </button>
   );
+}
+
+const head: React.CSSProperties = {
+  textAlign: "left",
+  padding: "0 12px 6px 0",
+  font: "500 12.5px var(--font-ui)",
+  color: "var(--ink-3)",
+  whiteSpace: "nowrap",
+};
+
+const cell: React.CSSProperties = {
+  padding: "6px 12px 6px 0",
+  fontFamily: "var(--font-ui)",
+  fontSize: 14,
+  lineHeight: 1.3,
+  color: "var(--ink-2)",
+};
+
+function gapWords(gap: number): string {
+  if (gap === 0) return "Same";
+  return `${Math.abs(gap)} ${gap > 0 ? "more" : "fewer"}`;
+}
+
+/** Where a day's trial events came from, beyond that day's own signups. */
+function eventSplit(a: AttributionSection): string {
+  const earlier = a.trialEventsFromEarlierCohorts ?? 0;
+  const orphans = a.trialEventsUnattributed ?? 0;
+  const parts = [
+    earlier > 0 ? `${fmtNum(earlier)} from people who signed up earlier` : null,
+    orphans > 0 ? `${fmtNum(orphans)} without an account` : null,
+  ].filter(Boolean);
+  return parts.length ? `, including ${parts.join(" and ")}` : "";
 }
 
 /** "Today" / "Yesterday" / "Wed Aug 5" — parsed as a plain calendar date. */
@@ -232,10 +202,11 @@ export function AttributionPanel({
 
   const canStepBack = series != null && offset < days.length - 1;
   const canStepForward = offset > 0;
-  const maxShare = Math.max(
-    1,
-    ...viewing.rows.map((r) => Math.max(r.todaySharePct ?? 0, r.priorSharePct ?? 0)),
-  );
+  const most = Math.max(1, ...viewing.rows.map((r) => r.today));
+  const signups = viewing.todayTotal + viewing.unansweredToday;
+  const usualBasis = `Usual is the past 7 days' mix, applied to ${
+    isToday ? "today's" : "that day's"
+  } ${fmtNum(viewing.todayTotal)} answers`;
 
   return (
     <>
@@ -243,15 +214,6 @@ export function AttributionPanel({
         family="info"
         icon="Flag"
         title="Where they heard about us"
-        meta={
-          isMobile
-            ? isToday
-              ? "self-reported · ET"
-              : "self-reported · complete day"
-            : isToday
-              ? "self-reported at onboarding · ET day · today is partial, so compare share"
-              : "self-reported at onboarding · complete ET day · vs the 7 days before it"
-        }
         right={
           series ? (
             <span
@@ -268,7 +230,7 @@ export function AttributionPanel({
                 onClick={() => setOffset((o) => o + 1)}
                 disabled={!canStepBack}
               >
-                ‹
+                <Icons.ChevronLeft size={14} />
               </StepButton>
               <span
                 style={{
@@ -286,7 +248,7 @@ export function AttributionPanel({
                 onClick={() => setOffset((o) => Math.max(0, o - 1))}
                 disabled={!canStepForward}
               >
-                ›
+                <Icons.ChevronRight size={14} />
               </StepButton>
             </span>
           ) : undefined
@@ -301,252 +263,175 @@ export function AttributionPanel({
           </EmptyState>
         ) : (
           <>
-            <div style={{ display: "grid", gap: isMobile ? 12 : 10 }}>
-              {viewing.rows.map((r) => {
-                const delta =
-                  r.todaySharePct != null && r.priorSharePct != null
-                    ? Math.round((r.todaySharePct - r.priorSharePct) * 10) / 10
-                    : null;
-                const show = delta != null && Math.abs(delta) >= MEANINGFUL_SHARE_DELTA;
-                const history = series?.shareHistory[r.source];
-                return (
-                  <div
-                    key={r.source}
-                    style={{
-                      display: "grid",
-                      gridTemplateColumns: isMobile
-                        ? "1fr auto"
-                        : "144px 52px 96px 1fr 72px 126px",
-                      alignItems: "center",
-                      columnGap: isMobile ? 6 : 12,
-                      rowGap: 4,
-                    }}
-                  >
-                    <span
-                      style={{
-                        display: "inline-flex",
-                        alignItems: "center",
-                        gap: 7,
-                        font: "500 13px var(--font-ui)",
-                        color: "var(--ink)",
-                        minWidth: 0,
-                      }}
-                    >
-                      <span
-                        style={{
-                          width: 9,
-                          height: 9,
-                          borderRadius: 3,
-                          background: referralColor(r.source),
-                          flex: "none",
-                        }}
-                      />
-                      <span
-                        style={{
-                          overflow: "hidden",
-                          textOverflow: "ellipsis",
-                          whiteSpace: "nowrap",
-                        }}
+            <p
+              style={{
+                font: "600 15px/1.45 var(--font-ui)",
+                color: "var(--ink)",
+                margin: 0,
+                textWrap: "pretty",
+              }}
+            >
+              {summarizeAttribution(viewing, isToday, referralLabel)}
+            </p>
+
+            <table
+              style={{
+                width: "100%",
+                borderCollapse: "collapse",
+                marginTop: 12,
+                fontVariantNumeric: "tabular-nums",
+              }}
+            >
+              <thead>
+                <tr>
+                  <th scope="col" style={{ ...head, width: isMobile ? undefined : 150 }}>
+                    Source
+                  </th>
+                  <th scope="col" style={head}>
+                    Signups
+                  </th>
+                  <th scope="col" style={{ ...head, width: isMobile ? undefined : 170 }}>
+                    Started a trial
+                  </th>
+                  <th scope="col" style={{ ...head, width: isMobile ? undefined : 230, paddingRight: 0 }}>
+                    {isMobile ? "Vs usual" : "Compared with usual"}
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {viewing.rows.map((r) => {
+                  const reading = readSource(r, viewing);
+                  // None came and none were due: nothing to read in the row.
+                  if (r.today === 0 && reading.usual === 0) return null;
+                  return (
+                    <tr key={r.source}>
+                      <th
+                        scope="row"
+                        style={{ ...cell, fontWeight: 500, color: "var(--ink)", textAlign: "left" }}
                       >
                         {referralLabel(r.source)}
-                      </span>
-                    </span>
+                      </th>
 
-                    <span
-                      style={{
-                        font: "650 14px var(--font-ui)",
-                        fontVariantNumeric: "tabular-nums",
-                        color: "var(--ink)",
-                        textAlign: isMobile ? "right" : "left",
-                      }}
-                    >
-                      {fmtNum(r.today)}
-                    </span>
-
-                    {/* Trials from THIS day's signups — the quality signal
-                        the signup count alone can't give. On 2026-08-05
-                        Facebook sent 55 signups for 6 trials (10.9%) while
-                        TikTok sent 74 for 21 (28.4%). */}
-                    <span
-                      style={{
-                        gridColumn: isMobile ? "1 / -1" : undefined,
-                        display: "inline-flex",
-                        alignItems: "baseline",
-                        gap: 5,
-                        font: "500 12.5px var(--font-ui)",
-                        fontVariantNumeric: "tabular-nums",
-                        color: "var(--ink-2)",
-                        whiteSpace: "nowrap",
-                      }}
-                    >
-                      {isMobile && (
-                        <span style={{ color: "var(--ink-4)", fontSize: 11.5 }}>
-                          trials
+                      <td style={cell}>
+                        <span style={{ display: "flex", alignItems: "center", gap: 12 }}>
+                          <span style={{ minWidth: 26, fontWeight: 650, color: "var(--ink)" }}>
+                            {fmtNum(r.today)}
+                          </span>
+                          {!isMobile && (
+                            <span aria-hidden="true" style={{ flex: 1, marginRight: 24 }}>
+                              <span
+                                style={{
+                                  display: "block",
+                                  width: `${(r.today / most) * 100}%`,
+                                  height: 8,
+                                  borderRadius: 4,
+                                  background: "var(--chart-bar)",
+                                }}
+                              />
+                            </span>
+                          )}
                         </span>
-                      )}
-                      {/* fmtNum renders null as "—", which is what a failed
-                          trial lookup must look like — never a confident 0. */}
-                      {fmtNum(r.trials)}
-                      {r.trialRatePct != null && (
-                        <span style={{ color: "var(--ink-4)", fontSize: 11 }}>
-                          {fmtPct(r.trialRatePct, 0)}
-                        </span>
-                      )}
-                    </span>
+                      </td>
 
-                    {/* Share bar: the day filled, its baseline as a tick. */}
-                    <div
-                      style={{
-                        gridColumn: isMobile ? "1 / -1" : undefined,
-                        position: "relative",
-                        height: 8,
-                        borderRadius: 999,
-                        background: "var(--surface-2)",
-                        overflow: "hidden",
-                      }}
-                    >
-                      <div
-                        style={{
-                          width: `${((r.todaySharePct ?? 0) / maxShare) * 100}%`,
-                          height: "100%",
-                          borderRadius: 999,
-                          background: referralColor(r.source),
-                        }}
-                      />
-                      {r.priorSharePct != null && (
-                        <span
-                          title="7-day average share"
-                          style={{
-                            position: "absolute",
-                            top: -1,
-                            bottom: -1,
-                            left: `${(r.priorSharePct / maxShare) * 100}%`,
-                            width: 2,
-                            background: "var(--ink-3)",
-                            opacity: 0.75,
-                          }}
-                        />
-                      )}
-                    </div>
-
-                    {!isMobile && (
-                      <span
-                        title={`${referralLabel(r.source)} share, last ${days.length} days`}
-                        style={{ display: "inline-flex", justifyContent: "flex-end" }}
-                      >
-                        {history && (
-                          <ShareTrend values={history} color={referralColor(r.source)} />
+                      {/* A failed trial lookup is a dash, never a confident 0. */}
+                      <td style={cell}>
+                        {r.trials == null ? (
+                          "—"
+                        ) : r.today === 0 ? (
+                          fmtNum(r.trials)
+                        ) : (
+                          <>
+                            {fmtNum(r.trials)} of {fmtNum(r.today)}
+                            {!isMobile && r.trialRatePct != null && (
+                              <> ({fmtPct(r.trialRatePct, 0)})</>
+                            )}
+                          </>
                         )}
-                      </span>
-                    )}
+                      </td>
 
-                    <span
-                      style={{
-                        gridColumn: isMobile ? "1 / -1" : undefined,
-                        display: "inline-flex",
-                        alignItems: "center",
-                        gap: 6,
-                        font: "400 11.5px var(--font-ui)",
-                        fontVariantNumeric: "tabular-nums",
-                        color: "var(--ink-4)",
-                        whiteSpace: "nowrap",
-                        justifyContent: isMobile ? "flex-start" : "flex-end",
-                      }}
-                    >
-                      {fmtPct(r.todaySharePct)} vs {fmtPct(r.priorSharePct)}
-                      {show && (
-                        <DeltaChip family={delta > 0 ? "success" : "neutral"} size={11}>
-                          {/* One decimal always: "+4" next to "+1.5" reads as
-                              a different unit at a glance. */}
-                          {`${delta > 0 ? "+" : ""}${delta.toFixed(1)}`}
-                        </DeltaChip>
-                      )}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
+                      <td style={{ ...cell, paddingRight: 0 }}>
+                        {reading.gap == null ? (
+                          "—"
+                        ) : (
+                          <>
+                            <span
+                              style={
+                                reading.standsOut
+                                  ? {
+                                      fontWeight: 650,
+                                      color:
+                                        reading.gap > 0
+                                          ? "var(--success-text)"
+                                          : "var(--warning-text)",
+                                    }
+                                  : undefined
+                              }
+                            >
+                              {gapWords(reading.gap)}
+                            </span>
+                            {!isMobile && reading.gap !== 0 && (
+                              <> (usually {fmtNum(reading.usual)})</>
+                            )}
+                          </>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
 
             <div
               style={{
                 marginTop: 14,
-                paddingTop: 12,
-                borderTop: "1px solid var(--line)",
-                display: "flex",
-                flexWrap: "wrap",
-                alignItems: "baseline",
-                gap: isMobile ? 10 : 18,
+                display: "grid",
+                gap: 4,
+                font: "400 13px/1.5 var(--font-ui)",
+                color: "var(--ink-2)",
               }}
             >
-              {/* The headline the rows roll up to. Cohort-based, so it counts
-                  trials from everyone who signed up that day — including the
-                  ~1% who skipped the source question — and it will NOT match
-                  the "Trials today" tile, which counts trial EVENTS on the
-                  date across every cohort. Different question on purpose. */}
-              <span
-                style={{
-                  display: "inline-flex",
-                  alignItems: "baseline",
-                  gap: 7,
-                  font: "400 11.5px var(--font-ui)",
-                  color: "var(--ink-4)",
-                }}
-              >
-                <span style={{ font: "650 15px var(--font-ui)", color: "var(--ink)" }}>
-                  {fmtNum(viewing.trialsTotal)}
-                </span>
-                {viewing.trialsTotal == null
-                  ? "trials — lookup unavailable"
-                  : `trials from ${isToday ? "today's" : "that day's"} signups`}
-                {viewing.trialRatePct != null && (
-                  <span style={{ color: "var(--ink-2)", fontWeight: 500 }}>
-                    {fmtPct(viewing.trialRatePct, 1)}
-                  </span>
+              {/* Cohort-based: trials from everyone who signed up that day,
+                  including the ~1% who skipped the source question. It will
+                  NOT match the "Trials today" tile, which counts trial EVENTS
+                  on the date across every cohort. Cohorts keep converting for
+                  ~2 days, so the newest ones read low until they mature. */}
+              <span>
+                {viewing.trialsTotal == null ? (
+                  "Trial numbers couldn't be loaded."
+                ) : (
+                  <>
+                    <strong style={{ fontWeight: 650, color: "var(--ink)" }}>
+                      {fmtNum(viewing.trialsTotal)} of {fmtNum(signups)} signups
+                      {viewing.trialRatePct != null && <> ({fmtPct(viewing.trialRatePct, 1)})</>}
+                    </strong>{" "}
+                    {offset <= 1
+                      ? "have started a trial so far. More usually follow within two days."
+                      : "started a trial."}
+                  </>
                 )}
               </span>
 
-              {/* Reconciliation against the "Trials today" tile, which counts
-                  trial EVENTS on the date across every cohort. Without this
-                  line the two numbers read as a bug (2026-08-07: tile said 46,
-                  cohort said 37 — the gap was 8 earlier-day signups plus one
-                  event with no consumer account). */}
+              {/* Reconciliation with the "Trials today" tile. Without this the
+                  two numbers read as a bug (2026-08-07: tile said 46, cohort
+                  said 37). */}
               {viewing.trialEventsOnDay != null &&
                 viewing.trialEventsOnDay !== viewing.trialsTotal && (
-                  <span
-                    style={{
-                      font: "400 11.5px var(--font-ui)",
-                      color: "var(--ink-4)",
-                    }}
-                  >
-                    {fmtNum(viewing.trialEventsOnDay)} trials fired{" "}
-                    {isToday ? "today" : "that day"} (the tile's number)
-                    {(viewing.trialEventsFromEarlierCohorts ?? 0) > 0 && (
-                      <> · {fmtNum(viewing.trialEventsFromEarlierCohorts)} from earlier signups</>
-                    )}
-                    {(viewing.trialEventsUnattributed ?? 0) > 0 && (
-                      <> · {fmtNum(viewing.trialEventsUnattributed)} without an account</>
-                    )}
+                  <span>
+                    {isToday ? "The Trials today tile says " : "Trials started that day: "}
+                    {fmtNum(viewing.trialEventsOnDay)}
+                    {eventSplit(viewing)}.
                   </span>
                 )}
 
-              <span
-                style={{
-                  font: "400 11.5px var(--font-ui)",
-                  color: "var(--ink-4)",
-                }}
-              >
-                {fmtNum(viewing.todayTotal)} answered ·{" "}
-                {fmtNum(viewing.prior7dTotal)} over the prior 7 days
+              <span>
+                {usualBasis}
                 {viewing.unansweredToday > 0 && (
-                  <> · {fmtNum(viewing.unansweredToday)} skipped</>
+                  <>
+                    . {fmtNum(viewing.unansweredToday)}{" "}
+                    {viewing.unansweredToday === 1 ? "person" : "people"} skipped the question
+                  </>
                 )}
-                {viewing.coveragePct != null && (
-                  <> · {fmtPct(viewing.coveragePct, 0)} coverage</>
-                )}
-                {/* Cohorts keep converting for ~2 days, so the newest ones
-                    read low until they mature. Say so rather than letting a
-                    fresh day look like a collapse in quality. */}
-                {offset <= 1 && <> · still maturing</>}
+                .
               </span>
             </div>
           </>
