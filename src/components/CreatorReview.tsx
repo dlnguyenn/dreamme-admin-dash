@@ -3,8 +3,8 @@
 /**
  * "To review" view of the sidebar Creators tab: every video creators sent on Sideshift, Trybe and Kora in one
  * queue, oldest first, each with Approve / Request changes / Reject and a note the creator will read.
- * A click only stores the decision (creator_submissions). It reaches the platform when a Claude session runs
- * review_send.py and Dan says yes in chat. Until then it can be taken back. See src/lib/creator-review.ts.
+ * A click stores the decision (creator_submissions). The hourly creator-review-send task on Dan's PC sends it to the
+ * platform without asking again. Until then it can be taken back. See src/lib/creator-review.ts.
  */
 
 import * as React from "react";
@@ -141,7 +141,7 @@ function DecisionPanel({ s, now, onDecide, onTable }: { s: Submission; now: numb
           {sent
             ? `Sent to ${label(s.source)} ${shortDate(s.sent_at!)}.`
             : st === "send_failed"
-              ? `Couldn't send to ${label(s.source)}: ${s.send_error}. It goes again on the next send.`
+              ? `Couldn't send to ${label(s.source)}: ${(s.send_error ?? "").replace(/\.+$/, "")}.${/don't send/i.test(s.send_error ?? "") ? "" : " It tries again within the hour."}`
               : `Saved ${s.decided_at ? shortDate(s.decided_at) : ""}. ${who} hasn't been told yet.`}
         </div>
         {!sent && (
@@ -293,10 +293,10 @@ export function CreatorReview({ submissions, error, now, onDecide, onTable, mark
           {q.tabled.length ? `Nothing else waiting on you: ${q.tabled.length} tabled below.` : "Nothing waiting on you."} New videos from Sideshift, Trybe and Kora show up here within the hour{loaded ? ` (last one ${shortDate(loaded)} at ${new Date(loaded).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })})` : ""}.
         </InfoWell>
       ) : (
-        <Group title="To review" hint="Oldest first. Your choice is saved here, and nobody is told until you say go in Claude." rows={q.to_review} now={now} stacked={stacked} acts={acts} />
+        <Group title="To review" hint="Oldest first. Your choice and note go to the creator on their own, within about an hour. You can undo until they're sent." rows={q.to_review} now={now} stacked={stacked} acts={acts} />
       )}
       <Group title="Tabled" hint={`Each one comes back to To review ${TABLE_HOURS} hours after you tabled it. You can still decide it here.`} rows={q.tabled} now={now} stacked={stacked} acts={acts} />
-      <Group title="Not sent yet" hint="Decided here, not on the platform yet. Ask Claude to send your reviews; it shows you each one first. Undo works until then." rows={q.to_send} now={now} stacked={stacked} acts={acts} />
+      <Group title="Not sent yet" hint="These go out on their own within about an hour, while your PC is on and Claude is open. Undo works until then." rows={q.to_send} now={now} stacked={stacked} acts={acts} />
       <Group title="Couldn't send" rows={q.send_failed} now={now} stacked={stacked} acts={acts} />
       <Group title="Done in the last two weeks" rows={q.done} now={now} stacked={stacked} acts={acts} />
     </div>
