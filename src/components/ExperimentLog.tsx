@@ -77,16 +77,10 @@ export function KindTag({ kind }: { kind: ExperimentKind }) {
         display: "inline-flex",
         alignItems: "center",
         gap: 5,
-        font: "650 10.5px var(--font-ui)",
-        padding: "3px 8px",
-        borderRadius: 6,
+        font: "650 12px var(--font-ui)",
         whiteSpace: "nowrap",
-        // Filled for a controlled test, dashed outline for an uncontrolled change.
-        background: exp ? `color-mix(in srgb, ${KIND_COLOR.experiment} 14%, var(--surface))` : "transparent",
+        // Colour, icon and wording tell a controlled test from an uncontrolled change.
         color: exp ? KIND_COLOR.experiment : "var(--ink-3)",
-        border: exp
-          ? `1px solid color-mix(in srgb, ${KIND_COLOR.experiment} 35%, var(--line))`
-          : "1px dashed var(--line-2)",
       }}
     >
       {exp ? <Icons.Flask size={11} /> : <Icons.Swap size={11} />}
@@ -376,18 +370,6 @@ function Row({
         color: "inherit",
       }}
     >
-      {/* Kind rail: solid for an experiment, dashed for a change. */}
-      <span
-        aria-hidden
-        style={{
-          width: 0,
-          flex: "none",
-          margin: "10px 0 10px 10px",
-          borderLeft:
-            entry.kind === "experiment" ? `3px solid ${KIND_COLOR.experiment}` : `3px dashed ${KIND_COLOR.change}`,
-          borderRadius: 2,
-        }}
-      />
       <span
         style={{
           flex: 1,
@@ -398,17 +380,17 @@ function Row({
           gap: 6,
         }}
       >
-        <span style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+        <span style={{ display: "flex", alignItems: "center", gap: "8px 12px", flexWrap: "wrap" }}>
           <KindTag kind={entry.kind} />
-          <span style={{ font: "500 11.5px var(--font-ui)", color: "var(--ink-3)" }}>{AREA_LABELS[entry.area]}</span>
-          <span style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: 8 }}>
+          <span style={{ font: "500 12px var(--font-ui)", color: "var(--ink-3)" }}>{AREA_LABELS[entry.area]}</span>
+          <span style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: 10 }}>
             {mentionsPaywallX(entry) && (
-              <span title="This entry has a readout" style={{ font: "500 11px var(--font-ui)", color: "var(--ink-3)" }}>
+              <span title="This entry has a readout" style={{ font: "500 12px var(--font-ui)", color: "var(--ink-3)" }}>
                 Readout
               </span>
             )}
             {rc && rc.status !== entry.status && (
-              <span title="Status in RevenueCat" style={{ font: "500 11px var(--font-ui)", color: "var(--ink-4)" }}>
+              <span title="Status in RevenueCat" style={{ font: "500 12px var(--font-ui)", color: "var(--ink-4)" }}>
                 RC: {rc.status}
               </span>
             )}
@@ -677,7 +659,7 @@ function ReadView({
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
       <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: "8px 12px", flexWrap: "wrap" }}>
           <KindTag kind={entry.kind} />
           <StatusPill kind={statusPillKind(entry.status)}>{statusLabel(entry.kind, entry.status)}</StatusPill>
           <span style={{ font: "500 12px var(--font-ui)", color: "var(--ink-3)" }}>{AREA_LABELS[entry.area]}</span>
@@ -768,7 +750,7 @@ function ReadView({
         </div>
       )}
 
-      <div style={{ font: "400 11px var(--font-ui)", color: "var(--ink-4)" }}>
+      <div style={{ font: "400 12px var(--font-ui)", color: "var(--ink-4)" }}>
         Logged {new Date(entry.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
         {entry.updated_at !== entry.created_at &&
           ` · updated ${new Date(entry.updated_at).toLocaleDateString("en-US", { month: "short", day: "numeric" })}`}
@@ -984,7 +966,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 }
 
 const labelStyle: React.CSSProperties = {
-  fontSize: 10,
+  fontSize: 12,
   fontFamily: "var(--font-geist-mono), monospace",
   color: "var(--ink-3)",
 };

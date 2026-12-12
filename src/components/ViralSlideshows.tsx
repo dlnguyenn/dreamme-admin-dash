@@ -436,7 +436,7 @@ function SlideshowCard({
             style={{
               display: "flex",
               alignItems: "center",
-              gap: 6,
+              gap: 10,
               minWidth: 0,
             }}
           >
@@ -533,7 +533,7 @@ function SlideshowCard({
             style={{
               display: "flex",
               alignItems: "center",
-              gap: 8,
+              gap: "8px 12px",
               flexWrap: "wrap",
               minWidth: 0,
             }}
@@ -565,7 +565,7 @@ function SlideshowCard({
             </span>
           </div>
 
-          <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+          <div style={{ display: "flex", gap: "6px 12px", flexWrap: "wrap" }}>
             {slideshow.play_count != null && (
               <Chip title="Plays">▶ {compact(slideshow.play_count)}</Chip>
             )}
@@ -593,7 +593,7 @@ function SlideshowCard({
         {!isMobile && (
           <div
             style={{
-              font: "400 11.5px var(--font-ui)",
+              font: "400 12px var(--font-ui)",
               fontVariantNumeric: "tabular-nums",
               color: "var(--ink-4)",
               textAlign: "right",
@@ -692,7 +692,7 @@ function SlideshowCard({
           >
             <div
               style={{
-                font: "650 11px var(--font-ui)",
+                font: "650 12px var(--font-ui)",
                 color: "var(--ink-3)",
               }}
             >
@@ -732,7 +732,7 @@ function SlideshowCard({
                   <div
                     style={{
                       flex: "0 0 auto",
-                      font: "400 11px var(--font-ui)",
+                      font: "400 12px var(--font-ui)",
                       fontVariantNumeric: "tabular-nums",
                       color: "var(--ink-4)",
                       minWidth: 44,
@@ -745,7 +745,7 @@ function SlideshowCard({
                   <div style={{ minWidth: 0 }}>
                     <div
                       style={{
-                        font: "400 11px var(--font-ui)",
+                        font: "400 12px var(--font-ui)",
                         fontVariantNumeric: "tabular-nums",
                         color: "var(--ink-4)",
                         marginBottom: 2,

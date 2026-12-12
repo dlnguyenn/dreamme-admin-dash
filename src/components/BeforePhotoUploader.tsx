@@ -124,7 +124,7 @@ export function BeforePhotoUploader({
               ? `Uploading ${progress.done} of ${progress.total}…`
               : "Click to choose image files"}
           </div>
-          <div style={{ fontSize: 11, color: "var(--ink-3)" }}>
+          <div style={{ fontSize: 12, color: "var(--ink-3)" }}>
             JPG, PNG, WebP, or GIF
           </div>
         </div>

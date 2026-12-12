@@ -346,11 +346,11 @@ export function Sidebar({
               {item.status === "soon" && (
                 <span
                   style={{
-                    font: "500 11.5px var(--font-ui)",
+                    font: "500 12px var(--font-ui)",
                     color: "var(--ink-3)",
                   }}
                 >
-                  soon
+                  Soon
                 </span>
               )}
             </>

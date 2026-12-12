@@ -89,7 +89,7 @@ export function HookBankDrawer({
           <div
             className="mono"
             style={{
-              fontSize: 10,
+              fontSize: 12,
               color: "var(--ink-4)",
               marginTop: 3,
             }}
@@ -159,7 +159,7 @@ export function HookBankDrawer({
                 <span
                   className="mono"
                   style={{
-                    fontSize: 10,
+                    fontSize: 12,
                     color: "var(--ink-4)",
                     padding: "1px 6px",
                     background: active ? "var(--bg-2)" : "transparent",

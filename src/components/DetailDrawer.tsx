@@ -209,7 +209,7 @@ function MobileDetail({
               left: 12,
               display: "flex",
               alignItems: "center",
-              gap: 8,
+              gap: 10,
               padding: "6px 12px 6px 6px",
               borderRadius: 999,
               background: "rgba(255,255,255,0.92)",
@@ -231,7 +231,7 @@ function MobileDetail({
               </div>
               <div
                 style={{
-                  fontSize: 10,
+                  fontSize: 12,
                   color: "var(--ink-3)",
                   lineHeight: 1.1,
                   marginTop: 2,
@@ -286,7 +286,7 @@ function MobileDetail({
             <div
               className="mono"
               style={{
-                fontSize: 10,
+                fontSize: 12,
                 color: "var(--ink-4)",
               }}
             >
@@ -861,7 +861,7 @@ function DesktopDetail({
             <div>
               <div
                 style={{
-                  fontSize: 11,
+                  fontSize: 12,
                   color: "var(--ink-4)",
                   fontFamily: "var(--font-geist-mono), monospace",
                   marginBottom: 2,

@@ -11,7 +11,7 @@
 import * as React from "react";
 import { Sheet } from "../Sheet";
 import { ConfirmDialog } from "../ConfirmDialog";
-import { useToast } from "../ui";
+import { sentence, useToast } from "../ui";
 import { useIsMobile } from "@/lib/useIsMobile";
 import { SUPABASE_URL, SUPABASE_ANON } from "@/lib/supabase";
 import {
@@ -210,7 +210,7 @@ export function GrowthInspo({ onAsk }: { onAsk: (prompt: string) => void }) {
         <>
           <SectionLabel
             right={
-              <span style={{ fontSize: 11, color: "var(--ink-4)", fontFamily: "var(--font-geist-mono), monospace" }}>
+              <span style={{ fontSize: 12, color: "var(--ink-4)", fontFamily: "var(--font-geist-mono), monospace" }}>
                 {data.posts.length} viral posts tracked
               </span>
             }
@@ -259,7 +259,7 @@ export function GrowthInspo({ onAsk }: { onAsk: (prompt: string) => void }) {
                 </span>
                 <span>
                   <span style={{ display: "block", fontSize: 13, fontWeight: 600 }}>{t.app}</span>
-                  <span style={{ display: "block", fontSize: 10.5, color: "var(--ink-3)", fontFamily: "var(--font-geist-mono), monospace" }}>
+                  <span style={{ display: "block", fontSize: 12, color: "var(--ink-3)", fontFamily: "var(--font-geist-mono), monospace" }}>
                     {fmtCompact(t.views)} views · {t.posts} post{t.posts === 1 ? "" : "s"}
                   </span>
                 </span>
@@ -323,7 +323,7 @@ export function GrowthInspo({ onAsk }: { onAsk: (prompt: string) => void }) {
 
       {categories.length > 1 && (
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 18 }}>
-          <CategoryPill label="all" active={category === "all"} onClick={() => setCategory("all")} />
+          <CategoryPill label="All" active={category === "all"} onClick={() => setCategory("all")} />
           {categories.map((c) => (
             <CategoryPill key={c} label={c} active={category === c} onClick={() => setCategory(c)} />
           ))}
@@ -422,7 +422,7 @@ function CategoryPill({ label, active, onClick }: { label: string; active: boole
       onClick={onClick}
       style={{
         padding: "4px 11px",
-        fontSize: 11.5,
+        fontSize: 12,
         borderRadius: 999,
         border: "1px solid",
         borderColor: active ? "var(--line-2)" : "var(--line)",
@@ -432,7 +432,7 @@ function CategoryPill({ label, active, onClick }: { label: string; active: boole
         fontFamily: "var(--font-geist-mono), monospace",
       }}
     >
-      {label.replace(/_/g, " ")}
+      {label === "saas" ? "SaaS" : sentence(label.replace(/_/g, " "))}
     </button>
   );
 }
@@ -442,7 +442,7 @@ function PlatformBadge({ platform }: { platform: "tiktok" | "instagram" }) {
     <span
       style={{
         padding: "3px 8px",
-        fontSize: 9.5,
+        fontSize: 12,
         fontWeight: 700,
         borderRadius: 999,
         background: "rgba(26,24,22,0.78)",
@@ -500,7 +500,7 @@ function PostCard({
               alignItems: "center",
               justifyContent: "center",
               color: "var(--ink-4)",
-              fontSize: 11,
+              fontSize: 12,
               padding: 12,
               textAlign: "center",
             }}
@@ -566,14 +566,14 @@ function PostCard({
           >
             {post.app_name ?? "Unknown app"}
           </span>
-          <span style={{ fontSize: 10.5, color: "var(--ink-4)", whiteSpace: "nowrap" }}>
+          <span style={{ fontSize: 12, color: "var(--ink-4)", whiteSpace: "nowrap" }}>
             {post.posted_at ? new Date(post.posted_at).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : ""}
           </span>
         </div>
         {post.hook_text && (
           <div
             style={{
-              fontSize: 11.5,
+              fontSize: 12,
               color: "var(--ink-2)",
               lineHeight: 1.4,
               display: "-webkit-box",
@@ -585,10 +585,10 @@ function PostCard({
             “{post.hook_text}”
           </div>
         )}
-        <div style={{ display: "flex", gap: 5, flexWrap: "wrap" }}>
-          {post.format && <TagChip kind="format">{post.format.replace(/_/g, " ")}</TagChip>}
-          {post.hook_type && <TagChip kind="hook">{post.hook_type}</TagChip>}
-          {post.source !== "watchlist" && <TagChip kind="audience">discovered</TagChip>}
+        <div style={{ display: "flex", gap: "5px 12px", flexWrap: "wrap" }}>
+          {post.format && <TagChip kind="format">{sentence(post.format.replace(/_/g, " "))}</TagChip>}
+          {post.hook_type && <TagChip kind="hook">{sentence(post.hook_type)}</TagChip>}
+          {post.source !== "watchlist" && <TagChip kind="audience">Discovered</TagChip>}
         </div>
       </div>
     </article>
@@ -670,16 +670,16 @@ function InspoDrawer({
               </span>
               <PlatformBadge platform={post.platform} />
             </div>
-            <div style={{ fontSize: 11.5, color: "var(--ink-3)", marginTop: 4, fontFamily: "var(--font-geist-mono), monospace" }}>
+            <div style={{ fontSize: 12, color: "var(--ink-3)", marginTop: 4, fontFamily: "var(--font-geist-mono), monospace" }}>
               @{post.author_handle ?? "?"} · {post.by_brand ? "brand account" : "creator/affiliate"} ·{" "}
               {post.posted_at ? new Date(post.posted_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "date unknown"}
             </div>
           </div>
 
-          <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-            {post.app_category && <TagChip kind="audience">{post.app_category.replace(/_/g, " ")}</TagChip>}
-            {post.format && <TagChip kind="format">{post.format.replace(/_/g, " ")}</TagChip>}
-            {post.hook_type && <TagChip kind="hook">{post.hook_type} hook</TagChip>}
+          <div style={{ display: "flex", gap: "6px 12px", flexWrap: "wrap" }}>
+            {post.app_category && <TagChip kind="audience">{sentence(post.app_category.replace(/_/g, " "))}</TagChip>}
+            {post.format && <TagChip kind="format">{sentence(post.format.replace(/_/g, " "))}</TagChip>}
+            {post.hook_type && <TagChip kind="hook">{sentence(post.hook_type)} hook</TagChip>}
           </div>
 
           {post.hook_text && (
@@ -780,7 +780,7 @@ function DrawerLabel({ children }: { children: React.ReactNode }) {
   return (
     <div
       style={{
-        fontSize: 9.5,
+        fontSize: 12,
         fontFamily: "var(--font-geist-mono), monospace",
         color: "var(--ink-3)",
         marginBottom: 5,
@@ -934,7 +934,7 @@ function WatchlistSheet({
       >
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontSize: 13, fontWeight: 600 }}>Discovery sweep</div>
-          <div style={{ fontSize: 11.5, color: "var(--ink-3)", lineHeight: 1.45, marginTop: 2 }}>
+          <div style={{ fontSize: 12, color: "var(--ink-3)", lineHeight: 1.45, marginTop: 2 }}>
             Also scan hashtags &amp; keywords for viral apps beyond your watchlist. Off = watchlist
             accounts only (cheaper, less noise).
           </div>
@@ -1069,13 +1069,9 @@ function WatchlistSheet({
                     <span
                       title="Last scrape returned 0 posts — dead or wrong handle"
                       style={{
-                        fontSize: 9.5,
+                        fontSize: 12,
                         fontFamily: "var(--font-geist-mono), monospace",
-                        padding: "2px 7px",
-                        borderRadius: 999,
                         color: "var(--accent)",
-                        background: "color-mix(in oklab, var(--accent) 12%, var(--surface))",
-                        border: "1px solid color-mix(in oklab, var(--accent) 30%, var(--line))",
                         whiteSpace: "nowrap",
                       }}
                     >
@@ -1086,7 +1082,7 @@ function WatchlistSheet({
                     onClick={() => void toggleActive(w)}
                     title={w.active ? "Pause scraping" : "Resume scraping"}
                     style={{
-                      fontSize: 11,
+                      fontSize: 12,
                       padding: "3px 9px",
                       borderRadius: 999,
                       border: "1px solid var(--line)",

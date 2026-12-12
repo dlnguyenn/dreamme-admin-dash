@@ -178,7 +178,7 @@ function DailyChart({ w, height }: { w: TrackerWindow; height: number }) {
           </div>
         ))}
       </div>
-      <div style={{ display: "flex", justifyContent: "space-between", marginTop: 6, ...small, fontSize: 11 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", marginTop: 6, ...small, fontSize: 12 }}>
         <span>{shortDay(w.daily[0].date)}</span>
         <span>{shortDay(w.daily[w.daily.length - 1].date)}</span>
       </div>
@@ -244,7 +244,7 @@ function Rail({ w, data }: { w: TrackerWindow; data: TrackerPayload }) {
                   background: n ? `color-mix(in srgb, var(--cat-1) ${Math.round(18 + (n / maxDay) * 82)}%, var(--surface))` : "var(--bg-2)",
                 }}
               />
-              <div style={{ ...small, fontSize: 10.5, marginTop: 3 }}>{WEEKDAYS[i].slice(0, 2)}</div>
+              <div style={{ ...small, fontSize: 12, marginTop: 3 }}>{WEEKDAYS[i].slice(0, 2)}</div>
             </div>
           ))}
         </div>
@@ -277,7 +277,7 @@ function CreatorTable({ creators, days, isMobile, onOpen }: { creators: TrackerC
   const plats = ["tiktok", "instagram", "facebook", "youtube"];
   const td: React.CSSProperties = { padding: "10px 16px", font: "400 13px var(--font-ui)", color: "var(--ink-2)", fontVariantNumeric: "tabular-nums", textAlign: "right", borderBottom: "1px solid var(--line)", whiteSpace: "nowrap" };
   const sources = (c: TrackerCreator) => (
-    <span style={{ display: "inline-flex", gap: 4, flexWrap: "wrap" }}>
+    <span style={{ display: "inline-flex", gap: "4px 12px", flexWrap: "wrap" }}>
       {c.sources.map((s) => (
         <SourceTag key={s} size={9.5}>{SOURCE_LABEL[s] ?? s}</SourceTag>
       ))}
@@ -375,7 +375,7 @@ function PostTile({ p }: { p: TrackerPost }) {
           // eslint-disable-next-line @next/next/no-img-element
           <img src={p.thumbnail!} alt="" loading="lazy" onError={() => setBroken(true)} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
         ) : (
-          <div style={{ padding: "12px 10px", font: "400 11.5px/1.45 var(--font-ui)", color: "var(--ink-3)", overflow: "hidden", height: "100%", boxSizing: "border-box" }}>
+          <div style={{ padding: "12px 10px", font: "400 12px/1.45 var(--font-ui)", color: "var(--ink-3)", overflow: "hidden", height: "100%", boxSizing: "border-box" }}>
             {p.text ?? "No caption"}
           </div>
         )}
@@ -391,7 +391,7 @@ function PostTile({ p }: { p: TrackerPost }) {
       <div style={{ marginTop: 7, font: "600 12px var(--font-ui)", color: "var(--ink)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
         {PLATFORM_LABEL[p.platform] ?? p.platform} · {p.handle ? `@${p.handle}` : p.creatorName}
       </div>
-      <div style={{ ...small, fontSize: 11.5, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+      <div style={{ ...small, fontSize: 12, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
         {[p.handle ? p.creatorName : null, p.postedAt ? day(p.postedAt) : null, p.manual ? "added by hand" : null].filter(Boolean).join(" · ")}
       </div>
     </>

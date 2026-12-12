@@ -9,7 +9,7 @@
  */
 import * as React from "react";
 import { PageHeader } from "./Shell";
-import { Button, useToast } from "./ui";
+import { Button, useToast, sentence } from "./ui";
 import { Icons } from "./Icons";
 import {
   CategoryTag,
@@ -52,20 +52,20 @@ const FILTERS: { id: Filter; label: string }[] = [
   { id: "ignored", label: "Ignored" },
 ];
 
-// Porcelain: category tags are FILLED soft chips — color carries meaning.
+// Category tags are coloured words: the colour carries meaning.
 const CATEGORY_META: Record<string, { label: string; family: Family }> = {
-  refund_request: { label: "REFUND", family: "danger" },
-  cancel_trial: { label: "CANCEL", family: "danger" },
-  question: { label: "QUESTION", family: "info" },
-  feedback: { label: "FEEDBACK", family: "info" },
-  other: { label: "OTHER", family: "neutral" },
+  refund_request: { label: "Refund", family: "danger" },
+  cancel_trial: { label: "Cancel", family: "danger" },
+  question: { label: "Question", family: "info" },
+  feedback: { label: "Feedback", family: "info" },
+  other: { label: "Other", family: "neutral" },
 };
 
-// Source tags are OUTLINED ghosts — where it came from, not what it is.
+// Source tags are grey words: where it came from, not what it is.
 const STORE_LABEL: Record<string, string> = {
-  STRIPE: "STRIPE",
-  PLAY_STORE: "GOOGLE",
-  APP_STORE: "APPLE",
+  STRIPE: "Stripe",
+  PLAY_STORE: "Google",
+  APP_STORE: "Apple",
 };
 
 export function SupportInbox({
@@ -495,16 +495,12 @@ function NeedsAttentionTag() {
     <span
       title="No reply for more than 24 hours"
       style={{
-        font: "700 9.5px var(--font-ui)",
-        background: f.solid,
-        color: f.onSolid,
-        border: "1px solid transparent",
-        padding: "3px 8px",
-        borderRadius: 7,
+        font: "700 12px var(--font-ui)",
+        color: f.text,
         whiteSpace: "nowrap",
       }}
     >
-      NEEDS ATTENTION!
+      Needs attention!
     </span>
   );
 }
@@ -599,7 +595,7 @@ function ThreadListItem({
           </span>
           <span
             style={{
-              font: "400 11.5px var(--font-ui)",
+              font: "400 12px var(--font-ui)",
               color: "var(--ink-3)",
               flexShrink: 0,
             }}
@@ -620,11 +616,11 @@ function ThreadListItem({
             {summary}
           </div>
         )}
-        <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+        <div style={{ display: "flex", gap: "6px 12px", flexWrap: "wrap" }}>
           {needsAttention(thread) && <NeedsAttentionTag />}
           {showStatus && (
             <SourceTag size={9.5}>
-              {thread.status.replace("_", " ")}
+              {sentence(thread.status.replace("_", " "))}
             </SourceTag>
           )}
           {cat && (
@@ -634,17 +630,17 @@ function ThreadListItem({
           )}
           {thread.category && !cat && (
             <CategoryTag family="neutral" size={9.5}>
-              {thread.category}
+              {sentence(thread.category.replace(/_/g, " "))}
             </CategoryTag>
           )}
           {isBugReport(thread) && (
             <CategoryTag family="danger" size={9.5}>
-              BUG
+              Bug
             </CategoryTag>
           )}
           {isFeatureRequest(thread) && (
             <CategoryTag family="accent" size={9.5}>
-              FEATURE REQUEST
+              Feature request
             </CategoryTag>
           )}
           {thread.resolved_store && (
@@ -652,16 +648,16 @@ function ThreadListItem({
               {STORE_LABEL[thread.resolved_store] ?? thread.resolved_store}
             </SourceTag>
           )}
-          {thread.source === "feedback" && <SourceTag size={9.5}>IN-APP</SourceTag>}
+          {thread.source === "feedback" && <SourceTag size={9.5}>In-app</SourceTag>}
           {thread.status === "drafts_ready" && (
             <CategoryTag family="attention" size={9.5}>
-              DRAFTS
+              Drafts
             </CategoryTag>
           )}
-          {thread.triage?.internal && <SourceTag size={9.5}>INTERNAL</SourceTag>}
+          {thread.triage?.internal && <SourceTag size={9.5}>Internal</SourceTag>}
           {thread.triage?.error && (
             <CategoryTag family="danger" size={9.5}>
-              TRIAGE FAILED
+              Triage failed
             </CategoryTag>
           )}
         </div>

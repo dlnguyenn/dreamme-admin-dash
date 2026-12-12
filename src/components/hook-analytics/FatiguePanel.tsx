@@ -169,7 +169,7 @@ export function FatiguePanel({
               </div>
               <div
                 style={{
-                  fontSize: 10,
+                  fontSize: 12,
                   fontFamily: "var(--font-geist-mono), monospace",
                   color: "var(--ink-4)",
                   marginTop: 2,
@@ -193,7 +193,7 @@ export function FatiguePanel({
             </div>
             <div
               style={{
-                fontSize: 11,
+                fontSize: 12,
                 fontFamily: "var(--font-geist-mono), monospace",
                 color: "var(--ink-4)",
                 textAlign: "right",
@@ -204,7 +204,7 @@ export function FatiguePanel({
             </div>
             <div
               style={{
-                fontSize: 11,
+                fontSize: 12,
                 fontFamily: "var(--font-geist-mono), monospace",
                 color: isCooled ? "var(--accent)" : "var(--ink-4)",
                 textAlign: "right",

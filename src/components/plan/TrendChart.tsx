@@ -257,7 +257,7 @@ export function TrendChart({
             zIndex: 2,
           }}
         >
-          <div style={{ font: "600 11px var(--font-ui)", color: "var(--ink-3)" }}>{xLabel(hp.x)}</div>
+          <div style={{ font: "600 12px var(--font-ui)", color: "var(--ink-3)" }}>{xLabel(hp.x)}</div>
           <div style={{ font: "650 14px var(--font-ui)", color: "var(--ink)", fontVariantNumeric: "tabular-nums" }}>
             {hp.y == null ? "no data" : format(hp.y)}
             {hp.provisional ? " (early)" : ""}

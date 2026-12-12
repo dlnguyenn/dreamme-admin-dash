@@ -388,7 +388,7 @@ function DeckTile({
               WebkitBackdropFilter: "none",
             }}
           >
-            VIRAL
+            Viral
           </span>
         )}
 
@@ -411,7 +411,7 @@ function DeckTile({
               pointerEvents: "none",
             }}
           >
-            <div style={{ font: "500 10.5px var(--font-ui)", opacity: 0.75 }}>
+            <div style={{ font: "500 12px var(--font-ui)", opacity: 0.75 }}>
               {formatRelative(deck.created_at)}
             </div>
             {hasStats ? (
@@ -434,12 +434,12 @@ function DeckTile({
             )}
             <div
               style={{
-                font: "700 10px var(--font-ui)",
+                font: "700 12px var(--font-ui)",
                 marginTop: 4,
                 opacity: 0.8,
               }}
             >
-              OPEN DECK →
+              Open deck →
             </div>
           </div>
         )}
@@ -467,7 +467,7 @@ function DeckTile({
         </span>
         <span
           style={{
-            font: "400 11.5px var(--font-ui)",
+            font: "400 12px var(--font-ui)",
             fontVariantNumeric: "tabular-nums",
             color: "var(--ink-4)",
             whiteSpace: "nowrap",
@@ -582,7 +582,7 @@ function DeckLightbox({
         </button>
       </div>
 
-      <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
+      <div style={{ display: "flex", gap: "6px 12px", flexWrap: "wrap", alignItems: "center" }}>
         <CategoryTag family={STYLE_FAMILY[style]}>
           {labelOf(style)}
         </CategoryTag>
@@ -614,7 +614,7 @@ function DeckLightbox({
           <div key={label}>
             <div
               style={{
-                font: "650 9.5px var(--font-ui)",
+                font: "650 12px var(--font-ui)",
                 color: "var(--ink-3)",
                 marginBottom: 3,
               }}
@@ -743,7 +743,7 @@ function DeckLightbox({
             style={{
               textAlign: "center",
               padding: "8px 0 2px",
-              font: "650 11px var(--font-ui)",
+              font: "650 12px var(--font-ui)",
               color: "var(--ink-3)",
               fontVariantNumeric: "tabular-nums",
             }}
@@ -842,7 +842,7 @@ function DeckLightbox({
               <span
                 style={{
                   marginLeft: 8,
-                  font: "650 11px var(--font-ui)",
+                  font: "650 12px var(--font-ui)",
                   color: "var(--ink-3)",
                   fontVariantNumeric: "tabular-nums",
                 }}

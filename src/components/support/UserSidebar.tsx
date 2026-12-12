@@ -14,7 +14,7 @@
  *   APP_STORE   — no API. Templates for cancel / refund instructions.
  */
 import * as React from "react";
-import { Button, Chip, useToast } from "../ui";
+import { Button, Chip, useToast, sentence } from "../ui";
 import { ConfirmDialog } from "../ConfirmDialog";
 import { Icons, type IconName } from "../Icons";
 import { fam, type Family } from "../porcelain";
@@ -175,7 +175,7 @@ export function UserSidebar({
             <Row label="Total spent" value={`$${ctx.totalSpentUsd.toFixed(2)}`} />
             {ctx.sandboxOnly && (
               <Chip tone="warning" style={{ alignSelf: "flex-start" }}>
-                sandbox only
+                Sandbox only
               </Chip>
             )}
             {/* Paywall X test arm, when this user was exposed to it. */}
@@ -531,7 +531,7 @@ function StripeMatchPanel({
       >
         <span style={{ flex: 1, font: "500 12px var(--font-ui)", color: "var(--ink-2)" }}>
           Linked to Stripe customer{" "}
-          <span style={{ fontFamily: "var(--font-geist-mono), monospace", fontSize: 11 }}>
+          <span style={{ fontFamily: "var(--font-geist-mono), monospace", fontSize: 12 }}>
             {linkedId}
           </span>
         </span>
@@ -568,7 +568,7 @@ function StripeMatchPanel({
       )}
       {!loading && suggestions.length > 0 && (
         <>
-          <span style={{ font: "650 11px var(--font-ui)", color: "var(--ink-3)" }}>
+          <span style={{ font: "650 12px var(--font-ui)", color: "var(--ink-3)" }}>
             {query.trim() ? "Stripe matches" : "Maybe this user?"}
           </span>
           {suggestions.map((s) => (
@@ -651,7 +651,7 @@ function SuggestionRow({
         </div>
         <div
           style={{
-            font: "400 11.5px var(--font-ui)",
+            font: "400 12px var(--font-ui)",
             color: "var(--ink-3)",
             overflow: "hidden",
             textOverflow: "ellipsis",
@@ -660,8 +660,8 @@ function SuggestionRow({
         >
           {s.email ?? s.customerId}
         </div>
-        <div style={{ display: "flex", gap: 5, marginTop: 4, flexWrap: "wrap" }}>
-          {sub?.plan && <Chip tone="neutral">{sub.plan}</Chip>}
+        <div style={{ display: "flex", gap: "5px 12px", marginTop: 4, flexWrap: "wrap" }}>
+          {sub?.plan && <Chip tone="neutral">{sentence(sub.plan)}</Chip>}
           {sub && (
             <Chip
               tone={
@@ -694,7 +694,7 @@ function SuggestionRow({
             flexDirection: "column",
             gap: 1,
             marginTop: 5,
-            font: "400 11px var(--font-ui)",
+            font: "400 12px var(--font-ui)",
             color: "var(--ink-3)",
             fontVariantNumeric: "tabular-nums",
           }}
@@ -754,7 +754,7 @@ function LockedAction({
       {lock.disabled && lock.reason && (
         <span
           style={{
-            font: "500 11px var(--font-ui)",
+            font: "500 12px var(--font-ui)",
             color: "var(--ink-4)",
             paddingLeft: 2,
           }}
@@ -890,23 +890,23 @@ function SubscriptionCard({
   return (
     <Card
       title={
-        <span style={{ display: "inline-flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
+        <span style={{ display: "inline-flex", gap: "6px 12px", alignItems: "center", flexWrap: "wrap" }}>
           {storeLabel}
-          {sub.plan && <Chip tone="neutral">{sub.plan}</Chip>}
+          {sub.plan && <Chip tone="neutral">{sentence(sub.plan)}</Chip>}
           {sub.isTrial ? (
-            <Chip tone="info">trial</Chip>
+            <Chip tone="info">Trial</Chip>
           ) : (
-            <Chip tone="info">paid</Chip>
+            <Chip tone="info">Paid</Chip>
           )}
           {isStripeRetrying(sub) ? (
-            <Chip tone="warning">past due · card being retried</Chip>
+            <Chip tone="warning">Past due · card being retried</Chip>
           ) : sub.isActive ? (
-            <Chip tone="success">active</Chip>
+            <Chip tone="success">Active</Chip>
           ) : (
-            <Chip>inactive</Chip>
+            <Chip>Inactive</Chip>
           )}
           {willLapse && !isStripeRetrying(sub) && (
-            <Chip tone="warning">won&apos;t renew</Chip>
+            <Chip tone="warning">Won&apos;t renew</Chip>
           )}
         </span>
       }
@@ -1080,7 +1080,7 @@ function PendingSummary({
       <div>
         Refunds the user&apos;s latest Google Play charge AND revokes access
         immediately, via RevenueCat. Product:{" "}
-        <code style={{ fontSize: 11 }}>{pending.productId}</code>
+        <code style={{ fontSize: 12 }}>{pending.productId}</code>
         {email ? <> · {email}</> : null}
       </div>
     );
@@ -1090,7 +1090,7 @@ function PendingSummary({
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
       <div>
-        Subscription <code style={{ fontSize: 11 }}>{sub.id}</code> · status{" "}
+        Subscription <code style={{ fontSize: 12 }}>{sub.id}</code> · status{" "}
         <strong>{sub.status}</strong>
         {sub.cancel_at_period_end ? " · already set to cancel" : ""}
       </div>
@@ -1230,7 +1230,7 @@ function Row({
         <span
           className="mono"
           style={{
-            font: "500 11.5px var(--font-mono)",
+            font: "500 12px var(--font-mono)",
             background: "var(--surface-2)",
             border: "1px solid var(--line)",
             color: "var(--ink-2)",

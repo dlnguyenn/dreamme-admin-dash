@@ -74,8 +74,8 @@ function CreatorRow({
       <div style={{ display: "flex", flexDirection: isMobile ? "row" : "column", alignItems: isMobile ? "baseline" : "flex-start", gap: isMobile ? 10 : 4 }}>
         {c.call_at ? (
           <>
-            {showDate && <div style={{ font: "500 11.5px var(--font-ui)", color: "var(--ink-3)" }}>{new Date(c.call_at).toLocaleDateString([], { month: "short", day: "numeric" })}</div>}
-            <div style={{ font: "650 19px var(--font-ui)", color: "var(--ink)", fontVariantNumeric: "tabular-nums", letterSpacing: "-0.01em", whiteSpace: "nowrap" }}>{clock(c.call_at)}</div>
+            {showDate && <div style={{ font: "500 12px var(--font-ui)", color: "var(--ink-3)" }}>{new Date(c.call_at).toLocaleDateString([], { month: "short", day: "numeric" })}</div>}
+            <div style={{ font: "650 19px var(--font-ui)", color: "var(--ink)", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>{clock(c.call_at)}</div>
             <div style={{ font: "600 12px var(--font-ui)", color: st.live || next ? "var(--accent-text)" : "var(--ink-3)", fontVariantNumeric: "tabular-nums" }}>
               {next && !st.live ? `Next, ${st.label}` : st.label}
             </div>
@@ -105,7 +105,7 @@ function CreatorRow({
             // eslint-disable-next-line @next/next/no-img-element
             <img src={c.avatar_url} alt="" width={32} height={32} style={{ borderRadius: 999, objectFit: "cover", border: "1px solid var(--line)" }} />
           )}
-          <h3 style={{ margin: 0, font: "650 17px var(--font-ui)", color: "var(--ink)", letterSpacing: "-0.01em" }}>{c.name}</h3>
+          <h3 style={{ margin: 0, font: "650 17px var(--font-ui)", color: "var(--ink)" }}>{c.name}</h3>
           <SourceAndProgram c={c} />
           <select
             value={c.rating ?? ""}

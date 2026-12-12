@@ -37,7 +37,7 @@ const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
 const small: React.CSSProperties = { font: "400 12.5px/1.45 var(--font-ui)", color: "var(--ink-3)", fontVariantNumeric: "tabular-nums" };
 const label: React.CSSProperties = { font: "500 13px var(--font-ui)", color: "var(--ink-3)" };
-const heading: React.CSSProperties = { margin: 0, font: "650 16px var(--font-ui)", color: "var(--ink)", letterSpacing: "-0.01em" };
+const heading: React.CSSProperties = { margin: 0, font: "650 16px var(--font-ui)", color: "var(--ink)" };
 const ellipsis: React.CSSProperties = { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" };
 const linkButton: React.CSSProperties = {
   display: "inline-flex", alignItems: "center", gap: 2, minHeight: 32, padding: "0 2px", border: 0, background: "none", cursor: "pointer",
@@ -333,7 +333,7 @@ function Thumb({ src, fallback }: { src: string | null; fallback?: string | null
         // eslint-disable-next-line @next/next/no-img-element
         <img src={src} alt="" loading="lazy" onError={() => setBroken(true)} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
       ) : (
-        <span style={{ font: "600 11px var(--font-ui)", color: "var(--ink-3)" }}>{fallback ?? <Icons.Film size={16} />}</span>
+        <span style={{ font: "600 12px var(--font-ui)", color: "var(--ink-3)" }}>{fallback ?? <Icons.Film size={16} />}</span>
       )}
     </div>
   );

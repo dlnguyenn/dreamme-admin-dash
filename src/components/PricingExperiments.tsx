@@ -268,13 +268,13 @@ function ExperimentCard({
             marginLeft: "auto",
             display: "inline-flex",
             alignItems: "center",
-            gap: 8,
+            gap: 10,
           }}
         >
           <StatusPill
             kind={!live ? "neutral" : ready ? "attention" : "running"}
           >
-            {!live ? "PENDING" : ready ? "READY TO READ" : "RUNNING"}
+            {!live ? "Pending" : ready ? "Ready to read" : "Running"}
           </StatusPill>
           {live && (
             <span
@@ -380,7 +380,7 @@ function ExperimentCard({
           gap: 14,
           flexWrap: "wrap",
           marginTop: 12,
-          font: "400 11.5px var(--font-ui)",
+          font: "400 12px var(--font-ui)",
           color: "var(--ink-3)",
         }}
       >
@@ -553,7 +553,7 @@ export function PricingExperiments() {
         </div>
       )}
 
-      <div style={{ marginTop: 8, fontSize: 11.5, color: "var(--ink-3)" }}>
+      <div style={{ marginTop: 8, fontSize: 12, color: "var(--ink-3)" }}>
         * CVR still maturing — that week&rsquo;s 7-day trials haven&rsquo;t all resolved yet.
         Source: RevenueCat trial conversion by product duration, weekly.
       </div>

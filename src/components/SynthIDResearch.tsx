@@ -236,7 +236,7 @@ export function SynthIDResearch() {
             <div
               style={{
                 marginTop: 14,
-                fontSize: 11,
+                fontSize: 12,
                 fontFamily: "var(--font-geist-mono), monospace",
                 color: "var(--ink-3)",
                 wordBreak: "break-all",
@@ -256,7 +256,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
     <div style={{ marginBottom: 28 }}>
       <div
         style={{
-          fontSize: 11,
+          fontSize: 12,
           fontFamily: "var(--font-geist-mono), monospace",
           color: "var(--ink-3)",
           marginBottom: 12,
@@ -291,7 +291,7 @@ const inputStyle: React.CSSProperties = {
 function ImageSlot({ label, url }: { label: string; url: string | null }) {
   return (
     <div>
-      <div style={{ fontSize: 11, color: "var(--ink-3)", marginBottom: 6 }}>{label}</div>
+      <div style={{ fontSize: 12, color: "var(--ink-3)", marginBottom: 6 }}>{label}</div>
       <div
         style={{
           aspectRatio: "1 / 1",
@@ -342,7 +342,7 @@ function ScoresPanel({
           marginBottom: 6,
         }}
       >
-        <div style={{ fontSize: 11, color: "var(--ink-3)" }}>{label}</div>
+        <div style={{ fontSize: 12, color: "var(--ink-3)" }}>{label}</div>
         <Button variant="ghost" onClick={onRun} disabled={disabled}>
           {loading ? "…" : "Detect"}
         </Button>
@@ -354,7 +354,7 @@ function ScoresPanel({
           background: "var(--surface-2)",
           border: "1px solid var(--line)",
           borderRadius: 8,
-          fontSize: 11,
+          fontSize: 12,
           fontFamily: "var(--font-geist-mono), monospace",
           color: "var(--ink-2)",
           minHeight: 120,

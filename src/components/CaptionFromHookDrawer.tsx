@@ -181,7 +181,7 @@ export function CaptionFromHookDrawer({
             <div style={{ minWidth: 0 }}>
               <div
                 style={{
-                  fontSize: 11,
+                  fontSize: 12,
                   fontFamily: "var(--font-geist-mono), monospace",
                   color: "var(--ink-4)",
                   marginBottom: 2,
@@ -285,7 +285,7 @@ export function CaptionFromHookDrawer({
                     >
                       {MODEL_LABELS[id]}
                       {locked && (
-                        <span style={{ fontSize: 10 }} aria-hidden>
+                        <span style={{ fontSize: 12 }} aria-hidden>
                           🔒
                         </span>
                       )}
@@ -377,7 +377,7 @@ export function CaptionFromHookDrawer({
               <div>
                 <div
                   style={{
-                    fontSize: 10,
+                    fontSize: 12,
                     color: "var(--ink-4)",
                     fontFamily: "var(--font-geist-mono), monospace",
                     marginBottom: 2,
@@ -572,7 +572,7 @@ export function CaptionFromHookDrawer({
         >
           <div
             style={{
-              fontSize: 11,
+              fontSize: 12,
               fontFamily: "var(--font-geist-mono), monospace",
               color: "var(--ink-4)",
             }}
@@ -649,7 +649,7 @@ function Label({ children }: { children: React.ReactNode }) {
   return (
     <div
       style={{
-        fontSize: 11,
+        fontSize: 12,
         fontFamily: "var(--font-geist-mono), monospace",
         color: "var(--ink-4)",
         marginBottom: 6,

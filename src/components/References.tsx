@@ -269,7 +269,7 @@ function ReferenceCard({
 
         <div
           style={{
-            fontSize: 11,
+            fontSize: 12,
             fontFamily: "var(--font-geist-mono), monospace",
             color: "var(--ink-4)",
           }}
@@ -321,7 +321,7 @@ function ReferenceCard({
 
         <div
           style={{
-            fontSize: 10,
+            fontSize: 12,
             color: "var(--ink-4)",
             fontFamily: "var(--font-geist-mono), monospace",
             marginTop: "auto",
@@ -447,7 +447,7 @@ function SlideTile({
             position: "absolute",
             top: 6,
             left: 6,
-            fontSize: 10,
+            fontSize: 11,
             fontFamily: "var(--font-geist-mono), monospace",
             padding: "2px 7px",
             borderRadius: 999,
@@ -506,7 +506,7 @@ function SlideTile({
       ) : (
         <div
           style={{
-            fontSize: 11,
+            fontSize: 12,
             color: "var(--ink-4)",
             padding: "6px 8px",
             minHeight: 56,

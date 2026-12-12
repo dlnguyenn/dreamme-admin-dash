@@ -147,7 +147,7 @@ export function SpendImportCsvModal({
         <label
           style={{
             display: "block",
-            font: "650 10.5px var(--font-ui)",
+            font: "650 12px var(--font-ui)",
             color: "var(--ink-3)",
             marginBottom: 6,
           }}
@@ -167,7 +167,7 @@ export function SpendImportCsvModal({
         <label
           style={{
             display: "block",
-            font: "650 10.5px var(--font-ui)",
+            font: "650 12px var(--font-ui)",
             color: "var(--ink-3)",
             marginBottom: 6,
           }}
@@ -267,7 +267,7 @@ export function SpendImportCsvModal({
                   ))}
               </div>
             )}
-            <div style={{ color: "var(--ink-3)", fontSize: 11 }}>
+            <div style={{ color: "var(--ink-3)", fontSize: 12 }}>
               {result.skippedDuplicates > 0 &&
                 `Skipped ${result.skippedDuplicates} API-tracked. `}
               {result.skippedNonCharges > 0 &&
@@ -278,7 +278,7 @@ export function SpendImportCsvModal({
               <div
                 style={{
                   color: "var(--danger-text)",
-                  fontSize: 11,
+                  fontSize: 12,
                   marginTop: 6,
                 }}
               >

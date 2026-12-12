@@ -73,7 +73,7 @@ export function SpyTrendsView() {
       {/* Window summary */}
       <div
         style={{
-          fontSize: 11,
+          fontSize: 12,
           fontFamily: "var(--font-geist-mono), monospace",
           color: "var(--ink-4)",
         }}
@@ -112,7 +112,7 @@ export function SpyTrendsView() {
                 <span
                   className="mono"
                   style={{
-                    fontSize: 11,
+                    fontSize: 12,
                     color: "var(--ink-4)",
                     textAlign: "right",
                   }}
@@ -180,7 +180,7 @@ export function SpyTrendsView() {
                   <div
                     className="mono"
                     style={{
-                      fontSize: 11,
+                      fontSize: 12,
                       color: "var(--ink-2)",
                       overflow: "hidden",
                       textOverflow: "ellipsis",
@@ -219,7 +219,7 @@ export function SpyTrendsView() {
                   <div
                     className="mono"
                     style={{
-                      fontSize: 11,
+                      fontSize: 12,
                       color: "var(--ink-4)",
                       textAlign: "right",
                     }}
@@ -306,14 +306,14 @@ function SourceTable({
           </div>
           <div
             className="mono"
-            style={{ fontSize: 11, color: "var(--ink-4)", textAlign: "right" }}
+            style={{ fontSize: 12, color: "var(--ink-4)", textAlign: "right" }}
           >
             {r.posts} posts
           </div>
           <div
             className="mono"
             style={{
-              fontSize: 11,
+              fontSize: 12,
               color: r.viralCount > 0 ? "var(--accent)" : "var(--ink-4)",
               textAlign: "right",
             }}
@@ -332,7 +332,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
       <div
         className="mono"
         style={{
-          fontSize: 11,
+          fontSize: 12,
           color: "var(--ink-4)",
         }}
       >

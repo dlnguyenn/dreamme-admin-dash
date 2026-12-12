@@ -997,7 +997,7 @@ function ColumnsBlock({ block }: { block: Extract<Block, { type: "columns" }> })
                     title={`${block.xLabel ? `${block.xLabel} ` : ""}${block.x[i]}: ${shown}`}
                     style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 4 }}
                   >
-                    <span style={{ font: "600 11.5px/1 var(--font-ui)", fontVariantNumeric: "tabular-nums", color: "var(--ink)" }}>
+                    <span style={{ font: "600 12px/1 var(--font-ui)", fontVariantNumeric: "tabular-nums", color: "var(--ink)" }}>
                       {shown}
                     </span>
                     <span
@@ -1018,7 +1018,7 @@ function ColumnsBlock({ block }: { block: Extract<Block, { type: "columns" }> })
                 display: "grid",
                 gridTemplateColumns: `repeat(${block.x.length}, minmax(0, 1fr))`,
                 marginTop: 6,
-                font: "500 11.5px/1 var(--font-ui)",
+                font: "500 12px/1 var(--font-ui)",
                 fontVariantNumeric: "tabular-nums",
                 color: "var(--ink-3)",
                 textAlign: "center",

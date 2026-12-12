@@ -20,10 +20,10 @@ type WinKey = "d14" | "d30";
 
 const PLATFORM_LABEL: Record<string, string> = { tiktok: "TikTok", instagram: "Instagram", facebook: "Facebook", youtube: "YouTube" };
 const STAGE: Record<Stage, { text: string; kind: "neutral" | "attention" | "running" | "danger" }> = {
-  draft: { text: "DRAFT", kind: "neutral" },
-  scheduled: { text: "SCHEDULED", kind: "attention" },
-  live: { text: "LIVE", kind: "running" },
-  stopped: { text: "STOPPED", kind: "danger" },
+  draft: { text: "Draft", kind: "neutral" },
+  scheduled: { text: "Scheduled", kind: "attention" },
+  live: { text: "Live", kind: "running" },
+  stopped: { text: "Stopped", kind: "danger" },
 };
 
 const num = (n: number) =>
@@ -33,10 +33,10 @@ const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
 const small: React.CSSProperties = { font: "400 12.5px/1.45 var(--font-ui)", color: "var(--ink-3)", fontVariantNumeric: "tabular-nums" };
 const label: React.CSSProperties = { font: "500 13px var(--font-ui)", color: "var(--ink-3)" };
-const heading: React.CSSProperties = { margin: 0, font: "650 16px var(--font-ui)", color: "var(--ink)", letterSpacing: "-0.01em" };
+const heading: React.CSSProperties = { margin: 0, font: "650 16px var(--font-ui)", color: "var(--ink)" };
 const ellipsis: React.CSSProperties = { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" };
 const clamp2: React.CSSProperties = { display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" };
-const sectionTitle: React.CSSProperties = { margin: "0 0 4px", font: "650 19px var(--font-ui)", color: "var(--ink)", letterSpacing: "-0.015em" };
+const sectionTitle: React.CSSProperties = { margin: "0 0 4px", font: "650 19px var(--font-ui)", color: "var(--ink)" };
 
 export function OrganicPipeline() {
   const [data, setData] = React.useState<OrganicPipelineView | null>(null);
@@ -181,7 +181,7 @@ function PostRow({ p, onPlay }: { p: OrganicPost; onPlay: (p: OrganicPost) => vo
         )}
       </button>
       <div style={{ minWidth: 0, flex: 1, display: "grid", gap: 5, alignContent: "start" }}>
-        <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
+        <div style={{ display: "flex", gap: "6px 12px", flexWrap: "wrap", alignItems: "center" }}>
           <StatusPill kind={stage.kind}>{stage.text}</StatusPill>
           {p.repost_of && <span style={{ ...small, fontSize: 12 }}>Repost, new clip</span>}
         </div>

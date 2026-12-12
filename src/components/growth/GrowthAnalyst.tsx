@@ -321,8 +321,8 @@ export function GrowthAnalyst({
             <BrainMark />
             <div>
               <div style={{ fontSize: 13, fontWeight: 600 }}>Growth analyst</div>
-              <div style={{ fontSize: 10.5, color: "var(--ink-3)" }}>
-                reads live ad + RevenueCat data before it answers
+              <div style={{ fontSize: 12, color: "var(--ink-3)" }}>
+                Reads live ad + RevenueCat data before it answers
               </div>
             </div>
           </div>
@@ -335,7 +335,7 @@ export function GrowthAnalyst({
                   setError(null);
                 }}
                 style={{
-                  fontSize: 11.5,
+                  fontSize: 12,
                   padding: "5px 11px",
                   borderRadius: 999,
                   border: "1px solid var(--line)",
@@ -358,8 +358,7 @@ export function GrowthAnalyst({
                 padding: isMobile ? "26px 14px" : "44px 28px",
                 textAlign: "center",
                 borderRadius: 16,
-                background:
-                  "linear-gradient(160deg, color-mix(in oklab, var(--p-hailey) 22%, var(--surface)), color-mix(in oklab, var(--p-olivia) 15%, var(--surface)) 55%, color-mix(in oklab, var(--p-emma) 14%, var(--surface)))",
+                background: "var(--surface-2)",
                 border: "1px solid var(--line)",
               }}
             >
@@ -369,20 +368,19 @@ export function GrowthAnalyst({
                   height: 40,
                   margin: "0 auto 14px",
                   borderRadius: 12,
-                  background: "linear-gradient(135deg, var(--p-andrea), var(--p-emma), var(--p-olivia))",
+                  background: "var(--ink)",
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
-                  boxShadow: "0 6px 18px color-mix(in oklab, var(--p-emma) 35%, transparent)",
                 }}
               >
-                <span className="serif" style={{ color: "white", fontSize: 21 }}>g</span>
+                <span className="serif" style={{ color: "var(--bg)", fontSize: 21 }}>g</span>
               </div>
               <div
                 className="serif"
                 style={{ fontSize: isMobile ? 24 : 30, marginBottom: 8 }}
               >
-                DreamMe, meet your <em>growth brain</em>.
+                DreamMe, meet your growth brain.
               </div>
               <p style={{ fontSize: 13.5, color: "var(--ink-2)", margin: "0 auto 24px", maxWidth: 420, lineHeight: 1.55 }}>
                 Ask anything about your paid social. It pulls the live numbers first — Meta creatives,
@@ -554,15 +552,14 @@ function BrainMark() {
         width: 30,
         height: 30,
         borderRadius: 9,
-        background: "linear-gradient(135deg, var(--p-andrea), var(--p-emma), var(--p-olivia))",
+        background: "var(--ink)",
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
-        boxShadow: "0 3px 10px color-mix(in oklab, var(--p-emma) 30%, transparent)",
         flexShrink: 0,
       }}
     >
-      <span className="serif" style={{ color: "white", fontSize: 15 }}>g</span>
+      <span className="serif" style={{ color: "var(--bg)", fontSize: 15 }}>g</span>
     </div>
   );
 }
@@ -587,7 +584,7 @@ function ModelToggle({ model, setModel }: { model: ModelId; setModel: (m: ModelI
             onClick={() => setModel(m)}
             title={`Answer with ${MODEL_LABELS[m]}`}
             style={{
-              fontSize: 10.5,
+              fontSize: 12,
               fontFamily: "var(--font-geist-mono), monospace",
               padding: "3px 9px",
               borderRadius: 999,
@@ -614,12 +611,8 @@ function StepTrace({ steps }: { steps: AgentStep[] }) {
           key={i}
           title={s.summary}
           style={{
-            fontSize: 10,
+            fontSize: 12,
             fontFamily: "var(--font-geist-mono), monospace",
-            padding: "3px 9px",
-            borderRadius: 999,
-            border: "1px solid var(--line)",
-            background: "var(--surface-2)",
             color: s.ok ? "var(--ink-3)" : "var(--accent)",
             whiteSpace: "nowrap",
           }}
@@ -744,15 +737,14 @@ function RecapRail({ data }: { data: GrowthData }) {
         style={{
           border: "1px solid var(--line)",
           borderRadius: "var(--radius-lg)",
-          background:
-            "linear-gradient(160deg, color-mix(in oklab, var(--p-hailey) 22%, var(--surface)), color-mix(in oklab, var(--p-olivia) 16%, var(--surface)))",
+          background: "var(--surface-2)",
           boxShadow: "var(--shadow-sm)",
           padding: 18,
         }}
       >
         <div
           style={{
-            fontSize: 10,
+            fontSize: 12,
             fontFamily: "var(--font-geist-mono), monospace",
             color: "var(--ink-3)",
             marginBottom: 6,
@@ -798,7 +790,7 @@ function RecapRail({ data }: { data: GrowthData }) {
               {recap ? "Regenerate recap" : "Generate this week's recap"}
             </button>
             {recap && (
-              <span style={{ fontSize: 11, color: "var(--ink-3)", fontFamily: "var(--font-geist-mono), monospace" }}>
+              <span style={{ fontSize: 12, color: "var(--ink-3)", fontFamily: "var(--font-geist-mono), monospace" }}>
                 {timeAgo(recap.generated_at)}
               </span>
             )}
@@ -826,7 +818,7 @@ function RecapRail({ data }: { data: GrowthData }) {
                 onClick={() => setSelectedIdx(i)}
                 style={{
                   padding: "4px 11px",
-                  fontSize: 11.5,
+                  fontSize: 12,
                   fontFamily: "var(--font-geist-mono), monospace",
                   borderRadius: 999,
                   border: "1px solid",
@@ -859,31 +851,23 @@ function RecapRail({ data }: { data: GrowthData }) {
             {recap.source === "cron" && (
               <span
                 style={{
-                  fontSize: 9.5,
+                  fontSize: 12,
                   fontFamily: "var(--font-geist-mono), monospace",
-                  padding: "2px 8px",
-                  borderRadius: 999,
                   color: "var(--ink-3)",
-                  background: "var(--surface-2)",
-                  border: "1px solid var(--line)",
                 }}
               >
-                auto · Monday cron
+                Auto · Monday cron
               </span>
             )}
             {recap.sent_at && (
               <span
                 style={{
-                  fontSize: 9.5,
+                  fontSize: 12,
                   fontFamily: "var(--font-geist-mono), monospace",
-                  padding: "2px 8px",
-                  borderRadius: 999,
                   color: "color-mix(in oklab, var(--accent-2) 80%, var(--ink))",
-                  background: "color-mix(in oklab, var(--accent-2) 14%, var(--surface))",
-                  border: "1px solid color-mix(in oklab, var(--accent-2) 30%, var(--line))",
                 }}
               >
-                ✉ emailed
+                Emailed
               </span>
             )}
           </div>
@@ -923,7 +907,7 @@ function RecapRail({ data }: { data: GrowthData }) {
                         <span
                           style={{
                             fontFamily: "var(--font-geist-mono), monospace",
-                            fontSize: 10,
+                            fontSize: 12,
                             color: "var(--ink-3)",
                             marginRight: 8,
                           }}
@@ -942,7 +926,7 @@ function RecapRail({ data }: { data: GrowthData }) {
                   <SectionLabel>Next actions</SectionLabel>
                   <div style={{ display: "grid", gap: 8 }}>
                     {recap.recap.actions.map((a, i) => (
-                      <div key={i} style={{ display: "flex", gap: 9, alignItems: "flex-start" }}>
+                      <div key={i} style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
                         <UrgencyBadge urgency={a.urgency} />
                         <div style={{ fontSize: 12.5, lineHeight: 1.5 }}>
                           <strong style={{ color: "var(--ink)" }}>{a.title}</strong>{" "}
@@ -965,7 +949,6 @@ function RecapRail({ data }: { data: GrowthData }) {
                           padding: "9px 12px",
                           borderRadius: 10,
                           border: "1px solid var(--line)",
-                          borderLeft: `3px solid ${b.new_ads_7d > 0 ? "var(--accent)" : "var(--line-2)"}`,
                           background: "var(--surface)",
                         }}
                       >
@@ -976,7 +959,7 @@ function RecapRail({ data }: { data: GrowthData }) {
                               fontWeight: 400,
                               color: b.new_ads_7d > 0 ? "var(--accent)" : "var(--ink-3)",
                               fontFamily: "var(--font-geist-mono), monospace",
-                              fontSize: 10.5,
+                              fontSize: 12,
                               marginLeft: 8,
                             }}
                           >
@@ -984,9 +967,9 @@ function RecapRail({ data }: { data: GrowthData }) {
                           </span>
                         </div>
                         {b.examples.map((e, ei) => (
-                          <div key={ei} style={{ fontSize: 11.5, color: "var(--ink-3)", marginTop: 3, lineHeight: 1.45 }}>
+                          <div key={ei} style={{ fontSize: 12, color: "var(--ink-3)", marginTop: 3, lineHeight: 1.45 }}>
                             {e.angle && <strong style={{ color: "var(--ink-2)" }}>{e.angle}: </strong>}
-                            {e.hook && <em>“{e.hook}”</em>}
+                            {e.hook && <span>“{e.hook}”</span>}
                             {e.format && <span> · {e.format}</span>}
                           </div>
                         ))}
@@ -1011,7 +994,6 @@ function RecapRail({ data }: { data: GrowthData }) {
                           padding: "9px 12px",
                           borderRadius: 10,
                           border: "1px solid var(--line)",
-                          borderLeft: "3px solid var(--p-sydney)",
                           background: "var(--surface)",
                           textDecoration: "none",
                           color: "inherit",
@@ -1024,7 +1006,7 @@ function RecapRail({ data }: { data: GrowthData }) {
                               fontWeight: 400,
                               color: "var(--ink-3)",
                               fontFamily: "var(--font-geist-mono), monospace",
-                              fontSize: 10.5,
+                              fontSize: 12,
                               marginLeft: 8,
                             }}
                           >
@@ -1037,7 +1019,7 @@ function RecapRail({ data }: { data: GrowthData }) {
                           </div>
                         )}
                         {p.why_it_hit && (
-                          <div style={{ fontSize: 11.5, color: "var(--ink-3)", marginTop: 3, lineHeight: 1.45 }}>
+                          <div style={{ fontSize: 12, color: "var(--ink-3)", marginTop: 3, lineHeight: 1.45 }}>
                             {p.why_it_hit}
                           </div>
                         )}
@@ -1064,7 +1046,7 @@ function RecapStatStrip({ stats }: { stats: RecapResponse["stats"] }) {
     <div>
       <div
         style={{
-          fontSize: 9,
+          fontSize: 12,
           fontFamily: "var(--font-geist-mono), monospace",
           color: "var(--ink-3)",
           marginBottom: 3,
@@ -1072,7 +1054,7 @@ function RecapStatStrip({ stats }: { stats: RecapResponse["stats"] }) {
       >
         {label}
       </div>
-      <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
         <span style={{ fontSize: 15, fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>{value}</span>
         {delta !== undefined && <DeltaChip pct={delta ?? null} goodWhen={goodWhen} />}
       </div>
@@ -1120,7 +1102,7 @@ function RecapPerformers({
     <div>
       <div
         style={{
-          fontSize: 11,
+          fontSize: 12,
           fontFamily: "var(--font-geist-mono), monospace",
           color: tone,
           marginBottom: 10,
@@ -1136,7 +1118,6 @@ function RecapPerformers({
               key={p.ad_id}
               style={{
                 border: "1px solid var(--line)",
-                borderLeft: `3px solid ${tone}`,
                 borderRadius: 12,
                 padding: "12px 14px",
                 background: "var(--surface)",
@@ -1151,7 +1132,7 @@ function RecapPerformers({
                   {ad && (
                     <div
                       style={{
-                        fontSize: 11,
+                        fontSize: 12,
                         color: "var(--ink-3)",
                         fontFamily: "var(--font-geist-mono), monospace",
                       }}
@@ -1165,9 +1146,9 @@ function RecapPerformers({
                 </div>
               </div>
               <div style={{ display: "grid", gap: 5, marginTop: 10 }}>
-                <RecapLine tag="WHY" text={p.why} />
-                <RecapLine tag="WHO" text={p.who} />
-                <RecapLine tag="NEXT" text={p.what_next} strong />
+                <RecapLine tag="Why" text={p.why} />
+                <RecapLine tag="Who" text={p.who} />
+                <RecapLine tag="Next" text={p.what_next} strong />
               </div>
             </div>
           );
@@ -1183,7 +1164,7 @@ function RecapLine({ tag, text, strong }: { tag: string; text: string; strong?: 
       <span
         style={{
           fontFamily: "var(--font-geist-mono), monospace",
-          fontSize: 9.5,
+          fontSize: 12,
           color: "var(--ink-4)",
           paddingTop: 2,
           minWidth: 34,
@@ -1200,21 +1181,17 @@ function RecapLine({ tag, text, strong }: { tag: string; text: string; strong?: 
 
 function UrgencyBadge({ urgency }: { urgency: "now" | "this_week" | "watch" }) {
   const map = {
-    now: { label: "NOW", tone: "var(--accent)" },
-    this_week: { label: "WEEK", tone: "var(--accent-2)" },
-    watch: { label: "WATCH", tone: "var(--ink-4)" },
+    now: { label: "Now", tone: "var(--accent)" },
+    this_week: { label: "This week", tone: "var(--accent-2)" },
+    watch: { label: "Watch", tone: "var(--ink-4)" },
   } as const;
   const { label, tone } = map[urgency];
   return (
     <span
       style={{
-        fontSize: 9,
+        fontSize: 12,
         fontFamily: "var(--font-geist-mono), monospace",
-        padding: "3px 7px",
-        borderRadius: 999,
         color: `color-mix(in oklab, ${tone} 80%, var(--ink))`,
-        background: `color-mix(in oklab, ${tone} 14%, var(--surface))`,
-        border: `1px solid color-mix(in oklab, ${tone} 30%, var(--line))`,
         whiteSpace: "nowrap",
         marginTop: 1,
       }}

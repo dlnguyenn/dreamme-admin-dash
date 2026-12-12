@@ -155,7 +155,7 @@ export function ModifyImageModal({
           <div>
             <div
               style={{
-                fontSize: 11,
+                fontSize: 12,
                 fontFamily: "var(--font-geist-mono), monospace",
                 color: "var(--ink-4)",
                 marginBottom: 4,
@@ -268,7 +268,7 @@ export function ModifyImageModal({
         >
           <div
             style={{
-              fontSize: 11,
+              fontSize: 12,
               fontFamily: "var(--font-geist-mono), monospace",
               color: "var(--ink-4)",
               lineHeight: 1.45,
@@ -417,7 +417,7 @@ function ImageTile({
       <div
         style={{
           padding: "6px 10px",
-          fontSize: 10,
+          fontSize: 12,
           fontFamily: "var(--font-geist-mono), monospace",
           color: "var(--ink-4)",
           borderBottom: "1px solid var(--line)",

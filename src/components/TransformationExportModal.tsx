@@ -191,7 +191,7 @@ export function TransformationExportModal({
               <>
                 <div
                   style={{
-                    fontSize: 11,
+                    fontSize: 12,
                     fontWeight: 600,
                     color: "var(--ink-3)",
                     marginBottom: 10,
@@ -281,7 +281,7 @@ export function TransformationExportModal({
             >
               <div
                 style={{
-                  fontSize: 11,
+                  fontSize: 12,
                   fontWeight: 600,
                   color: "var(--ink-3)",
                 }}

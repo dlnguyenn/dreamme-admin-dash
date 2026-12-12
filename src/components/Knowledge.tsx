@@ -7,7 +7,7 @@
  */
 import * as React from "react";
 import { PageHeader } from "./Shell";
-import { Button, Chip } from "./ui";
+import { Button, Chip, sentence } from "./ui";
 import { Icons } from "./Icons";
 import { ErrorBanner, Segmented } from "./porcelain";
 import { BlockView } from "./BriefReader";
@@ -270,14 +270,14 @@ function Library({ items, onOpen }: { items: LibraryItem[]; onOpen: (i: LibraryI
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))", gap: 12 }}>
         {shown.map((it) => (
           <button key={it.path} onClick={() => onOpen(it)} style={{ ...card, textAlign: "left", cursor: "pointer", display: "flex", flexDirection: "column", gap: 8 }}>
-            <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
+            <div style={{ display: "flex", gap: "6px 12px", alignItems: "center", flexWrap: "wrap" }}>
               {it.pinned && <Chip tone="accent">Start here</Chip>}
               <span style={eyebrow}>{TOPIC_LABEL[it.topic] ?? it.topic}</span>
               <span style={{ ...eyebrow, marginLeft: "auto" }}>{it.updated ?? ""}</span>
             </div>
             <div style={{ font: "650 15px/1.3 var(--font-ui)", color: "var(--ink)" }}>{it.title}</div>
             <div style={{ font: "400 13px/1.5 var(--font-ui)", color: "var(--ink-2)" }}>{it.description}</div>
-            {it.notes && <div style={{ font: "400 11.5px/1.45 var(--font-ui)", color: "var(--ink-3)" }}>Some parts only work on claude.ai</div>}
+            {it.notes && <div style={{ font: "400 12px/1.45 var(--font-ui)", color: "var(--ink-3)" }}>Some parts only work on claude.ai</div>}
           </button>
         ))}
       </div>
@@ -380,8 +380,8 @@ function Wiki({ pages, onOpen }: { pages: PageMeta[]; onOpen: (p: PageMeta) => v
         {shown.map((p) => (
           <button key={p.path} onClick={() => onOpen(p)} style={{ ...card, padding: "12px 14px", textAlign: "left", cursor: "pointer" }}>
             <div style={{ display: "flex", gap: 6, alignItems: "center", marginBottom: 4 }}>
-              <span style={eyebrow}>{p.type ?? "page"}</span>
-              {p.private && <span style={{ ...eyebrow, color: "var(--accent)" }}>private</span>}
+              <span style={eyebrow}>{sentence(p.type ?? "page")}</span>
+              {p.private && <span style={{ ...eyebrow, color: "var(--accent)" }}>Private</span>}
               <span style={{ ...eyebrow, marginLeft: "auto" }}>{p.updated ?? ""}</span>
             </div>
             <div style={{ font: "600 14px/1.35 var(--font-ui)", color: "var(--ink)", marginBottom: 4 }}>{p.title}</div>
@@ -567,7 +567,7 @@ function MarkdownReader({ path, title, onClose, onOpenPage }: { path: string; ti
         {!parsed && !error && <Muted>Loading…</Muted>}
         {parsed && (
           <>
-            <div style={{ display: "flex", gap: 6, flexWrap: "wrap", margin: "6px 0 4px" }}>
+            <div style={{ display: "flex", gap: "6px 12px", flexWrap: "wrap", margin: "6px 0 4px" }}>
               {typeof parsed.meta.updated === "string" && <Chip>Updated {parsed.meta.updated}</Chip>}
               {(parsed.meta.tags ?? []).slice(0, 8).map((t) => (
                 <Chip key={t}>{t}</Chip>
@@ -646,7 +646,7 @@ const input: React.CSSProperties = {
   flex: 1,
 };
 const eyebrow: React.CSSProperties = {
-  fontSize: 10.5,
+  fontSize: 12,
   fontFamily: "var(--font-geist-mono), monospace",
   color: "var(--ink-3)",
 };

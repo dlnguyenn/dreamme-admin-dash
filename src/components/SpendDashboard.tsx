@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { PageHeader } from "./Shell";
-import { Button, useToast } from "./ui";
+import { Button, sentence, useToast } from "./ui";
 import { Icons } from "./Icons";
 import { SpendAddModal } from "./SpendAddModal";
 import { SpendImportCsvModal } from "./SpendImportCsvModal";
@@ -391,12 +391,12 @@ function VendorCard({
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
-          gap: 8,
+          gap: 10,
         }}
       >
         <div
           style={{
-            font: "650 10.5px var(--font-ui)",
+            font: "650 12px var(--font-ui)",
             color: "var(--ink-3)",
           }}
         >
@@ -405,7 +405,7 @@ function VendorCard({
         <CategoryTag
           family={VENDOR_CATEGORY[vendor] === "ai" ? "accent" : "neutral"}
         >
-          {VENDOR_CATEGORY[vendor]}
+          {VENDOR_CATEGORY[vendor] === "ai" ? "AI" : sentence(VENDOR_CATEGORY[vendor])}
         </CategoryTag>
       </div>
       <div
@@ -420,7 +420,7 @@ function VendorCard({
       <div
         style={{
           display: "flex",
-          gap: 8,
+          gap: 10,
           alignItems: "center",
           minHeight: 20,
         }}
@@ -432,7 +432,7 @@ function VendorCard({
         )}
         <span
           style={{
-            font: "400 11.5px var(--font-ui)",
+            font: "400 12px var(--font-ui)",
             fontVariantNumeric: "tabular-nums",
             color: "var(--ink-4)",
           }}

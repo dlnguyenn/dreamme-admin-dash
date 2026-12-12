@@ -277,7 +277,7 @@ function FilterRow({
     >
       <span
         style={{
-          fontSize: 10,
+          fontSize: 12,
           fontFamily: "var(--font-geist-mono), monospace",
           color: "var(--ink-4)",
           minWidth: 60,
@@ -297,7 +297,7 @@ function FilterRow({
               borderRadius: 6,
               background: isActive ? "var(--ink)" : "transparent",
               color: isActive ? "var(--surface)" : "var(--ink-2)",
-              fontSize: 11,
+              fontSize: 12,
               fontFamily: "inherit",
               cursor: "pointer",
               transition: "background 120ms ease, color 120ms ease",

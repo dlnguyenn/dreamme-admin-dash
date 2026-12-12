@@ -45,28 +45,28 @@ type Health = { kind: "success" | "danger" | "neutral" | "attention"; label: str
 
 function healthOf(s: ChaseSummary): Health {
   const run = s.lastRun;
-  if (!run) return { kind: "neutral", label: "NOT RUN YET", text: "The daily sync hasn't run yet. It runs at 12:00 UTC, or press Sync Chase." };
+  if (!run) return { kind: "neutral", label: "Not run yet", text: "The daily sync hasn't run yet. It runs at 12:00 UTC, or press Sync Chase." };
   if (!run.ok) {
     return {
       kind: "danger",
-      label: "SYNC FAILING",
+      label: "Sync failing",
       text: `Last sync ${ago(run.ran_at)} failed: ${run.error ?? "unknown error"}. Last good sync ${ago(s.lastOkRun?.ran_at)}.`,
     };
   }
   const hours = (Date.now() - new Date(run.ran_at).getTime()) / 3_600_000;
   if (hours > STALE_RUN_HOURS) {
-    return { kind: "attention", label: "STALE", text: `No sync for ${ago(run.ran_at).replace(" ago", "")}. The daily cron may have stopped.` };
+    return { kind: "attention", label: "Stale", text: `No sync for ${ago(run.ran_at).replace(" ago", "")}. The daily cron may have stopped.` };
   }
   if (s.emails.total === 0) {
     return {
       kind: "neutral",
-      label: "WAITING FOR ALERTS",
+      label: "Waiting for alerts",
       text: `Synced ${ago(run.ran_at)}, but no Chase email has reached dan@dreamme.life yet. Chase sends alerts to dlnguyenn@gmail.com, so that inbox needs a filter forwarding chase.com mail to dan@ (finance/SETUP-ALERTS.md).`,
     };
   }
   return {
     kind: "success",
-    label: "LIVE",
+    label: "Live",
     text: `Synced ${ago(run.ran_at)} · ${s.emails.total} alert emails (${s.emails.txn} transactions) · newest ${ago(s.emails.newestReceivedAt)}`,
   };
 }
@@ -168,9 +168,6 @@ function PanelBody({ s, showAll, setShowAll }: { s: ChaseSummary; showAll: boole
                   alignItems: "center",
                   font: "500 12px var(--font-ui)",
                   color: a.stale ? "var(--warning-text)" : "var(--ink-3)",
-                  background: a.stale ? "var(--warning-soft)" : "var(--surface-2)",
-                  padding: "4px 10px",
-                  borderRadius: 999,
                 }}
               >
                 {a.label.replace(/^Chase /, "")}: {a.lastAlertDate ? `last alert ${shortDate(a.lastAlertDate)}` : "no alerts yet"}
@@ -244,7 +241,7 @@ function MonthTable({ s }: { s: ChaseSummary }) {
                 {cat.includes("VERIFY") && (
                   <span style={{ marginLeft: 8 }}>
                     <CategoryTag family="warning" size={9}>
-                      CHECK
+                      Check
                     </CategoryTag>
                   </span>
                 )}

@@ -314,7 +314,7 @@ export function App() {
         zIndex: 9999,
         padding: "3px 8px",
         borderRadius: 6,
-        fontSize: 10,
+        fontSize: 12,
         fontFamily: "var(--font-geist-mono), monospace",
         background: "#8B5CF6",
         color: "#fff",
@@ -322,7 +322,7 @@ export function App() {
         opacity: 0.85,
       }}
     >
-      dev · localhost · auth bypassed
+      Dev · localhost · auth bypassed
     </div>
   ) : null;
 
@@ -643,6 +643,7 @@ function AppShell({
         key={current}
         style={{
           flex: 1,
+          minWidth: 0, // wide tables scroll inside their card, not the page
           padding: "40px 44px 80px",
           maxWidth: 1400,
           width: "100%",

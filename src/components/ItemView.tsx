@@ -183,14 +183,8 @@ function ItemBody({ id }: { id: string }) {
         {item.posted && (
           <span
             style={{
-              fontSize: 10,
+              fontSize: 12,
               fontFamily: "var(--font-geist-mono), monospace",
-              padding: "3px 8px",
-              borderRadius: 999,
-              background:
-                "color-mix(in oklab, var(--p-olivia) 20%, var(--surface))",
-              border:
-                "1px solid color-mix(in oklab, var(--p-olivia) 40%, transparent)",
             }}
           >
             Posted
@@ -233,7 +227,7 @@ function ItemBody({ id }: { id: string }) {
             padding: "14px 18px",
             borderBottom: "1px solid var(--line)",
             background: "var(--surface)",
-            fontSize: 11,
+            fontSize: 12,
             color: "var(--ink-4)",
             fontFamily: "var(--font-geist-mono), monospace",
           }}

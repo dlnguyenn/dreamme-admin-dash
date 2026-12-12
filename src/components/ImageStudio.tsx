@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Button, useToast } from "./ui";
+import { Button, useToast, sentence } from "./ui";
 import { PageHeader } from "./Shell";
 import { Icons } from "./Icons";
 import { downscaleImageToBase64 } from "@/lib/supabase";
@@ -1110,7 +1110,7 @@ export function ImageStudio() {
             <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
               <span
                 style={{
-                  fontSize: 11,
+                  fontSize: 12,
                   color: isSelected ? "var(--ink)" : "var(--ink-3)",
                   fontWeight: isSelected ? 600 : 400,
                   textTransform: "capitalize",
@@ -1133,7 +1133,7 @@ export function ImageStudio() {
                     background: "transparent",
                     color: "var(--ink-3)",
                     cursor: busy ? "wait" : "pointer",
-                    fontSize: 10,
+                    fontSize: 12,
                     textDecoration: "underline",
                   }}
                 >
@@ -1155,7 +1155,7 @@ export function ImageStudio() {
                     background: "transparent",
                     color: "var(--ink-3)",
                     cursor: busy ? "wait" : "pointer",
-                    fontSize: 10,
+                    fontSize: 12,
                     textDecoration: "underline",
                   }}
                 >
@@ -1254,7 +1254,7 @@ export function ImageStudio() {
             <div style={{ marginTop: 16 }}>
               <div
                 style={{
-                  fontSize: 11,
+                  fontSize: 12,
                   color: "var(--ink-3)",
                   marginBottom: 8,
                 }}
@@ -1357,7 +1357,7 @@ export function ImageStudio() {
                       >
                         <span
                           style={{
-                            fontSize: 11,
+                            fontSize: 12,
                             color: isSelected ? "var(--ink)" : "var(--ink-3)",
                             fontWeight: isSelected ? 600 : 400,
                             textTransform: "capitalize",
@@ -1380,7 +1380,7 @@ export function ImageStudio() {
                               background: "transparent",
                               color: "var(--ink-3)",
                               cursor: busy ? "wait" : "pointer",
-                              fontSize: 10,
+                              fontSize: 12,
                               textDecoration: "underline",
                             }}
                           >
@@ -1402,7 +1402,7 @@ export function ImageStudio() {
                               background: "transparent",
                               color: "var(--ink-3)",
                               cursor: busy ? "wait" : "pointer",
-                              fontSize: 10,
+                              fontSize: 12,
                               textDecoration: "underline",
                             }}
                           >
@@ -1418,7 +1418,7 @@ export function ImageStudio() {
             <div style={{ marginTop: 16 }}>
               <div
                 style={{
-                  fontSize: 11,
+                  fontSize: 12,
                   color: "var(--ink-3)",
                   marginBottom: 8,
                 }}
@@ -1441,7 +1441,7 @@ export function ImageStudio() {
                 <div>
                   <div
                     style={{
-                      fontSize: 10,
+                      fontSize: 12,
                       fontWeight: 600,
                       color: "var(--ink-3)",
                       marginBottom: 6,
@@ -1454,7 +1454,7 @@ export function ImageStudio() {
                 <div>
                   <div
                     style={{
-                      fontSize: 10,
+                      fontSize: 12,
                       fontWeight: 600,
                       color: "var(--ink-3)",
                       marginBottom: 6,
@@ -1469,7 +1469,7 @@ export function ImageStudio() {
             <div style={{ marginTop: 12 }}>
               <div
                 style={{
-                  fontSize: 11,
+                  fontSize: 12,
                   color: "var(--ink-3)",
                   marginBottom: 6,
                 }}
@@ -1523,7 +1523,7 @@ export function ImageStudio() {
                     <RefThumb
                       key="url"
                       src={trimmedRefUrl}
-                      label="url"
+                      label="URL"
                       onRemove={() => setRefUrl("")}
                     />
                   )}
@@ -1669,7 +1669,7 @@ export function ImageStudio() {
                       background: "transparent",
                       color: "var(--ink-3)",
                       cursor: "pointer",
-                      fontSize: 11,
+                      fontSize: 12,
                       textDecoration: "underline",
                     }}
                   >
@@ -1807,7 +1807,7 @@ export function ImageStudio() {
           )}
           <div
             style={{
-              fontSize: 11,
+              fontSize: 12,
               color: "var(--ink-3)",
               marginBottom: 10,
             }}
@@ -1866,21 +1866,18 @@ export function ImageStudio() {
                   >
                     <span
                       style={{
-                        padding: "2px 8px",
-                        fontSize: 10,
+                        fontSize: 12,
                         fontFamily: "var(--font-geist-mono), monospace",
-                        borderRadius: 6,
-                        color: "white",
-                        background:
+                        color:
                           b.status === "SUCCEEDED"
-                            ? "var(--ok, #2c7)"
-                            : b.status === "FAILED" ||
-                                b.status === "CANCELLED"
-                              ? "var(--accent)"
-                              : "var(--ink-3)",
+                            ? "var(--success-text)"
+                            : b.status === "FAILED" || b.status === "CANCELLED"
+                              ? "var(--danger-text)"
+                              : "var(--neutral-text)",
+                        fontWeight: 600,
                       }}
                     >
-                      {b.status}
+                      {sentence(b.status)}
                     </span>
                     <span
                       style={{
@@ -1900,7 +1897,7 @@ export function ImageStudio() {
                     {expandable && (
                       <span
                         style={{
-                          fontSize: 10,
+                          fontSize: 12,
                           color: "var(--ink-4)",
                           fontFamily: "var(--font-geist-mono), monospace",
                         }}
@@ -1910,7 +1907,7 @@ export function ImageStudio() {
                     )}
                     <span
                       style={{
-                        fontSize: 11,
+                        fontSize: 12,
                         color: "var(--ink-4)",
                         marginLeft: "auto",
                       }}
@@ -1954,7 +1951,7 @@ export function ImageStudio() {
                                   fontFamily:
                                     "var(--font-geist-mono), monospace",
                                   color: "var(--ink-4)",
-                                  fontSize: 11,
+                                  fontSize: 12,
                                 }}
                               >
                                 #{idx + 1}
@@ -1962,7 +1959,7 @@ export function ImageStudio() {
                               <span
                                 style={{
                                   padding: "1px 6px",
-                                  fontSize: 10,
+                                  fontSize: 12,
                                   fontFamily:
                                     "var(--font-geist-mono), monospace",
                                   borderRadius: 4,
@@ -2034,7 +2031,7 @@ export function ImageStudio() {
                             }
                             style={{
                               padding: "4px 10px",
-                              fontSize: 11,
+                              fontSize: 12,
                               border: "1px solid var(--ink)",
                               borderRadius: 6,
                               background: "var(--ink)",
@@ -2069,7 +2066,7 @@ export function ImageStudio() {
                             }}
                             style={{
                               padding: "4px 8px",
-                              fontSize: 11,
+                              fontSize: 12,
                               border: "1px solid var(--line)",
                               borderRadius: 6,
                               background: "var(--surface)",
@@ -2336,7 +2333,7 @@ export function ImageStudio() {
             {active.prompt}
           </div>
           {active.reference_urls && active.reference_urls.length > 0 && (
-            <div style={{ marginTop: 8, fontSize: 11, color: "var(--ink-3)" }}>
+            <div style={{ marginTop: 8, fontSize: 12, color: "var(--ink-3)" }}>
               {active.reference_urls.length > 1
                 ? `References (${active.reference_urls.length}):`
                 : "Reference:"}
@@ -2376,7 +2373,7 @@ export function ImageStudio() {
           )}
           <div
             style={{
-              fontSize: 11,
+              fontSize: 12,
               color: "var(--ink-4)",
               fontFamily: "var(--font-geist-mono), monospace",
               marginTop: 8,
@@ -2466,7 +2463,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
     <div style={{ marginBottom: 28 }}>
       <div
         style={{
-          fontSize: 11,
+          fontSize: 12,
           fontFamily: "var(--font-geist-mono), monospace",
           color: "var(--ink-3)",
           marginBottom: 12,

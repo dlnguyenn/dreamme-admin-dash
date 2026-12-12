@@ -148,7 +148,7 @@ export function CaptionLibrary({
           eyebrow="Library"
           title={
             <>
-              <span style={{  }}>Caption</span> library
+              Caption library
             </>
           }
           subtitle="Every caption you've saved from the content pipeline, searchable and editable. Star the keepers; mark what's been posted so you don't double-use."
@@ -267,7 +267,7 @@ export function CaptionLibrary({
                 <span
                   style={{
                     fontFamily: "var(--font-geist-mono), monospace",
-                    fontSize: 10,
+                    fontSize: 12,
                     opacity: 0.7,
                   }}
                 >
@@ -319,7 +319,7 @@ export function CaptionLibrary({
                 <span
                   style={{
                     fontFamily: "var(--font-geist-mono), monospace",
-                    fontSize: 10,
+                    fontSize: 12,
                     opacity: 0.7,
                   }}
                 >
@@ -392,17 +392,6 @@ export function CaptionLibrary({
             >
               <div
                 style={{
-                  position: "absolute",
-                  top: 0,
-                  left: 0,
-                  right: 0,
-                  height: 3,
-                  background: persona.color,
-                  opacity: 0.7,
-                }}
-              />
-              <div
-                style={{
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "space-between",
@@ -410,10 +399,10 @@ export function CaptionLibrary({
                   gap: 8,
                 }}
               >
-                <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
                   <PersonaChip persona={persona} size="sm" />
                   {c.platform === "instagram" && (
-                    <Chip tone="neutral" style={{ fontSize: 10 }}>
+                    <Chip tone="neutral" style={{ fontSize: 12 }}>
                       IG
                     </Chip>
                   )}
@@ -422,7 +411,7 @@ export function CaptionLibrary({
                   style={{
                     display: "flex",
                     alignItems: "center",
-                    gap: 6,
+                    gap: 10,
                   }}
                 >
                   {c.posted && (
@@ -510,7 +499,7 @@ export function CaptionLibrary({
                   <CharCount chars={currentText.length} limit={4000} />
                   <span
                     style={{
-                      fontSize: 11,
+                      fontSize: 12,
                       color: "var(--ink-4)",
                       fontFamily: "var(--font-geist-mono), monospace",
                     }}

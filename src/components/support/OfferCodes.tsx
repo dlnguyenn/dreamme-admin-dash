@@ -9,7 +9,7 @@
  * codes sent outside the dash.
  */
 import * as React from "react";
-import { Button, useCopy, useToast } from "../ui";
+import { Button, useCopy, useToast, sentence } from "../ui";
 import {
   CategoryTag,
   ErrorBanner,
@@ -308,7 +308,7 @@ function CodeRow({
       <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: isMobile ? 0 : 290 }}>
         <span
           style={{
-            font: "500 11.5px var(--font-ui)",
+            font: "500 12px var(--font-ui)",
             color: "var(--ink-4)",
             fontVariantNumeric: "tabular-nums",
             width: 34,
@@ -326,18 +326,18 @@ function CodeRow({
         </span>
         {isExpiredCode(row) ? (
           <CategoryTag family="danger" size={9.5}>
-            {row.used_at ? "USED · EXPIRED" : "EXPIRED"}
+            {row.used_at ? "Used · expired" : "Expired"}
           </CategoryTag>
         ) : row.used_at ? (
           <>
-            <SourceTag size={9.5}>USED</SourceTag>
+            <SourceTag size={9.5}>Used</SourceTag>
             {redemption && (
               <span title={`${redemption.headline} ${redemption.detail}`}>
                 {redemption.tone === "neutral" ? (
-                  <SourceTag size={9.5}>{redemption.tag}</SourceTag>
+                  <SourceTag size={9.5}>{sentence(redemption.tag)}</SourceTag>
                 ) : (
                   <CategoryTag family={redemption.tone} size={9.5}>
-                    {redemption.tag}
+                    {sentence(redemption.tag)}
                   </CategoryTag>
                 )}
               </span>
@@ -345,7 +345,7 @@ function CodeRow({
           </>
         ) : (
           <CategoryTag family="success" size={9.5}>
-            AVAILABLE
+            Available
           </CategoryTag>
         )}
       </div>

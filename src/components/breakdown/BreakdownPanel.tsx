@@ -78,13 +78,13 @@ export function BreakdownPanel({
   const frames = React.useMemo(() => (row?.status === "done" ? row.frames ?? [] : []), [row]);
   const capture = useVideoFrames(row?.status === "done" ? row.video_url : null, frames.map((f) => f.t), 300);
 
-  if (phase === "loading") return <Muted>checking for a saved breakdown…</Muted>;
+  if (phase === "loading") return <Muted>Checking for a saved breakdown…</Muted>;
 
   if (!row || row.status !== "done") {
     return (
       <div style={{ display: "grid", gap: 10 }}>
         {phase === "running" ? (
-          <Muted pulse>downloading, watching, grading… about 45 s</Muted>
+          <Muted pulse>Downloading, watching, grading… about 45 s</Muted>
         ) : (
           <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
             <RunButton onClick={() => void run(false)}>✦ Break down this {adId ? "ad" : "video"}</RunButton>
@@ -146,18 +146,18 @@ export function BreakdownPanel({
               <Stat label="Trials" value={`${fmtInt(m.trials)}`} sub={m.cpt != null ? `${fmtUSD(m.cpt)} each` : undefined} />
             </div>
           ) : (
-            <Muted>no Meta numbers: this is a pre-flight of an unaired video</Muted>
+            <Muted>No Meta numbers: this is a pre-flight of an unaired video</Muted>
           )}
           <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
             <button onClick={() => void run(true)} disabled={phase === "running"} style={ghostBtn}>
               {phase === "running" ? "Re-running…" : "↻ Re-run"}
             </button>
             {row.video_url && (
-              <a href={`${row.video_url}?download=1`} style={{ fontSize: 11.5, color: "var(--ink-3)" }}>
+              <a href={`${row.video_url}?download=1`} style={{ fontSize: 12, color: "var(--ink-3)" }}>
                 download video
               </a>
             )}
-            {!capture.done && <span style={{ fontSize: 11, color: "var(--ink-4)" }}>capturing frames…</span>}
+            {!capture.done && <span style={{ fontSize: 12, color: "var(--ink-4)" }}>capturing frames…</span>}
           </div>
           {phase === "error" && error && <ErrorNote>{error}</ErrorNote>}
         </div>
@@ -209,13 +209,13 @@ export function BreakdownPanel({
             <br />
             pacing ({sc.pacing.source}): {sc.pacing.cuts} cuts, median gap {sc.pacing.median_gap_s}s, longest static {sc.pacing.longest_static_s}s
           </div>
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", margin: "10px 0" }}>
-            <BandChip label="predicted hook" band={sc.bands.hook} tone={bandTone(sc.bands.hook)} sub={`${sc.bands.hook_points}/6 pts`} />
-            <BandChip label="predicted hold" band={sc.bands.hold} tone={bandTone(sc.bands.hold)} sub={`${sc.bands.hold_points}/12 pts`} />
+          <div style={{ display: "flex", gap: "8px 12px", flexWrap: "wrap", margin: "10px 0" }}>
+            <BandChip label="Predicted hook" band={sc.bands.hook} tone={bandTone(sc.bands.hook)} sub={`${sc.bands.hook_points}/6 pts`} />
+            <BandChip label="Predicted hold" band={sc.bands.hold} tone={bandTone(sc.bands.hold)} sub={`${sc.bands.hold_points}/12 pts`} />
             {m && (
               <>
-                <BandChip label="actual hook" band={hookBand(m.hook_rate)} tone={bandTone(hookBand(m.hook_rate))} sub={fmtPct(m.hook_rate)} />
-                <BandChip label="actual hold" band={holdBand(m.hold_rate)} tone={bandTone(holdBand(m.hold_rate))} sub={fmtPct(m.hold_rate)} />
+                <BandChip label="Actual hook" band={hookBand(m.hook_rate)} tone={bandTone(hookBand(m.hook_rate))} sub={fmtPct(m.hook_rate)} />
+                <BandChip label="Actual hold" band={holdBand(m.hold_rate)} tone={bandTone(holdBand(m.hold_rate))} sub={fmtPct(m.hold_rate)} />
               </>
             )}
           </div>
@@ -264,7 +264,7 @@ export function BreakdownPanel({
           <div style={{ border: "1px solid var(--line)", borderRadius: 10, overflow: "hidden", marginTop: 8 }}>
             {listen.scenes.map((s, i) => (
               <div key={i} style={{ display: "grid", gridTemplateColumns: "64px 1fr", gap: 10, padding: "7px 10px", borderTop: i ? "1px solid var(--line)" : "none", fontSize: 12 }}>
-                <span style={{ fontFamily: MONO, color: "var(--ink-3)", fontSize: 11 }}>{fmtT(s.start_s)}–{fmtT(s.end_s)}s</span>
+                <span style={{ fontFamily: MONO, color: "var(--ink-3)", fontSize: 12 }}>{fmtT(s.start_s)}–{fmtT(s.end_s)}s</span>
                 <span style={{ lineHeight: 1.45 }}>
                   {s.visual}
                   {s.on_screen_text && <span style={{ color: "var(--accent)" }}> “{s.on_screen_text}”</span>}
@@ -285,12 +285,12 @@ export function BreakdownPanel({
           <div style={{ fontSize: 12.5, lineHeight: 1.6, color: "var(--ink-2)", maxHeight: 220, overflowY: "auto", padding: "10px 12px", background: "var(--surface-2)", border: "1px solid var(--line)", borderRadius: 10 }}>
             {listen.transcript.map((s, i) => (
               <div key={i}>
-                <span style={{ fontFamily: MONO, fontSize: 10.5, color: "var(--ink-4)" }}>[{fmtT(s.start_s).padStart(4, "0")}]</span> {s.text}
+                <span style={{ fontFamily: MONO, fontSize: 12, color: "var(--ink-4)" }}>[{fmtT(s.start_s).padStart(4, "0")}]</span> {s.text}
               </div>
             ))}
           </div>
         ) : (
-          <Muted>no speech detected: music-only or silent ad</Muted>
+          <Muted>No speech detected: music-only or silent ad</Muted>
         )}
       </Section>
     </div>
@@ -300,7 +300,7 @@ export function BreakdownPanel({
 // ── pieces ──────────────────────────────────────────────────────────────────
 
 function FrameGrid({ frames, capture, videoUrl, width }: { frames: FrameTime[]; capture: FrameCapture; videoUrl: string | null; width: number }) {
-  if (frames.length === 0) return <Muted>no frames</Muted>;
+  if (frames.length === 0) return <Muted>No frames</Muted>;
   return (
     <div style={{ display: "grid", gridTemplateColumns: `repeat(auto-fill, minmax(${width}px, 1fr))`, gap: 8 }}>
       {frames.map((f) => (
@@ -324,7 +324,7 @@ function FrameCell({ f, capture, videoUrl }: { f: FrameTime; capture: FrameCaptu
           <video src={`${videoUrl}#t=${f.t}`} preload="metadata" muted playsInline style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
         ) : null}
       </div>
-      <figcaption style={{ font: `500 10px ${MONO}`, color: milestone ? "var(--ink)" : "var(--ink-4)", marginTop: 3, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+      <figcaption style={{ font: `500 11px ${MONO}`, color: milestone ? "var(--ink)" : "var(--ink-4)", marginTop: 3, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
         {f.t.toFixed(2)}s {f.kind}
       </figcaption>
     </figure>
@@ -335,11 +335,11 @@ function IntervalRow({ iv, frames, capture, videoUrl, isBiggest, width }: { iv: 
   const mine = frames.filter((f) => iv.frames?.includes(f.t)).slice(0, 5);
   return (
     <div style={{ display: "grid", gridTemplateColumns: "118px 1fr", gap: 10, padding: "8px 10px", borderRadius: 10, border: `1px solid ${isBiggest ? "var(--danger-text)" : "var(--line)"}`, background: isBiggest ? "var(--danger-soft)" : "var(--surface)" }}>
-      <div style={{ fontSize: 11.5, lineHeight: 1.45 }}>
+      <div style={{ fontSize: 12, lineHeight: 1.45 }}>
         <div style={{ fontWeight: 600 }}>{iv.from} → {iv.to}</div>
-        <div style={{ fontFamily: MONO, color: "var(--ink-3)", fontSize: 10.5 }}>{iv.t0.toFixed(1)}–{iv.t1.toFixed(1)}s</div>
+        <div style={{ fontFamily: MONO, color: "var(--ink-3)", fontSize: 12 }}>{iv.t0.toFixed(1)}–{iv.t1.toFixed(1)}s</div>
         <div style={{ color: "var(--ink-2)" }}>lost {fmtPct(iv.lost_pct_of_impr)} · {fmtPct(iv.share_of_total_loss)} of loss</div>
-        <div style={{ color: "var(--ink-4)", fontSize: 10.5 }}>{fmtPct(iv.lost_pct_per_sec)}/s</div>
+        <div style={{ color: "var(--ink-4)", fontSize: 12 }}>{fmtPct(iv.lost_pct_per_sec)}/s</div>
       </div>
       <div style={{ minWidth: 0 }}>
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
@@ -349,7 +349,7 @@ function IntervalRow({ iv, frames, capture, videoUrl, isBiggest, width }: { iv: 
             </div>
           ))}
         </div>
-        {iv.spoken && <div style={{ fontSize: 11.5, color: "var(--ink-2)", marginTop: 6, lineHeight: 1.45 }}>“{iv.spoken}”</div>}
+        {iv.spoken && <div style={{ fontSize: 12, color: "var(--ink-2)", marginTop: 6, lineHeight: 1.45 }}>“{iv.spoken}”</div>}
       </div>
     </div>
   );
@@ -358,7 +358,7 @@ function IntervalRow({ iv, frames, capture, videoUrl, isBiggest, width }: { iv: 
 function Section({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div>
-      <div style={{ fontSize: 10, fontFamily: MONO, color: "var(--ink-3)", marginBottom: 8 }}>{label}</div>
+      <div style={{ fontSize: 12, fontFamily: MONO, color: "var(--ink-3)", marginBottom: 8 }}>{label}</div>
       {children}
     </div>
   );
@@ -367,19 +367,19 @@ function Section({ label, children }: { label: string; children: React.ReactNode
 function Stat({ label, value, sub, tone }: { label: string; value: string; sub?: string; tone?: Tone }) {
   return (
     <div style={{ padding: "8px 10px", borderRadius: 10, background: "var(--surface-2)", border: "1px solid var(--line)" }}>
-      <div style={{ fontSize: 9, fontFamily: MONO, color: "var(--ink-3)", whiteSpace: "nowrap" }}>{label}</div>
+      <div style={{ fontSize: 12, fontFamily: MONO, color: "var(--ink-3)", whiteSpace: "nowrap" }}>{label}</div>
       <div style={{ fontSize: 14.5, fontWeight: 600, fontVariantNumeric: "tabular-nums", color: tone ? toneFg(tone) : "var(--ink)" }}>{value}</div>
-      {sub && <div style={{ fontSize: 10.5, color: "var(--ink-4)" }}>{sub}</div>}
+      {sub && <div style={{ fontSize: 12, color: "var(--ink-4)" }}>{sub}</div>}
     </div>
   );
 }
 
 function BandChip({ label, band, tone, sub }: { label: string; band: string; tone: Tone; sub?: string }) {
   return (
-    <span style={{ display: "inline-flex", gap: 6, alignItems: "baseline", padding: "4px 10px", borderRadius: 999, background: toneBg(tone), color: toneFg(tone), fontSize: 11.5 }}>
+    <span style={{ display: "inline-flex", gap: 6, alignItems: "baseline", color: toneFg(tone), fontSize: 12 }}>
       <span style={{ opacity: 0.75 }}>{label}</span>
       <b>{band}</b>
-      {sub && <span style={{ opacity: 0.75, fontFamily: MONO, fontSize: 10.5 }}>{sub}</span>}
+      {sub && <span style={{ opacity: 0.75, fontFamily: MONO, fontSize: 12 }}>{sub}</span>}
     </span>
   );
 }
@@ -396,7 +396,7 @@ function ScoreDot({ score, max }: { score: number; max: number }) {
 function List({ title, items }: { title: string; items: string[] }) {
   return (
     <div style={{ marginTop: 10 }}>
-      <div style={{ fontSize: 11.5, fontWeight: 600, color: "var(--ink-2)", marginBottom: 4 }}>{title}</div>
+      <div style={{ fontSize: 12, fontWeight: 600, color: "var(--ink-2)", marginBottom: 4 }}>{title}</div>
       <ul style={{ margin: 0, paddingLeft: 18, fontSize: 12.5, color: "var(--ink-2)", lineHeight: 1.55 }}>
         {items.map((x, i) => (
           <li key={i}>{x}</li>
@@ -423,7 +423,7 @@ function RunButton({ onClick, children }: { onClick: () => void; children: React
 }
 
 const ghostBtn: React.CSSProperties = {
-  fontSize: 11,
+  fontSize: 12,
   padding: "4px 10px",
   borderRadius: 999,
   border: "1px solid var(--line)",

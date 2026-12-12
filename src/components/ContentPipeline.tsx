@@ -31,7 +31,7 @@ function TabCount({ n }: { n: number }) {
   return (
     <span
       style={{
-        font: "650 11.5px var(--font-ui)",
+        font: "650 12px var(--font-ui)",
         fontVariantNumeric: "tabular-nums",
         background: "var(--neutral-soft)",
         color: "var(--ink-3)",
@@ -457,7 +457,7 @@ export function ContentPipeline({
           <div key={group.label}>
             <div
               style={{
-                font: "650 11px var(--font-ui)",
+                font: "650 12px var(--font-ui)",
                 color: "var(--ink-3)",
                 margin: "0 0 8px 2px",
               }}

@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { PageHeader } from "./Shell";
-import { Button } from "./ui";
+import { Button, sentence } from "./ui";
 import { SideDrawer } from "./SideDrawer";
 import { BreakdownPanel, DrawerFrame } from "./breakdown/BreakdownPanel";
 import { PreflightUpload } from "./breakdown/PreflightUpload";
@@ -718,7 +718,7 @@ export function CreativeAnalytics() {
                   : "var(--ink-3)",
             }}
           >
-            baseline = {baseline.sampleDays} day
+            Baseline = {baseline.sampleDays} day
             {baseline.sampleDays === 1 ? "" : "s"} of $&lt;
             {BASELINE_SPEND_THRESHOLD}/d spend · {baselineConfidence} confidence
           </span>
@@ -1021,7 +1021,7 @@ function AdCard({
             }}
             title="Open the original TikTok post"
           >
-            ⚡ SPARK · @{ad.spark_creator_username || "creator"}
+            ⚡ Spark · @{ad.spark_creator_username || "creator"}
           </a>
         ) : ad.video_id ? (
           <div
@@ -1037,7 +1037,7 @@ function AdCard({
               color: "#F5F5F7",
             }}
           >
-            ▶ video
+            ▶ Video
           </div>
         ) : null}
         {ad.effective_status && (
@@ -1055,7 +1055,7 @@ function AdCard({
               boxShadow: "var(--shadow-xs)",
             }}
           >
-            {ad.effective_status}
+            {sentence(ad.effective_status.replace(/_/g, " "))}
           </div>
         )}
       </div>
@@ -1095,7 +1095,7 @@ function AdCard({
             title={ad.adset_name}
           >
             {fmtUSD(ad.spend)} · {fmtInt(ad.trial_starts)} trials ·{" "}
-            {ad.effective_status || "—"}
+            {sentence(ad.effective_status.replace(/_/g, " ")) || "—"}
           </div>
         </div>
 
@@ -1232,7 +1232,7 @@ function CardMetric({
     <div>
       <div
         style={{
-          font: "650 10px var(--font-ui)",
+          font: "650 12px var(--font-ui)",
           color: "var(--ink-3)",
           marginBottom: 2,
           whiteSpace: "nowrap",
@@ -1255,7 +1255,7 @@ function CardMetric({
       {sub && (
         <div
           style={{
-            font: "400 10.5px var(--font-ui)",
+            font: "400 12px var(--font-ui)",
             fontVariantNumeric: "tabular-nums",
             color: "var(--ink-4)",
             marginTop: 1,

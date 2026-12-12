@@ -127,7 +127,7 @@ export function GrowthLaunches({
           onChange={(v) => setGoalPersist({ ...goal, cpt: Math.max(1, v) })}
         />
         <GoalEditor
-          label="with at least"
+          label="With at least"
           value={goal.minTrials}
           suffix="trials"
           onChange={(v) => setGoalPersist({ ...goal, minTrials: Math.max(1, v) })}
@@ -195,13 +195,9 @@ export function GrowthLaunches({
                       {!isMobile && (
                         <span
                           style={{
-                            fontSize: 10,
+                            fontSize: 12,
                             fontFamily: "var(--font-geist-mono), monospace",
-                            padding: "3px 9px",
-                            borderRadius: 999,
                             color: `color-mix(in oklab, ${ach.tone} 75%, var(--ink))`,
-                            background: `color-mix(in oklab, ${ach.tone} 14%, var(--surface))`,
-                            border: `1px solid color-mix(in oklab, ${ach.tone} 30%, var(--line))`,
                             whiteSpace: "nowrap",
                           }}
                         >
@@ -212,18 +208,18 @@ export function GrowthLaunches({
                         <div style={{ fontSize: 13, fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>
                           {fmtUSD(a.spend)}
                         </div>
-                        <div style={{ fontSize: 10.5, color: "var(--ink-4)" }}>lifetime</div>
+                        <div style={{ fontSize: 12, color: "var(--ink-4)" }}>Lifetime</div>
                       </div>
                       <div style={{ textAlign: "right", minWidth: 56 }}>
                         <div style={{ fontSize: 13, fontVariantNumeric: "tabular-nums" }}>{fmtInt(a.trial_starts)}</div>
-                        <div style={{ fontSize: 10.5, color: "var(--ink-4)" }}>trials</div>
+                        <div style={{ fontSize: 12, color: "var(--ink-4)" }}>Trials</div>
                       </div>
                       {!isMobile && (
                         <div style={{ textAlign: "right", minWidth: 70 }}>
                           <div style={{ fontSize: 13, fontVariantNumeric: "tabular-nums" }}>
                             {Number.isFinite(cpt) ? fmtUSD(cpt) : "—"}
                           </div>
-                          <div style={{ fontSize: 10.5, color: "var(--ink-4)" }}>/trial</div>
+                          <div style={{ fontSize: 12, color: "var(--ink-4)" }}>/trial</div>
                         </div>
                       )}
                     </div>
@@ -257,7 +253,7 @@ function LaunchProgress({ count, target }: { count: number; target: number }) {
       </span>
       <span
         style={{
-          fontSize: 11,
+          fontSize: 12,
           fontFamily: "var(--font-geist-mono), monospace",
           color: met ? "var(--accent-2)" : "var(--ink-4)",
         }}
@@ -312,7 +308,7 @@ function GoalEditor({
             textAlign: "center",
           }}
         />
-        {suffix && <span style={{ color: "var(--ink-4)", fontSize: 11 }}>{suffix}</span>}
+        {suffix && <span style={{ color: "var(--ink-4)", fontSize: 12 }}>{suffix}</span>}
       </span>
     </label>
   );

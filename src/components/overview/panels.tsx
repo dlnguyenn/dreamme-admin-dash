@@ -97,34 +97,34 @@ export function TodayPanel({
                   <>
                     {posted > 0 && (
                       <StatusPill kind={posted === total ? "running" : "attention"}>
-                        {posted}/{total} POSTED
+                        {posted}/{total} posted
                       </StatusPill>
                     )}
                     {queued > 0 && (
                       <StatusPill kind="attention">
-                        {queued}/{total} QUEUED
+                        {queued}/{total} queued
                       </StatusPill>
                     )}
                     {/* The answer to "what still needs queueing" — never
                         drafted, or drafted then reverted. Both need a person. */}
                     {missing > 0 && (
                       <StatusPill kind="danger">
-                        {missing} NOT QUEUED
+                        {missing} not queued
                       </StatusPill>
                     )}
                     {draft > 0 && (
                       <StatusPill kind="danger">
-                        {draft}/{total} STUCK IN DRAFT
+                        {draft}/{total} stuck in draft
                       </StatusPill>
                     )}
                     {failed > 0 && (
                       <StatusPill kind="danger">
-                        {failed}/{total} FAILED
+                        {failed}/{total} failed
                       </StatusPill>
                     )}
                     {unknown > 0 && (
                       <StatusPill kind="neutral">
-                        {unknown}/{total} UNKNOWN
+                        {unknown}/{total} unknown
                       </StatusPill>
                     )}
                   </>
@@ -254,7 +254,7 @@ export function SupportPanel({
                   <span
                     style={{
                       display: "block",
-                      font: "400 11.5px var(--font-ui)",
+                      font: "400 12px var(--font-ui)",
                       color: "var(--ink-4)",
                       overflow: "hidden",
                       textOverflow: "ellipsis",
@@ -267,20 +267,17 @@ export function SupportPanel({
                 {t.urgency === "high" && (
                   <span
                     style={{
-                      font: "700 9.5px var(--font-ui)",
-                      background: fam("danger").soft,
+                      font: "700 12px var(--font-ui)",
                       color: fam("danger").text,
-                      padding: "3px 7px",
-                      borderRadius: 6,
                       flex: "none",
                     }}
                   >
-                    URGENT
+                    Urgent
                   </span>
                 )}
                 <span
                   style={{
-                    font: "400 11.5px var(--font-ui)",
+                    font: "400 12px var(--font-ui)",
                     color: "var(--ink-4)",
                     flex: "none",
                   }}
@@ -353,7 +350,7 @@ export function OpsPanel({ ops }: { ops: OpsCheck[] | null }) {
                 {o.note && (
                   <span
                     style={{
-                      font: "400 11.5px var(--font-ui)",
+                      font: "400 12px var(--font-ui)",
                       color: o.state === "ok" ? "var(--ink-3)" : "var(--warning-text)",
                     }}
                   >
@@ -377,7 +374,7 @@ export function OpsPanel({ ops }: { ops: OpsCheck[] | null }) {
         <div
           style={{
             marginTop: 10,
-            font: "400 11px/1.5 var(--font-ui)",
+            font: "400 12px/1.5 var(--font-ui)",
             color: "var(--ink-4)",
           }}
         >
@@ -445,7 +442,7 @@ export function TopPostsPanel({ posts }: { posts: TopPost[] | null }) {
                       <span
                         style={{
                           display: "block",
-                          font: "400 11.5px var(--font-ui)",
+                          font: "400 12px var(--font-ui)",
                           color: "var(--ink-4)",
                         }}
                       >
@@ -500,7 +497,7 @@ export function TopPostsPanel({ posts }: { posts: TopPost[] | null }) {
               <div
                 style={{
                   marginTop: 10,
-                  font: "400 11px/1.5 var(--font-ui)",
+                  font: "400 12px/1.5 var(--font-ui)",
                   color: "var(--ink-4)",
                 }}
               >
@@ -579,10 +576,7 @@ export function QueuePanel({ queue }: { queue: QueueCoverage | null }) {
                   style={{
                     font: "700 12px var(--font-ui)",
                     fontVariantNumeric: "tabular-nums",
-                    background: fam(family).soft,
                     color: fam(family).text,
-                    padding: "2px 8px",
-                    borderRadius: 999,
                     flex: "none",
                   }}
                 >
@@ -590,7 +584,7 @@ export function QueuePanel({ queue }: { queue: QueueCoverage | null }) {
                 </span>
                 <span
                   style={{
-                    font: "400 11.5px/1.5 var(--font-ui)",
+                    font: "400 12px/1.5 var(--font-ui)",
                     color: missing.length ? "var(--warning-text)" : "var(--ink-4)",
                     minWidth: 0,
                     flex: 1,
@@ -608,7 +602,7 @@ export function QueuePanel({ queue }: { queue: QueueCoverage | null }) {
         <div
           style={{
             marginTop: 10,
-            font: "400 11px/1.5 var(--font-ui)",
+            font: "400 12px/1.5 var(--font-ui)",
             color: "var(--ink-4)",
           }}
         >

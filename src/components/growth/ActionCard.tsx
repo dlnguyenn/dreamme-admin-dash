@@ -103,7 +103,6 @@ export function ActionCard({
     <div
       style={{
         border: `1px solid ${settled ? "var(--line)" : "color-mix(in oklab, var(--accent) 30%, var(--line))"}`,
-        borderLeft: `3px solid ${settled ? "var(--line-2)" : "var(--accent)"}`,
         borderRadius: 12,
         background: "var(--surface)",
         padding: "12px 14px",
@@ -120,13 +119,9 @@ export function ActionCard({
             {stateBadge && (
               <span
                 style={{
-                  fontSize: 10,
+                  fontSize: 12,
                   fontFamily: "var(--font-geist-mono), monospace",
-                  padding: "2px 8px",
-                  borderRadius: 999,
                   color: `color-mix(in oklab, ${stateBadge.tone} 80%, var(--ink))`,
-                  background: `color-mix(in oklab, ${stateBadge.tone} 14%, var(--surface))`,
-                  border: `1px solid color-mix(in oklab, ${stateBadge.tone} 30%, var(--line))`,
                 }}
               >
                 {stateBadge.label}
@@ -138,19 +133,19 @@ export function ActionCard({
             <div style={{ fontSize: 12, color: "var(--ink-2)", marginTop: 6, lineHeight: 1.5 }}>
               <span
                 style={{
-                  fontSize: 9.5,
+                  fontSize: 12,
                   fontFamily: "var(--font-geist-mono), monospace",
                   color: "var(--ink-4)",
                   marginRight: 6,
                 }}
               >
-                WHY
+                Why
               </span>
               {action.reason}
             </div>
           )}
           {action.state === "failed" && action.resultNote && (
-            <div style={{ fontSize: 11.5, color: "var(--accent)", marginTop: 6 }}>{action.resultNote}</div>
+            <div style={{ fontSize: 12, color: "var(--accent)", marginTop: 6 }}>{action.resultNote}</div>
           )}
         </div>
       </div>

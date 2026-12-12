@@ -70,21 +70,21 @@ export function Bars({ values, height = 22, width = 84, highlightLast, fluid, la
 }
 
 const URGENCY_STYLE: Record<Urgency, React.CSSProperties> = {
-  urgent: { background: "var(--danger)", color: "var(--on-solid)" },
-  soon: { background: "var(--warning-soft)", color: "var(--warning-text)" },
-  later: { background: "var(--neutral-soft)", color: "var(--neutral-text)" },
-  none: { background: "transparent", color: "var(--ink-3)", boxShadow: "inset 0 0 0 1px var(--line-2)" },
+  urgent: { color: "var(--danger-text)", fontWeight: 750 },
+  soon: { color: "var(--warning-text)" },
+  later: { color: "var(--neutral-text)" },
+  none: { color: "var(--ink-3)" },
 };
 
 /**
- * The urgency grade of an issue. The one filled label in the list on purpose:
- * it is what Dan scans for, and "Urgent" is the only solid one.
+ * The urgency grade of an issue, as a coloured word: "Urgent" is the only red
+ * and the heaviest one, because it is what Dan scans for.
  */
 export function UrgencyBadge({ grade, title }: { grade: Urgency; title?: string }) {
   return (
     <span
       title={title ?? `${URGENCY_LABEL[grade]}: ${URGENCY_MEANING[grade]}`}
-      style={{ display: "inline-block", font: "650 11.5px/1 var(--font-ui)", padding: "5px 9px", borderRadius: 999, whiteSpace: "nowrap", ...URGENCY_STYLE[grade] }}
+      style={{ display: "inline-block", font: "650 12px/1 var(--font-ui)", whiteSpace: "nowrap", ...URGENCY_STYLE[grade] }}
     >
       {URGENCY_LABEL[grade]}
     </span>

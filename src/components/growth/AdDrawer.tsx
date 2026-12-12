@@ -102,14 +102,14 @@ export function AdDrawer({
             </div>
             <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 6, flexWrap: "wrap" }}>
               <StatusDot status={ad.effective_status} />
-              <span style={{ fontSize: 11, color: "var(--ink-3)", fontFamily: "var(--font-geist-mono), monospace" }}>
+              <span style={{ fontSize: 12, color: "var(--ink-3)", fontFamily: "var(--font-geist-mono), monospace" }}>
                 launched {fmtDate(firstSeen)} · wk {weeksSince(firstSeen)}
               </span>
             </div>
             <div
               title={`${ad.campaign_name} · ${ad.adset_name}`}
               style={{
-                fontSize: 11.5,
+                fontSize: 12,
                 color: "var(--ink-4)",
                 marginTop: 4,
                 overflow: "hidden",
@@ -123,7 +123,7 @@ export function AdDrawer({
         </div>
 
         {/* tags */}
-        <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
+        <div style={{ display: "flex", gap: "6px 12px", flexWrap: "wrap", alignItems: "center" }}>
           {tag ? (
             <>
               <TagChip kind="format">
@@ -142,7 +142,7 @@ export function AdDrawer({
             onClick={() => void retag()}
             disabled={retagging}
             style={{
-              fontSize: 11,
+              fontSize: 12,
               padding: "3px 10px",
               borderRadius: 999,
               border: "1px solid var(--line)",
@@ -388,7 +388,7 @@ function DrawerLabel({ children }: { children: React.ReactNode }) {
   return (
     <div
       style={{
-        fontSize: 10,
+        fontSize: 12,
         fontFamily: "var(--font-geist-mono), monospace",
         color: "var(--ink-3)",
         marginBottom: 8,
@@ -414,7 +414,7 @@ function DrawerStat({
     <div>
       <div
         style={{
-          fontSize: 9,
+          fontSize: 12,
           fontFamily: "var(--font-geist-mono), monospace",
           color: "var(--ink-3)",
           marginBottom: 3,
@@ -423,7 +423,7 @@ function DrawerStat({
       >
         {label}
       </div>
-      <div style={{ display: "flex", alignItems: "center", gap: 5, flexWrap: "wrap" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: "5px 12px", flexWrap: "wrap" }}>
         <span style={{ fontSize: 14.5, fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>{value}</span>
         {delta != null && <DeltaChip pct={delta} goodWhen={goodWhen} />}
       </div>
@@ -525,7 +525,7 @@ function Funnel({ ad }: { ad: AdAgg }) {
             <span
               style={{
                 width: 86,
-                fontSize: 11,
+                fontSize: 12,
                 color: "var(--ink-3)",
                 fontFamily: "var(--font-geist-mono), monospace",
                 whiteSpace: "nowrap",
@@ -557,7 +557,7 @@ function Funnel({ ad }: { ad: AdAgg }) {
             >
               {fmtInt(s.value)}
             </span>
-            <span style={{ width: 48, textAlign: "right", fontSize: 10.5, color: "var(--ink-4)" }}>
+            <span style={{ width: 48, textAlign: "right", fontSize: 12, color: "var(--ink-4)" }}>
               {rate != null ? fmtPct(rate) : ""}
             </span>
           </div>

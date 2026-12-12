@@ -27,7 +27,7 @@ export const fam = (k: Family) => ({
   onSolid: k === "accent" ? "var(--on-accent)" : "var(--on-solid)",
 });
 
-// ---- Tags: filled = category · outlined = source (never mix) ----------
+// ---- Tags: coloured words. A capsule is for a control, not a label ------
 
 export function CategoryTag({
   children,
@@ -42,12 +42,8 @@ export function CategoryTag({
   return (
     <span
       style={{
-        font: `700 ${size}px var(--font-ui)`,
-        background: f.soft,
+        font: `600 ${Math.max(size, 12)}px var(--font-ui)`,
         color: f.text,
-        border: "1px solid transparent",
-        padding: "3px 8px",
-        borderRadius: 7,
         whiteSpace: "nowrap",
       }}
     >
@@ -66,12 +62,8 @@ export function SourceTag({
   return (
     <span
       style={{
-        font: `700 ${size}px var(--font-ui)`,
-        background: "transparent",
+        font: `600 ${Math.max(size, 12)}px var(--font-ui)`,
         color: "var(--ink-3)",
-        border: "1px solid var(--line-2)",
-        padding: "3px 8px",
-        borderRadius: 7,
         whiteSpace: "nowrap",
       }}
     >
@@ -191,7 +183,7 @@ export function FilterPill({
       {count != null && count !== "" && (
         <span
           style={{
-            font: "650 11px var(--font-ui)",
+            font: "650 12px var(--font-ui)",
             fontVariantNumeric: "tabular-nums",
             background: badgeBg,
             color: badgeFg,
@@ -342,7 +334,10 @@ export function DeltaChip({
   );
 }
 
-// ---- Card: hairline-defined surface ------------------------------------
+// ---- Card: one flat surface --------------------------------------------
+
+/** True inside a Card, so a StatStrip there sits flat instead of being a card in a card. */
+const InCard = React.createContext(false);
 
 export function Card({
   children,
@@ -354,17 +349,19 @@ export function Card({
   pad?: string | number;
 }) {
   return (
-    <div
-      style={{
-        background: "var(--surface)",
-        borderRadius: 16,
-        padding: pad,
-        boxShadow: "var(--shadow-card)",
-        ...style,
-      }}
-    >
-      {children}
-    </div>
+    <InCard.Provider value={true}>
+      <div
+        style={{
+          background: "var(--surface)",
+          borderRadius: 16,
+          padding: pad,
+          boxShadow: "var(--shadow-card)",
+          ...style,
+        }}
+      >
+        {children}
+      </div>
+    </InCard.Provider>
   );
 }
 
@@ -577,9 +574,7 @@ function OpenCue({ label, open, color }: { label?: string; open: boolean; color:
         alignItems: "center",
         gap: 3,
         marginLeft: "auto",
-        font: "600 11.5px var(--font-ui)",
-        letterSpacing: 0,
-        textTransform: "none",
+        font: "600 12px var(--font-ui)",
         color,
         whiteSpace: "nowrap",
       }}
@@ -752,14 +747,15 @@ export function StatStrip({
   }[];
   minColWidth?: number;
 }) {
+  const nested = React.useContext(InCard);
   return (
     <div
       style={{
         display: "grid",
         gridTemplateColumns: `repeat(auto-fit, minmax(${minColWidth}px, 1fr))`,
-        background: "var(--surface)",
-        borderRadius: 16,
-        boxShadow: "var(--shadow-card)",
+        ...(nested
+          ? {}
+          : { background: "var(--surface)", borderRadius: 16, boxShadow: "var(--shadow-card)" }),
         overflow: "hidden",
       }}
     >
@@ -773,7 +769,7 @@ export function StatStrip({
             : {})}
           style={{
             ...(s.onOpen ? { ...tileButton, background: s.open ? "var(--surface-2)" : undefined } : {}),
-            padding: "16px 18px",
+            padding: nested && !s.onOpen ? "2px 8px 8px 0" : "16px 8px 16px 18px",
             display: "flex",
             flexDirection: "column",
             gap: 7,
@@ -808,7 +804,7 @@ export function StatStrip({
             style={{
               display: "flex",
               alignItems: "center",
-              gap: 6,
+              gap: 10,
               minHeight: 20,
             }}
           >
@@ -820,11 +816,8 @@ export function StatStrip({
             {s.note && (
               <span
                 style={{
-                  font: "400 11px var(--font-ui)",
+                  font: "400 12px var(--font-ui)",
                   color: "var(--ink-4)",
-                  whiteSpace: "nowrap",
-                  overflow: "hidden",
-                  textOverflow: "ellipsis",
                 }}
               >
                 {s.note}

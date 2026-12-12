@@ -619,7 +619,7 @@ export function AccessoryStudio() {
               <Card key={row.id} pad={10}>
                 <Frame src={row.svg_url} alt={row.item} aspect="16 / 9" />
                 <div style={{ marginTop: 8, font: "650 13px var(--font-ui)", color: "var(--ink)" }}>{row.item}</div>
-                <div style={{ font: "400 11.5px var(--font-ui)", color: "var(--ink-4)", marginBottom: 8 }}>
+                <div style={{ font: "400 12px var(--font-ui)", color: "var(--ink-4)", marginBottom: 8 }}>
                   {row.slot} · {row.mode === "fish" ? "on Sushi" : "matched"} · {new Date(row.created_at).toLocaleDateString()}
                 </div>
                 <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>

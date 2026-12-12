@@ -86,7 +86,7 @@ const VERDICT: Record<MmpJob["verdict"], { label: string; kind: "success" | "att
 const body: React.CSSProperties = { font: "400 13px/1.55 var(--font-ui)", color: "var(--ink-2)", margin: 0 };
 const muted: React.CSSProperties = { font: "400 12.5px/1.5 var(--font-ui)", color: "var(--ink-3)", margin: 0 };
 const cellLabel: React.CSSProperties = {
-  font: "650 10.5px var(--font-ui)",
+  font: "650 12px var(--font-ui)",
   color: "var(--ink-3)",
   marginBottom: 4,
 };

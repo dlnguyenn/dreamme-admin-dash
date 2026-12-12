@@ -124,7 +124,7 @@ export function Scorecard() {
           xLabel={monthLabel}
           points={data.forecast.map((f) => ({ x: `${f.month}-01`, y: f.live, note: `plan baseline ${k(f.plan)}` }))}
           refs={[
-            { y: data.april.target, label: "target $100k", dashed: true },
+            { y: data.april.target, label: "Target $100k", dashed: true },
             { y: data.april.plan, label: `Apr plan ${k(data.april.plan)}` },
           ]}
           yFloor={0}
@@ -220,7 +220,7 @@ export function Scorecard() {
 function CheckpointCard({ title, c }: { title: string; c: Checkpoint }) {
   return (
     <Card>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
         <span style={{ font: "650 13px var(--font-ui)" }}>{title}</span>
         <StatusPill kind={CP_PILL[c.status].kind}>{CP_PILL[c.status].label}</StatusPill>
       </div>

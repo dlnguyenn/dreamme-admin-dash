@@ -94,6 +94,17 @@ export function Chip({
   );
 }
 
+/**
+ * Sentence case for labels that arrive from data or lib code in one case:
+ * "NOT QUEUED" -> "Not queued", "drafts ready" -> "Drafts ready". Mixed-case
+ * words ("iOS", "TikTok") pass through. For our own status words only: an
+ * acronym ("RN") would be lowered.
+ */
+export function sentence(s: string): string {
+  if (s.length > 1 && s === s.toUpperCase()) return s[0] + s.slice(1).toLowerCase();
+  return /^[a-z]([^A-Z]|$)/.test(s) ? s[0].toUpperCase() + s.slice(1) : s;
+}
+
 // -------- PersonaChip --------
 
 export function PersonaChip({
@@ -104,9 +115,9 @@ export function PersonaChip({
   size?: "sm" | "md" | "lg";
 }) {
   const sizes = {
-    sm: { h: 24, pad: "3px 8px 3px 3px", avatar: 18, font: 11 },
-    md: { h: 30, pad: "4px 12px 4px 4px", avatar: 22, font: 12 },
-    lg: { h: 36, pad: "5px 14px 5px 5px", avatar: 26, font: 13 },
+    sm: { h: 24, avatar: 18, font: 12 },
+    md: { h: 30, avatar: 22, font: 12 },
+    lg: { h: 36, avatar: 26, font: 13 },
   };
   const s = sizes[size];
   return (
@@ -116,11 +127,7 @@ export function PersonaChip({
         alignItems: "center",
         gap: 8,
         height: s.h,
-        padding: s.pad,
-        borderRadius: 999,
-        background: persona.soft,
         color: "var(--ink)",
-        border: `1px solid color-mix(in oklab, ${persona.color} 25%, var(--line))`,
         fontSize: s.font,
         fontWeight: 500,
         fontFamily: "var(--font-geist-mono), monospace",

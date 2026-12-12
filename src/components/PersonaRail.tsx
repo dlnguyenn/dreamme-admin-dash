@@ -152,7 +152,7 @@ export function PersonaRail({
               <div
                 className="mono"
                 style={{
-                  fontSize: 9,
+                  fontSize: 12,
                   color: "var(--ink-4)",
                   marginTop: -2,
                 }}

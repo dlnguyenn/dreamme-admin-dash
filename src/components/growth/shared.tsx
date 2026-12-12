@@ -6,6 +6,7 @@
  */
 
 import * as React from "react";
+import { sentence } from "../ui";
 
 // --- formatting --------------------------------------------------------------
 
@@ -112,10 +113,7 @@ export function DeltaChip({
         display: "inline-block",
         font: "650 12px var(--font-ui)",
         fontVariantNumeric: "tabular-nums",
-        padding: "2.5px 7px",
-        borderRadius: 999,
         color: `var(--${fam}-text)`,
-        background: `var(--${fam}-soft)`,
         whiteSpace: "nowrap",
       }}
     >
@@ -157,7 +155,7 @@ export function KpiCard({
     >
       <div
         style={{
-          font: "650 10.5px var(--font-ui)",
+          font: "650 12px var(--font-ui)",
           color: hero ? "var(--hero-mut)" : "var(--ink-3)",
           marginBottom: 7,
           whiteSpace: "nowrap",
@@ -167,7 +165,7 @@ export function KpiCard({
       >
         {label}
       </div>
-      <div style={{ display: "flex", alignItems: "baseline", gap: 8, flexWrap: "wrap" }}>
+      <div style={{ display: "flex", alignItems: "baseline", gap: "8px 12px", flexWrap: "wrap" }}>
         <div
           style={{
             font: "700 26px/1 var(--font-ui)",
@@ -181,7 +179,7 @@ export function KpiCard({
       {sub && (
         <div
           style={{
-            fontSize: 11,
+            fontSize: 12,
             marginTop: 6,
             color: hero ? "var(--hero-mut)" : "var(--ink-4)",
           }}
@@ -204,7 +202,7 @@ export function StatusDot({ status }: { status: string }) {
         display: "inline-flex",
         alignItems: "center",
         gap: 6,
-        font: "650 10.5px var(--font-ui)",
+        font: "650 12px var(--font-ui)",
         color: text,
         whiteSpace: "nowrap",
       }}
@@ -218,7 +216,7 @@ export function StatusDot({ status }: { status: string }) {
           animation: active ? "dmPulse 2s infinite" : "none",
         }}
       />
-      {active ? "Live" : status === "PAUSED" ? "Paused" : status.toLowerCase() || "—"}
+      {active ? "Live" : status === "PAUSED" ? "Paused" : sentence(status.replace(/_/g, " ")) || "—"}
     </span>
   );
 }
@@ -265,7 +263,7 @@ export function Thumb({
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
-          fontSize: 9,
+          fontSize: 12,
           color: "var(--ink-4)",
           flexShrink: 0,
         }}
@@ -316,11 +314,8 @@ export function TagChip({
       title={title}
       style={{
         display: "inline-block",
-        font: "600 10.5px var(--font-ui)",
-        padding: "3px 9px",
-        borderRadius: 999,
+        font: "600 12px var(--font-ui)",
         color: `color-mix(in oklab, ${tone} 62%, var(--ink))`,
-        background: `color-mix(in oklab, ${tone} 13%, var(--surface))`,
         whiteSpace: "nowrap",
         maxWidth: 180,
         overflow: "hidden",
@@ -489,7 +484,7 @@ export function MarkdownLite({ text }: { text: string }) {
                       style={{
                         textAlign: ci === 0 ? "left" : "right",
                         padding: "6px 12px",
-                        font: "650 10.5px var(--font-ui)",
+                        font: "650 12px var(--font-ui)",
                         color: "var(--ink-3)",
                         borderBottom: "1px solid var(--line)",
                         whiteSpace: "nowrap",
@@ -536,7 +531,6 @@ export function MarkdownLite({ text }: { text: string }) {
           style={{
             fontSize: level <= 2 ? 16 : 13.5,
             fontWeight: 650,
-            letterSpacing: level <= 2 ? "-0.01em" : undefined,
             margin: "14px 0 4px",
             color: "var(--ink)",
           }}

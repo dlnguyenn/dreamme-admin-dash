@@ -100,7 +100,7 @@ export function ViewsPanel({ views }: { views: ViewsSection | null }) {
             <div>
               <div
                 style={{
-                  font: "650 10.5px var(--font-ui)",
+                  font: "650 12px var(--font-ui)",
                   color: "var(--ink-3)",
                   marginBottom: 6,
                 }}
@@ -125,7 +125,7 @@ export function ViewsPanel({ views }: { views: ViewsSection | null }) {
                     display: "flex",
                     alignItems: "center",
                     gap: 6,
-                    font: "650 10.5px var(--font-ui)",
+                    font: "650 12px var(--font-ui)",
                     color: "var(--ink-3)",
                     marginBottom: 6,
                   }}
@@ -152,7 +152,7 @@ export function ViewsPanel({ views }: { views: ViewsSection | null }) {
                 </div>
                 <div
                   style={{
-                    font: "400 11.5px var(--font-ui)",
+                    font: "400 12px var(--font-ui)",
                     color: "var(--ink-4)",
                     marginTop: 4,
                   }}
@@ -320,7 +320,7 @@ function DailyChart({
           display: "flex",
           justifyContent: "space-between",
           marginTop: 7,
-          font: "400 11px var(--font-ui)",
+          font: "400 12px var(--font-ui)",
           color: "var(--ink-4)",
         }}
       >
@@ -336,7 +336,7 @@ function DailyChart({
       <div
         style={{
           marginTop: 4,
-          font: "400 11px var(--font-ui)",
+          font: "400 12px var(--font-ui)",
           color: "var(--ink-4)",
           textAlign: "right",
         }}

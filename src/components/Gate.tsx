@@ -136,7 +136,7 @@ export function Gate({ googleReady = true }: { googleReady?: boolean }) {
 
         <div
           style={{
-            fontSize: 11,
+            fontSize: 12,
             fontFamily: "var(--font-geist-mono), monospace",
             color: "var(--ink-3)",
             marginBottom: 6,

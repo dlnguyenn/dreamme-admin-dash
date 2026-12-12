@@ -475,11 +475,8 @@ function LtvCohorts() {
                       <span
                         style={{
                           display: "inline-block",
-                          font: "700 10px var(--font-ui)",
-                          padding: "3px 8px",
-                          borderRadius: 7,
+                          font: "700 12px var(--font-ui)",
                           color: badge.text,
-                          background: badge.soft,
                           whiteSpace: "nowrap",
                         }}
                       >
@@ -609,7 +606,7 @@ function CrossNetworkCost() {
         <em>rank</em> campaigns, not for absolute CAC.{" "}
         {channels.length > 0 && <>Channels in view: {channels.join(", ")}. </>}
         Hand-enter Apple Search Ads / influencer spend into{" "}
-        <code className="mono" style={{ fontSize: 11.5 }}>
+        <code className="mono" style={{ fontSize: 12 }}>
           manual_channel_spend
         </code>{" "}
         to fold it in.
@@ -656,11 +653,8 @@ function CrossNetworkCost() {
                     <Td align="left">
                       <span
                         style={{
-                          font: "700 10px var(--font-ui)",
+                          font: "700 12px var(--font-ui)",
                           color: "var(--ink-3)",
-                          border: "1px solid var(--line-2)",
-                          padding: "3px 8px",
-                          borderRadius: 7,
                         }}
                       >
                         {r.channel}
@@ -867,7 +861,7 @@ function SkanEmptyState() {
       The endpoint is deployed and signature-verifying. Per-campaign rows light
       up 24–72h after the iOS build that declares our attribution endpoint
       ships (see{" "}
-      <code className="mono" style={{ fontSize: 11.5 }}>
+      <code className="mono" style={{ fontSize: 12 }}>
         docs/skan-diy-attribution.md
       </code>
       ). Until then, the blended CAC and RevenueCat totals above are the live
@@ -994,11 +988,11 @@ function ActiveExperiments() {
                     marginLeft: "auto",
                     display: "inline-flex",
                     alignItems: "center",
-                    gap: 8,
+                    gap: 10,
                   }}
                 >
                   <StatusPill kind={ready ? "attention" : "running"}>
-                    {ready ? "READY TO READ" : "RUNNING"}
+                    {ready ? "Ready to read" : "Running"}
                   </StatusPill>
                   <span
                     style={{
@@ -1062,7 +1056,7 @@ function ActiveExperiments() {
               <div
                 className="mono"
                 style={{
-                  fontSize: 11.5,
+                  fontSize: 12,
                   color: "var(--ink-3)",
                   marginTop: 10,
                 }}
@@ -1315,7 +1309,7 @@ function PayerRetentionCohorts() {
           No cohort data yet — fills automatically after the weekly
           audience-sync cron snapshots RevenueCat payers (Mondays 08:00 UTC, or
           trigger{" "}
-          <code className="mono" style={{ fontSize: 11.5 }}>
+          <code className="mono" style={{ fontSize: 12 }}>
             /api/cron/refresh-audiences
           </code>{" "}
           manually).

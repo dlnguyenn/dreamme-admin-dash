@@ -254,7 +254,7 @@ function Field({
     <label style={{ display: "flex", flexDirection: "column", gap: 4 }}>
       <span
         style={{
-          font: "650 10.5px var(--font-ui)",
+          font: "650 12px var(--font-ui)",
           color: "var(--ink-3)",
         }}
       >

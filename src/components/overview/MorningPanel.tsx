@@ -24,7 +24,7 @@ import {
 } from "@/lib/morningPosts";
 import { Card, SectionHeader, StatusPill, fam } from "../porcelain";
 import { Sheet } from "../Sheet";
-import { Chip } from "../ui";
+import { Chip, sentence } from "../ui";
 import { overlayPill } from "../tileOverlay";
 import { EmptyState } from "./shared";
 
@@ -106,7 +106,7 @@ function TileLabel({ tile }: { tile: MorningTileData }) {
     <div
       title={tile.routine}
       style={{
-        font: "500 11px var(--font-ui)",
+        font: "500 12px var(--font-ui)",
         color: "var(--ink-4)",
         marginTop: 5,
         whiteSpace: "nowrap",
@@ -137,7 +137,7 @@ function MissingMorningTile({ tile }: { tile: MorningTileData }) {
       >
         <div
           style={{
-            font: "600 9px var(--font-ui)",
+            font: "600 12px var(--font-ui)",
             color: f.text,
           }}
         >
@@ -273,11 +273,11 @@ function MorningTileDetail({
   return (
     <Sheet open onClose={onClose} desktopMaxWidth={560} ariaLabel={`${tile.setLabel} post`}>
       <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: "6px 12px", flexWrap: "wrap" }}>
           <Chip tone="neutral">{tile.setLabel}</Chip>
           <Chip tone="neutral">{tile.routine}</Chip>
           <Chip tone="neutral">{tile.postKind}</Chip>
-          <Chip tone={tileFamily(tile)}>{tile.statusLabel}</Chip>
+          <Chip tone={tileFamily(tile)}>{sentence(tile.statusLabel)}</Chip>
         </div>
 
         {tile.action && (
@@ -339,7 +339,7 @@ function MorningTileDetail({
               style={{
                 display: "flex",
                 alignItems: "center",
-                gap: 8,
+                gap: "8px 12px",
                 flexWrap: "wrap",
                 font: "400 12px var(--font-ui)",
                 color: "var(--ink-2)",
@@ -349,11 +349,11 @@ function MorningTileDetail({
                 padding: "7px 10px",
               }}
             >
-              <span style={{ font: "700 11px var(--font-ui)", color: "var(--ink)" }}>
+              <span style={{ font: "700 12px var(--font-ui)", color: "var(--ink)" }}>
                 {PLATFORM_SHORT[p.platform] ?? p.platform}
               </span>
               {p.username && <span style={{ color: "var(--ink-4)" }}>@{p.username}</span>}
-              <Chip tone={p.state === "posted" ? "success" : "neutral"}>{p.state}</Chip>
+              <Chip tone={p.state === "posted" ? "success" : "neutral"}>{sentence(p.state)}</Chip>
               {p.sound ? (
                 <span style={{ color: "var(--ink-4)" }}>♪ {p.sound}</span>
               ) : p.discovered ? (
@@ -385,7 +385,7 @@ function MorningTileDetail({
             </div>
           ))}
           {tile.coverage !== "both" && (
-            <div style={{ font: "600 11.5px var(--font-ui)", color: "var(--danger)" }}>
+            <div style={{ font: "600 12px var(--font-ui)", color: "var(--danger)" }}>
               Only went to {PLATFORM_SHORT[tile.coverage] ?? tile.coverage} — the other
               surface has no post for this set today.
             </div>
@@ -480,7 +480,7 @@ function QueueAllButton({ drafts, onDone }: { drafts: number; onDone: () => void
           </button>
         )}
         {failed.map((f, i) => (
-          <span key={i} style={{ font: "400 11px var(--font-ui)", color: "var(--danger)" }}>
+          <span key={i} style={{ font: "400 12px var(--font-ui)", color: "var(--danger)" }}>
             {f.username}: {f.error}
           </span>
         ))}
@@ -598,37 +598,37 @@ export function MorningPanel({
               <StatusPill
                 kind={morning.created === morning.expected ? "running" : "danger"}
               >
-                {morning.created}/{morning.expected} CREATED
+                {morning.created}/{morning.expected} created
               </StatusPill>
               {/* The two self-resolving states, so a clean morning still
                   says something rather than showing an empty pill row. */}
               {morning.queued > 0 && (
-                <StatusPill kind="neutral">{morning.queued} QUEUED</StatusPill>
+                <StatusPill kind="neutral">{morning.queued} queued</StatusPill>
               )}
               {morning.posted > 0 && (
-                <StatusPill kind="success">{morning.posted} POSTED</StatusPill>
+                <StatusPill kind="success">{morning.posted} posted</StatusPill>
               )}
               {/* Everything below needs a person. */}
               {morning.drafts > 0 && (
-                <StatusPill kind="attention">{morning.drafts} IN DRAFT</StatusPill>
+                <StatusPill kind="attention">{morning.drafts} in draft</StatusPill>
               )}
               {morning.partial > 0 && (
-                <StatusPill kind="danger">{morning.partial} PARTIAL</StatusPill>
+                <StatusPill kind="danger">{morning.partial} partial</StatusPill>
               )}
               {/* Split by severity: an unqueued deck is neutral, a routine
                   that failed to produce anything is not. */}
               {morning.pending > 0 && (
                 <StatusPill kind="neutral">
-                  {morning.pending} NOT QUEUED
+                  {morning.pending} not queued
                 </StatusPill>
               )}
               {morning.missing - morning.pending > 0 && (
                 <StatusPill kind="danger">
-                  {morning.missing - morning.pending} MISSING
+                  {morning.missing - morning.pending} missing
                 </StatusPill>
               )}
               {morning.failed > 0 && (
-                <StatusPill kind="danger">{morning.failed} FAILED</StatusPill>
+                <StatusPill kind="danger">{morning.failed} failed</StatusPill>
               )}
               {morning.drafts > 0 && (
                 <QueueAllButton

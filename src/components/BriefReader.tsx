@@ -253,7 +253,7 @@ const cell: React.CSSProperties = {
 };
 
 const eyebrow: React.CSSProperties = {
-  fontSize: 10,
+  fontSize: 12,
   fontFamily: "var(--font-geist-mono), monospace",
   color: "var(--ink-3)",
 };

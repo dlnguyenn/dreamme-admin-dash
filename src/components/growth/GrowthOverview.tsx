@@ -652,14 +652,24 @@ function ShiftCard({
               alignItems: "center",
               justifyContent: "center",
               color: "var(--ink-4)",
-              fontSize: 11,
+              fontSize: 12,
             }}
           >
             no thumbnail
           </div>
         )}
         {deltaPct != null && (
-          <div style={{ position: "absolute", top: 8, right: 8 }}>
+          // Over the artwork, so it needs its own backing to stay readable.
+          <div
+            style={{
+              position: "absolute",
+              top: 8,
+              right: 8,
+              padding: "2px 7px",
+              borderRadius: 7,
+              background: "var(--surface)",
+            }}
+          >
             <DeltaChip pct={deltaPct} goodWhen="up" />
           </div>
         )}
@@ -680,7 +690,7 @@ function ShiftCard({
         {note && (
           <div
             style={{
-              font: "500 11px var(--font-ui)",
+              font: "500 12px var(--font-ui)",
               color: "var(--ink-3)",
               whiteSpace: "nowrap",
               overflow: "hidden",
@@ -695,7 +705,7 @@ function ShiftCard({
           <span style={{ fontSize: 13, fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>
             {fmtUSD(agg.spend)}
           </span>
-          <span style={{ fontSize: 11, color: "var(--ink-3)" }}>
+          <span style={{ fontSize: 12, color: "var(--ink-3)" }}>
             {Number.isFinite(cpt) ? `${fmtUSD(cpt)}/trial` : "no trials"}
           </span>
         </div>
@@ -708,7 +718,7 @@ function ShiftCard({
               )
             }
             style={{
-              fontSize: 11,
+              fontSize: 12,
               padding: "3px 9px",
               borderRadius: 999,
               border: "1px solid var(--line)",
@@ -796,7 +806,7 @@ function TopCreativeCard({
         </div>
         <div
           style={{
-            font: "650 11px var(--font-ui)",
+            font: "650 12px var(--font-ui)",
             color: "var(--ink-3)",
             marginBottom: 8,
           }}
@@ -832,7 +842,7 @@ function MiniStat({ label, value }: { label: string; value: string }) {
     <div>
       <div
         style={{
-          font: "650 10px var(--font-ui)",
+          font: "650 12px var(--font-ui)",
           color: "var(--ink-3)",
           marginBottom: 2,
         }}

@@ -163,15 +163,15 @@ function SetupMissing({ missing }: { missing: string[] }) {
 function StatusLine({ r }: { r: Readout }) {
   const pill =
     r.state === "no_data"
-      ? { kind: "neutral" as const, label: "NOT STARTED" }
+      ? { kind: "neutral" as const, label: "Not started" }
       : r.state === "collecting"
-        ? { kind: "neutral" as const, label: "TOO EARLY" }
-        : { kind: "running" as const, label: "READING" };
+        ? { kind: "neutral" as const, label: "Too early" }
+        : { kind: "running" as const, label: "Reading" };
   const uneven = r.segments.find((s) => s.key === "all/all")?.srm.state === "uneven";
   return (
     <Card style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-        <StatusPill kind={uneven ? "danger" : pill.kind}>{uneven ? "UNEVEN SPLIT" : pill.label}</StatusPill>
+      <div style={{ display: "flex", alignItems: "center", gap: "8px 12px", flexWrap: "wrap" }}>
+        <StatusPill kind={uneven ? "danger" : pill.kind}>{uneven ? "Uneven split" : pill.label}</StatusPill>
         <span style={{ font: "400 12px var(--font-ui)", color: "var(--ink-3)", fontVariantNumeric: "tabular-nums" }}>
           {r.firstExposure
             ? `${int(r.exposed)} exposed since ${fmtDay(r.firstExposure)} · newest ${fmtTime(r.lastExposure!)}`
@@ -498,13 +498,9 @@ export function ArmChip({ arm, title, prefix }: { arm: PaywallXArm; title?: stri
       style={{
         display: "inline-flex",
         alignItems: "center",
-        font: "600 11px var(--font-ui)",
-        padding: "2px 8px",
-        borderRadius: 999,
+        font: "600 12px var(--font-ui)",
         whiteSpace: "nowrap",
-        background: x ? "color-mix(in srgb, var(--cat-3) 14%, var(--surface))" : "var(--neutral-soft)",
         color: x ? "var(--cat-3)" : "var(--neutral-text)",
-        border: x ? "1px solid color-mix(in srgb, var(--cat-3) 35%, var(--line))" : "1px solid transparent",
       }}
     >
       {prefix}
@@ -558,7 +554,7 @@ const fmtTime = (iso: string) =>
   new Date(iso).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/New_York" });
 const hoursLabel = (h: number) => (h < 1 ? "< 1 h after" : h < 48 ? `${Math.round(h)} h after` : `${(h / 24).toFixed(1)} days after`);
 
-const sub: React.CSSProperties = { font: "400 11px var(--font-ui)", color: "var(--ink-4)", marginTop: 2 };
+const sub: React.CSSProperties = { font: "400 12px var(--font-ui)", color: "var(--ink-4)", marginTop: 2 };
 const foot: React.CSSProperties = { font: "400 12px/1.55 var(--font-ui)", color: "var(--ink-4)", margin: "8px 2px 0" };
 const h3: React.CSSProperties = { font: "650 15px var(--font-ui)", margin: "28px 0 10px" };
 const dot: React.CSSProperties = { width: 8, height: 8, borderRadius: 999, marginTop: 6, flex: "none" };

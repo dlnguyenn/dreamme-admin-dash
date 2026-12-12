@@ -178,7 +178,7 @@ function SectionsMenu({
         >
           <div
             style={{
-              font: "650 10.5px var(--font-ui)",
+              font: "650 12px var(--font-ui)",
               color: "var(--ink-3)",
               padding: "6px 10px 4px",
             }}

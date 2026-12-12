@@ -49,7 +49,7 @@ function ReviewCard({ r, link, isAdmin, onHandled }: { r: Review; link: string; 
     .join(" · ");
   const handled = !!r.handled_at && Date.parse(r.handled_at) >= Date.parse(r.reviewed_at);
   return (
-    <Card style={{ borderLeft: r.attention.needsAttention ? `3px solid var(${r.attention.urgent ? "--danger" : "--attention"})` : undefined }}>
+    <Card>
       <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", marginBottom: 6 }}>
         <Stars n={r.rating} />
         <span style={{ font: "400 12px var(--font-ui)", color: "var(--ink-3)" }}>
@@ -77,7 +77,7 @@ function ReviewCard({ r, link, isAdmin, onHandled }: { r: Review; link: string; 
             color: "var(--ink-2)",
           }}
         >
-          <div style={{ font: "650 11px var(--font-ui)", color: "var(--ink-3)", marginBottom: 3 }}>
+          <div style={{ font: "650 12px var(--font-ui)", color: "var(--ink-3)", marginBottom: 3 }}>
             Our reply{r.replied_at ? ` · ${day(r.replied_at)}` : ""}
             {r.reply_state && r.reply_state !== "PUBLISHED" ? ` · ${r.reply_state.toLowerCase().replace(/_/g, " ")}` : ""}
           </div>

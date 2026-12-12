@@ -276,7 +276,7 @@ export function MoreSheet({
       <div
         className="mono"
         style={{
-          fontSize: 11,
+          fontSize: 12,
           color: "var(--ink-4)",
           marginBottom: 14,
         }}
@@ -314,8 +314,6 @@ export function MoreSheet({
                     border: "none",
                     fontSize: 10,
                     color: "var(--ink-4)",
-                    textTransform: "uppercase",
-                    letterSpacing: "0.12em",
                     textAlign: "left",
                   }}
                 >
@@ -448,7 +446,7 @@ function MoreNavRow({
         <span>{item.label}</span>
         <span
           style={{
-            fontSize: 11,
+            fontSize: 12,
             color: "var(--ink-4)",
             fontWeight: 400,
           }}
@@ -460,14 +458,11 @@ function MoreNavRow({
         <span
           className="mono"
           style={{
-            fontSize: 9,
+            fontSize: 12,
             color: "var(--ink-4)",
-            padding: "2px 6px",
-            borderRadius: 4,
-            background: "var(--bg-2)",
           }}
         >
-          soon
+          Soon
         </span>
       )}
     </button>
@@ -494,7 +489,7 @@ function ViewToggle({
         background: active ? "var(--surface)" : "transparent",
         boxShadow: active ? "var(--shadow-sm)" : "none",
         color: active ? "var(--ink)" : "var(--ink-3)",
-        fontSize: 11,
+        fontSize: 12,
         fontFamily: "var(--font-geist-mono), monospace",
         fontWeight: active ? 500 : 400,
       }}

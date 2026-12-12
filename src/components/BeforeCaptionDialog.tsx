@@ -163,7 +163,7 @@ export function BeforeCaptionDialog({
           <div style={{ minWidth: 0 }}>
             <div
               style={{
-                fontSize: 11,
+                fontSize: 12,
                 fontFamily: "var(--font-geist-mono), monospace",
                 color: "var(--ink-4)",
                 marginBottom: 2,
@@ -364,7 +364,7 @@ export function BeforeCaptionDialog({
             >
               <div
                 style={{
-                  fontSize: 11,
+                  fontSize: 12,
                   fontFamily: "var(--font-geist-mono), monospace",
                   color: "var(--ink-4)",
                 }}
@@ -493,7 +493,7 @@ export function BeforeCaptionDialog({
 }
 
 const labelStyle: React.CSSProperties = {
-  fontSize: 11,
+  fontSize: 12,
   fontFamily: "var(--font-geist-mono), monospace",
   color: "var(--ink-4)",
   marginBottom: 6,
