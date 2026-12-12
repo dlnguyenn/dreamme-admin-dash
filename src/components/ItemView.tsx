@@ -74,7 +74,7 @@ function ItemBody({ id }: { id: string }) {
   if (loading) {
     return (
       <div style={{ padding: 80, textAlign: "center", color: "var(--ink-3)" }}>
-        <div className="serif" style={{ fontSize: 24, fontStyle: "italic" }}>
+        <div className="serif" style={{ fontSize: 24 }}>
           Loading…
         </div>
       </div>
@@ -93,7 +93,7 @@ function ItemBody({ id }: { id: string }) {
       >
         <div
           className="serif"
-          style={{ fontSize: 28, fontStyle: "italic", marginBottom: 8 }}
+          style={{ fontSize: 28, marginBottom: 8 }}
         >
           {error ? "Something went wrong." : "Item not found."}
         </div>
@@ -139,8 +139,6 @@ function ItemBody({ id }: { id: string }) {
             color: "var(--ink-3)",
             textDecoration: "none",
             fontFamily: "var(--font-geist-mono), monospace",
-            textTransform: "uppercase",
-            letterSpacing: "0.1em",
           }}
         >
           ← Back to pipeline
@@ -185,16 +183,8 @@ function ItemBody({ id }: { id: string }) {
         {item.posted && (
           <span
             style={{
-              fontSize: 10,
+              fontSize: 12,
               fontFamily: "var(--font-geist-mono), monospace",
-              textTransform: "uppercase",
-              letterSpacing: "0.08em",
-              padding: "3px 8px",
-              borderRadius: 999,
-              background:
-                "color-mix(in oklab, var(--p-olivia) 20%, var(--surface))",
-              border:
-                "1px solid color-mix(in oklab, var(--p-olivia) 40%, transparent)",
             }}
           >
             Posted
@@ -237,11 +227,9 @@ function ItemBody({ id }: { id: string }) {
             padding: "14px 18px",
             borderBottom: "1px solid var(--line)",
             background: "var(--surface)",
-            fontSize: 11,
+            fontSize: 12,
             color: "var(--ink-4)",
             fontFamily: "var(--font-geist-mono), monospace",
-            textTransform: "uppercase",
-            letterSpacing: "0.1em",
           }}
         >
           Caption

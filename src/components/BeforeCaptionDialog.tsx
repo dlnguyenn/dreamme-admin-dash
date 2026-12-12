@@ -163,10 +163,8 @@ export function BeforeCaptionDialog({
           <div style={{ minWidth: 0 }}>
             <div
               style={{
-                fontSize: 11,
+                fontSize: 12,
                 fontFamily: "var(--font-geist-mono), monospace",
-                textTransform: "uppercase",
-                letterSpacing: "0.1em",
                 color: "var(--ink-4)",
                 marginBottom: 2,
               }}
@@ -366,10 +364,8 @@ export function BeforeCaptionDialog({
             >
               <div
                 style={{
-                  fontSize: 11,
+                  fontSize: 12,
                   fontFamily: "var(--font-geist-mono), monospace",
-                  textTransform: "uppercase",
-                  letterSpacing: "0.1em",
                   color: "var(--ink-4)",
                 }}
               >
@@ -384,7 +380,6 @@ export function BeforeCaptionDialog({
               <div
                 style={{
                   padding: 28,
-                  fontStyle: "italic",
                   color: "var(--ink-3)",
                   textAlign: "center",
                 }}
@@ -498,10 +493,8 @@ export function BeforeCaptionDialog({
 }
 
 const labelStyle: React.CSSProperties = {
-  fontSize: 11,
+  fontSize: 12,
   fontFamily: "var(--font-geist-mono), monospace",
-  textTransform: "uppercase",
-  letterSpacing: "0.1em",
   color: "var(--ink-4)",
   marginBottom: 6,
 };

@@ -376,16 +376,15 @@ const labelStyle: React.CSSProperties = {
   display: "flex",
   flexDirection: "column",
   gap: 5,
-  font: "600 11px var(--font-ui)",
+  font: "600 12px var(--font-ui)",
   color: "var(--ink-3)",
-  letterSpacing: "0.03em",
 };
 
 function Delta({ v }: { v: number | null }) {
   if (v == null) return null;
   const r = Math.round(v);
   return (
-    <span style={{ font: "500 11.5px var(--font-ui)", color: r > 0 ? "var(--success-text)" : r < 0 ? "var(--danger-text)" : "var(--ink-4)" }}>
+    <span style={{ font: "500 12px var(--font-ui)", color: r > 0 ? "var(--success-text)" : r < 0 ? "var(--danger-text)" : "var(--ink-4)" }}>
       ({r > 0 ? "+" : r < 0 ? "−" : "±"}
       {Math.abs(r)})
     </span>

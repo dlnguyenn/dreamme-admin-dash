@@ -267,13 +267,13 @@ export function RoadmapMap({
                   <span style={{ fontSize: 12, fontWeight: 650 }}>
                     {lane.label}
                   </span>
-                  <span style={{ fontSize: 11, color: "var(--ink-3)" }}>
+                  <span style={{ fontSize: 12, color: "var(--ink-3)" }}>
                     {lane.rows.length}
                   </span>
                   {lane.stage && labelW > 200 && (
                     <span
                       style={{
-                        fontSize: 11,
+                        fontSize: 12,
                         color: "var(--ink-4)",
                         marginLeft: "auto",
                       }}
@@ -879,7 +879,7 @@ function Unscheduled({
             style={{
               display: "inline-flex",
               alignItems: "center",
-              gap: 7,
+              gap: 10,
               maxWidth: "100%",
               padding: "7px 11px",
               borderRadius: 10,
@@ -940,7 +940,7 @@ function Legend() {
         display: "flex",
         flexWrap: "wrap",
         gap: 14,
-        fontSize: 11.5,
+        fontSize: 12,
         color: "var(--ink-3)",
       }}
     >
@@ -982,10 +982,8 @@ const stickyLabel = (w: number): React.CSSProperties => ({
 });
 
 const eyebrow: React.CSSProperties = {
-  fontSize: 10,
+  fontSize: 12,
   fontFamily: "var(--font-geist-mono), monospace",
-  textTransform: "uppercase",
-  letterSpacing: "0.1em",
   color: "var(--ink-3)",
 };
 

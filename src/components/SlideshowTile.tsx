@@ -14,7 +14,7 @@
 
 import * as React from "react";
 import { Sheet } from "./Sheet";
-import { Chip } from "./ui";
+import { Chip, sentence } from "./ui";
 import { CategoryTag } from "./porcelain";
 import { overlayPill } from "./tileOverlay";
 import { TIER_FAMILY, fmtViews, type TilePost } from "@/lib/batchDisplay";
@@ -53,7 +53,7 @@ function MissingTile({ persona }: { persona: string }) {
       <div>
         <div
           style={{
-            font: "700 11px var(--font-ui)",
+            font: "700 12px var(--font-ui)",
             color: "var(--warning-text)",
             marginBottom: 3,
           }}
@@ -62,13 +62,12 @@ function MissingTile({ persona }: { persona: string }) {
         </div>
         <div
           style={{
-            font: "600 9.5px var(--font-ui)",
-            letterSpacing: "0.04em",
+            font: "600 12px var(--font-ui)",
             color: "var(--warning-text)",
             opacity: 0.85,
           }}
         >
-          NOT QUEUED
+          Not queued
         </div>
       </div>
     </div>
@@ -190,7 +189,7 @@ export function SlideshowTile({
               WebkitBackdropFilter: "none",
             }}
           >
-            {flag}
+            {sentence(flag)}
           </span>
         )}
       </div>
@@ -218,17 +217,14 @@ export function SlideshowTileDetail({
       ariaLabel={`${personaLabel(post.persona)} slide`}
     >
       <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: "8px 12px", flexWrap: "wrap" }}>
           <span
             style={{
               display: "inline-flex",
               alignItems: "center",
               gap: 5,
-              background: persona?.soft ?? "var(--surface-2)",
               color: "var(--ink)",
-              font: "700 10.5px var(--font-ui)",
-              padding: "3px 8px",
-              borderRadius: 99,
+              font: "700 12px var(--font-ui)",
             }}
           >
             <span
@@ -242,7 +238,7 @@ export function SlideshowTileDetail({
             {personaLabel(post.persona)}
           </span>
           {post.tier && tierFamily && (
-            <CategoryTag family={tierFamily}>{post.tier}</CategoryTag>
+            <CategoryTag family={tierFamily}>{sentence(post.tier)}</CategoryTag>
           )}
           <span
             style={{
@@ -253,7 +249,7 @@ export function SlideshowTileDetail({
             }}
           >
             {fmtViews(post.views)}
-            <span style={{ font: "400 11.5px var(--font-ui)", color: "var(--ink-4)" }}>
+            <span style={{ font: "400 12px var(--font-ui)", color: "var(--ink-4)" }}>
               {" "}
               views
             </span>
@@ -293,7 +289,7 @@ export function SlideshowTileDetail({
           </div>
         )}
 
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 5 }}>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: "5px 12px" }}>
           {post.engine && (
             <Chip tone="neutral" title={post.engine}>
               {post.engine.length > 44 ? `${post.engine.slice(0, 43)}…` : post.engine}
@@ -303,7 +299,7 @@ export function SlideshowTileDetail({
           {typeof post.captionChars === "number" && (
             <Chip tone="neutral">{post.captionChars.toLocaleString()} chars</Chip>
           )}
-          <Chip tone="neutral">{post.state}</Chip>
+          <Chip tone="neutral">{sentence(post.state)}</Chip>
         </div>
 
         {post.cta && (

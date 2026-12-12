@@ -62,10 +62,8 @@ export function CategoryHeatStrip({
             style={{
               padding: "3px 8px",
               borderRadius: 7,
-              font: "700 10px var(--font-ui)",
+              font: "600 12px var(--font-ui)",
               fontVariantNumeric: "tabular-nums",
-              textTransform: "uppercase",
-              letterSpacing: "0.04em",
               background: isUnder ? "transparent" : tone.bg,
               color: tone.fg,
               border: isUnder

@@ -1,7 +1,8 @@
 "use client";
 
 import * as React from "react";
-import { Chip } from "../ui";
+import { Chip, sentence } from "../ui";
+import { HOOK_CATEGORY_LABELS, isHookCategory } from "@/lib/hook-categories";
 import { Icons } from "../Icons";
 import type { SpyVideoRow } from "./SpyTypes";
 
@@ -95,7 +96,7 @@ export function SpyVideoCard({
               alignItems: "center",
               justifyContent: "center",
               color: "var(--ink-4)",
-              fontSize: 11,
+              fontSize: 12,
               fontFamily: "var(--font-geist-mono), monospace",
             }}
           >
@@ -113,10 +114,8 @@ export function SpyVideoCard({
               background: "color-mix(in oklab, var(--accent) 18%, var(--surface))",
               border: "1px solid var(--accent)",
               borderRadius: 6,
-              fontSize: 9,
+              fontSize: 11,
               fontFamily: "var(--font-geist-mono), monospace",
-              textTransform: "uppercase",
-              letterSpacing: "0.08em",
               color: "var(--accent)",
               fontWeight: 600,
             }}
@@ -128,7 +127,7 @@ export function SpyVideoCard({
           >
             {video.outlier_score != null
               ? `${video.outlier_score.toFixed(1)}× outlier`
-              : "viral"}
+              : "Viral"}
           </div>
         )}
         {/* View count */}
@@ -192,7 +191,7 @@ export function SpyVideoCard({
           }}
         >
           {video.first_slide_text || (
-            <span style={{ color: "var(--ink-4)", fontStyle: "italic" }}>
+            <span style={{ color: "var(--ink-4)" }}>
               (no hook text)
             </span>
           )}
@@ -203,11 +202,9 @@ export function SpyVideoCard({
             alignItems: "center",
             gap: 8,
             flexWrap: "wrap",
-            fontSize: 10,
+            fontSize: 12,
             fontFamily: "var(--font-geist-mono), monospace",
             color: "var(--ink-4)",
-            textTransform: "uppercase",
-            letterSpacing: "0.08em",
           }}
         >
           <span>
@@ -219,7 +216,7 @@ export function SpyVideoCard({
           {video.author_handle && (
             <>
               <span>·</span>
-              <span style={{ textTransform: "lowercase", letterSpacing: 0 }}>
+              <span style={{ textTransform: "lowercase" }}>
                 @{video.author_handle}
               </span>
             </>
@@ -228,19 +225,19 @@ export function SpyVideoCard({
         <div
           style={{
             display: "flex",
-            gap: 6,
+            gap: "6px 12px",
             alignItems: "center",
             flexWrap: "wrap",
           }}
           onClick={stop}
         >
           {video.category && (
-            <Chip tone="neutral" style={{ fontSize: 10 }}>
-              {video.category}
+            <Chip tone="neutral" style={{ fontSize: 12 }}>
+              {isHookCategory(video.category) ? HOOK_CATEGORY_LABELS[video.category] : sentence(video.category.replace(/_/g, " "))}
             </Chip>
           )}
           {video.slide_count != null && video.slide_count > 1 && (
-            <Chip tone="neutral" style={{ fontSize: 10 }}>
+            <Chip tone="neutral" style={{ fontSize: 12 }}>
               {video.slide_count}-slide
             </Chip>
           )}

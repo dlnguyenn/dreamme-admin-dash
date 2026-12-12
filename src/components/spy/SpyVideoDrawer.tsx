@@ -2,7 +2,8 @@
 
 import * as React from "react";
 import { Icons } from "../Icons";
-import { Button, Chip } from "../ui";
+import { Button, Chip, sentence } from "../ui";
+import { HOOK_CATEGORY_LABELS, isHookCategory } from "@/lib/hook-categories";
 import { SideDrawer } from "../SideDrawer";
 import { useIsMobile } from "@/lib/useIsMobile";
 import type { SpyVideoRow } from "./SpyTypes";
@@ -86,10 +87,8 @@ export function SpyVideoDrawer({
           <div
             className="mono"
             style={{
-              fontSize: 10,
+              fontSize: 12,
               color: "var(--ink-4)",
-              textTransform: "uppercase",
-              letterSpacing: "0.08em",
               marginBottom: 4,
             }}
           >
@@ -100,7 +99,6 @@ export function SpyVideoDrawer({
             className="serif"
             style={{
               fontSize: isMobile ? 18 : 22,
-              fontStyle: "italic",
               lineHeight: 1.25,
             }}
           >
@@ -192,7 +190,7 @@ export function SpyVideoDrawer({
                 }}
               >
                 Open on TikTok
-                <span style={{ fontSize: 10 }}>↗</span>
+                <span style={{ fontSize: 12 }}>↗</span>
               </a>
               <Button
                 variant={saved ? "secondary" : "ghost"}
@@ -205,19 +203,19 @@ export function SpyVideoDrawer({
                 {saved ? "Saved" : "Save"}
               </Button>
             </div>
-            <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+            <div style={{ display: "flex", gap: "6px 12px", flexWrap: "wrap" }}>
               {video.is_viral && (
-                <Chip tone="accent" style={{ fontSize: 10 }}>
-                  viral
+                <Chip tone="accent" style={{ fontSize: 12 }}>
+                  Viral
                 </Chip>
               )}
               {video.category && (
-                <Chip tone="neutral" style={{ fontSize: 10 }}>
-                  {video.category}
+                <Chip tone="neutral" style={{ fontSize: 12 }}>
+                  {isHookCategory(video.category) ? HOOK_CATEGORY_LABELS[video.category] : sentence(video.category.replace(/_/g, " "))}
                 </Chip>
               )}
               {video.slide_count != null && (
-                <Chip tone="neutral" style={{ fontSize: 10 }}>
+                <Chip tone="neutral" style={{ fontSize: 12 }}>
                   {video.slide_count === 0
                     ? "video"
                     : video.slide_count === 1
@@ -226,7 +224,7 @@ export function SpyVideoDrawer({
                 </Chip>
               )}
               {video.author_handle && (
-                <Chip tone="neutral" style={{ fontSize: 10 }}>
+                <Chip tone="neutral" style={{ fontSize: 12 }}>
                   @{video.author_handle}
                 </Chip>
               )}
@@ -246,10 +244,8 @@ export function SpyVideoDrawer({
           <div
             className="mono"
             style={{
-              fontSize: 10,
+              fontSize: 12,
               color: "var(--ink-4)",
-              textTransform: "uppercase",
-              letterSpacing: "0.08em",
               marginBottom: 8,
             }}
           >
@@ -293,10 +289,8 @@ export function SpyVideoDrawer({
             <div
               className="mono"
               style={{
-                fontSize: 10,
+                fontSize: 12,
                 color: "var(--ink-4)",
-                textTransform: "uppercase",
-                letterSpacing: "0.08em",
                 marginBottom: 8,
               }}
             >
@@ -367,10 +361,8 @@ function Stats({ video }: { video: SpyVideoRow }) {
           <div
             className="mono"
             style={{
-              fontSize: 9,
+              fontSize: 12,
               color: "var(--ink-4)",
-              textTransform: "uppercase",
-              letterSpacing: "0.1em",
               marginBottom: 2,
             }}
           >

@@ -249,9 +249,9 @@ export function MonthBars({ months, height = 140 }: { months: { month: string; l
     <div role="img" aria-label={months.map((m) => `${monthLabel(m.month)}: ${m.launched} launched`).join(", ")} style={{ display: "flex", alignItems: "flex-end", gap: 6, height, paddingTop: 18 }}>
       {months.map((m) => (
         <div key={m.month} style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", alignItems: "center", gap: 4, height: "100%", justifyContent: "flex-end" }}>
-          <span style={{ font: "400 11px var(--font-ui)", color: "var(--ink-2)", fontVariantNumeric: "tabular-nums" }}>{m.launched}</span>
+          <span style={{ font: "400 12px var(--font-ui)", color: "var(--ink-2)", fontVariantNumeric: "tabular-nums" }}>{m.launched}</span>
           <span style={{ width: "100%", maxWidth: 34, height: `${(m.launched / max) * (height - 46)}px`, minHeight: m.launched ? 2 : 0, background: "var(--chart-bar)", borderRadius: "3px 3px 0 0" }} />
-          <span style={{ font: "400 11px var(--font-ui)", color: "var(--ink-3)", whiteSpace: "nowrap" }}>{barLabel(m.month, m === months[0])}</span>
+          <span style={{ font: "400 12px var(--font-ui)", color: "var(--ink-3)", whiteSpace: "nowrap" }}>{barLabel(m.month, m === months[0])}</span>
         </div>
       ))}
     </div>

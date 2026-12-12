@@ -277,9 +277,7 @@ export function ContentCard({
               // Design-specified overlay pill on top of imagery (allowed literals).
               background: "rgba(29,29,31,.72)",
               color: "#F5F5F7",
-              font: "700 10px var(--font-ui)",
-              letterSpacing: "0.05em",
-              textTransform: "uppercase",
+              font: "650 11px var(--font-ui)",
               display: "inline-flex",
               alignItems: "center",
               gap: 4,
@@ -299,9 +297,7 @@ export function ContentCard({
               // Design-specified overlay pill on top of imagery (allowed literals).
               background: "rgba(29,29,31,.72)",
               color: "#F5F5F7",
-              font: "700 10px var(--font-ui)",
-              letterSpacing: "0.05em",
-              textTransform: "uppercase",
+              font: "650 11px var(--font-ui)",
               display: "inline-flex",
               alignItems: "center",
               gap: 4,
@@ -317,13 +313,13 @@ export function ContentCard({
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
-            gap: 8,
+            gap: 10,
           }}
         >
           <PersonaChip persona={persona} size="sm" />
           <span
             style={{
-              font: "400 11.5px var(--font-ui)",
+              font: "400 12px var(--font-ui)",
               fontVariantNumeric: "tabular-nums",
               color: "var(--ink-4)",
             }}

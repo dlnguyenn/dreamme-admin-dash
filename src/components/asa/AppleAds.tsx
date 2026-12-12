@@ -47,10 +47,10 @@ function WarningLine({ w }: { w: Warning }) {
 }
 
 function statusOf(c: AsaPayload["campaigns"][number]): { kind: "running" | "neutral" | "attention" | "danger"; label: string } {
-  if (c.status === "PAUSED") return { kind: "neutral", label: "PAUSED" };
-  if (c.serving_status === "RUNNING") return { kind: "running", label: "RUNNING" };
-  if (c.display_status === "ON_HOLD") return { kind: "neutral", label: "ON HOLD" };
-  return { kind: "attention", label: "ON, NOT SERVING" };
+  if (c.status === "PAUSED") return { kind: "neutral", label: "Paused" };
+  if (c.serving_status === "RUNNING") return { kind: "running", label: "Running" };
+  if (c.display_status === "ON_HOLD") return { kind: "neutral", label: "On hold" };
+  return { kind: "attention", label: "On, not serving" };
 }
 
 const Num = ({ children, muted }: { children: React.ReactNode; muted?: boolean }) => (
@@ -347,7 +347,7 @@ function TestCard({ t, data }: { t: AsaPayload["tests"][number]; data: AsaPayloa
       <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", marginBottom: 10 }}>
         <div style={{ font: "650 15px var(--font-ui)" }}>{t.label}</div>
         <StatusPill kind={rd.state === "running" ? "running" : rd.state === "ended" ? "success" : "neutral"}>
-          {rd.state === "running" ? `DAY ${rd.day} OF ${t.length_days}` : rd.state === "ended" ? "ENDED" : "NOT STARTED"}
+          {rd.state === "running" ? `Day ${rd.day} of ${t.length_days}` : rd.state === "ended" ? "Ended" : "Not started"}
         </StatusPill>
         <span style={{ flex: 1 }} />
         <span style={{ font: "400 12.5px var(--font-ui)", color: "var(--ink-3)" }}>
@@ -431,7 +431,7 @@ function KeywordTable({ data, from, end, campaign }: { data: AsaPayload; from: s
             <tr key={k.keyword_id} style={{ opacity: k.status === "PAUSED" ? 0.62 : 1 }}>
               <td style={{ ...tdStyle("left"), minWidth: 190 }}>
                 <div style={{ color: "var(--ink)" }}>{k.keyword}</div>
-                <div style={{ font: "400 11.5px var(--font-ui)", color: "var(--ink-3)" }}>
+                <div style={{ font: "400 12px var(--font-ui)", color: "var(--ink-3)" }}>
                   {k.match_type === "EXACT" ? "Exact" : "Broad"}
                   {k.status === "PAUSED" ? " · paused" : ""} · {groupName.get(k.ad_group_id) ?? ""}
                 </div>

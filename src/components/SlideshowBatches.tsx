@@ -30,7 +30,7 @@
 import { DOUBLESPEED_PAUSED } from "@/lib/doublespeedPause";
 import * as React from "react";
 import { Icons } from "./Icons";
-import { Button } from "./ui";
+import { Button, sentence } from "./ui";
 import { CategoryTag, ErrorBanner, SectionHeader } from "./porcelain";
 import {
   SlideshowTile,
@@ -197,7 +197,7 @@ export function SlideshowBatches() {
               {batch.posts.length} posts
             </span>
             {summary && (
-              <CategoryTag family={summary.family}>{summary.label}</CategoryTag>
+              <CategoryTag family={summary.family}>{sentence(summary.label)}</CategoryTag>
             )}
 
             <span
@@ -259,7 +259,7 @@ export function SlideshowBatches() {
                     border: "none",
                     padding: "6px 0 0",
                     cursor: "pointer",
-                    font: "600 11.5px var(--font-ui)",
+                    font: "600 12px var(--font-ui)",
                     color: "var(--ink-3)",
                   }}
                 >

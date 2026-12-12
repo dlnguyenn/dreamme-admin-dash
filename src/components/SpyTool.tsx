@@ -129,7 +129,7 @@ export function SpyTool() {
         eyebrow="Dashboard · 09"
         title={
           <>
-            Spy <span style={{ fontStyle: "italic" }}>tool</span>
+            Spy tool
           </>
         }
         subtitle="What's going viral in GLP-1 right now. Daily hashtag scrape into spy_videos. Browse hooks + first frames + view counts to inform your own content."
@@ -238,7 +238,7 @@ function SubtabNav({
               <span
                 className="mono"
                 style={{
-                  fontSize: 10,
+                  fontSize: 12,
                   padding: "1px 6px",
                   background: isActive
                     ? "color-mix(in oklab, var(--surface) 25%, transparent)"

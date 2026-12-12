@@ -167,10 +167,8 @@ export function InstagramCaptionDialog({
           <div style={{ minWidth: 0 }}>
             <div
               style={{
-                fontSize: 11,
+                fontSize: 12,
                 fontFamily: "var(--font-geist-mono), monospace",
-                textTransform: "uppercase",
-                letterSpacing: "0.1em",
                 color: "var(--ink-4)",
                 marginBottom: 2,
               }}
@@ -274,7 +272,7 @@ export function InstagramCaptionDialog({
                   >
                     {MODEL_LABELS[id]}
                     {locked && (
-                      <span style={{ fontSize: 10 }} aria-hidden>
+                      <span style={{ fontSize: 12 }} aria-hidden>
                         🔒
                       </span>
                     )}
@@ -343,11 +341,9 @@ export function InstagramCaptionDialog({
             <div>
               <div
                 style={{
-                  fontSize: 10,
+                  fontSize: 12,
                   color: "var(--ink-4)",
                   fontFamily: "var(--font-geist-mono), monospace",
-                  textTransform: "uppercase",
-                  letterSpacing: "0.1em",
                   marginBottom: 2,
                 }}
               >
@@ -355,7 +351,7 @@ export function InstagramCaptionDialog({
               </div>
               <div
                 className="serif"
-                style={{ fontSize: 16, fontWeight: 400, fontStyle: "italic" }}
+                style={{ fontSize: 16, fontWeight: 400 }}
               >
                 Instagram · story-first
               </div>
@@ -378,7 +374,6 @@ export function InstagramCaptionDialog({
                 className="serif"
                 style={{
                   fontSize: 18,
-                  fontStyle: "italic",
                   marginBottom: 6,
                   color: "var(--ink-3)",
                 }}
@@ -402,7 +397,6 @@ export function InstagramCaptionDialog({
                 className="serif"
                 style={{
                   fontSize: 18,
-                  fontStyle: "italic",
                   marginBottom: 6,
                 }}
               >
@@ -594,10 +588,8 @@ function Label({ children }: { children: React.ReactNode }) {
   return (
     <div
       style={{
-        fontSize: 11,
+        fontSize: 12,
         fontFamily: "var(--font-geist-mono), monospace",
-        textTransform: "uppercase",
-        letterSpacing: "0.1em",
         color: "var(--ink-4)",
         marginBottom: 6,
       }}

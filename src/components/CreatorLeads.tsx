@@ -23,6 +23,8 @@ type FocusFilter = "all" | "core" | "regular" | "occasional";
 type Sort = "score" | "grade" | "followers" | "recent" | "engagement";
 
 const num = (n: number | null) => (n == null ? "–" : n >= 1000 ? `${(n / 1000).toFixed(1)}K` : String(n));
+/** First letter up, the rest as typed: roles come in as "RN", "coach", "NP". */
+const upFirst = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const pct = (n: number | null) => (n == null ? "–" : `${Math.round(n * 100)}%`);
 const daysAgo = (d: string | null) => {
   if (!d) return "–";
@@ -38,7 +40,7 @@ function ScoreBadge({ n }: { n: number | null }) {
   const v = n ?? 0;
   const k = v >= 70 ? "success" : v >= 50 ? "info" : "neutral";
   return (
-    <span style={{ display: "inline-block", minWidth: 30, textAlign: "center", padding: "2px 7px", borderRadius: 999, font: "650 12px var(--font-ui)", background: `var(--${k}-soft)`, color: `var(--${k}-text)` }}>
+    <span style={{ display: "inline-block", minWidth: 30, textAlign: "center", font: "650 12px var(--font-ui)", color: `var(--${k}-text)` }}>
       {n ?? "–"}
     </span>
   );
@@ -55,33 +57,33 @@ function Row({ r, onChange }: { r: CreatorLead; onChange: (patch: { status?: Lea
         <a href={r.profile_url} target="_blank" rel="noreferrer" style={{ font: "600 13px var(--font-ui)", color: "var(--accent)", textDecoration: "none" }}>
           @{r.handle}
         </a>
-        <span style={{ marginLeft: 6, font: "500 11px var(--font-ui)", color: "var(--ink-3)" }}>{r.platform === "tiktok" ? "TikTok" : "Instagram"}</span>
+        <span style={{ marginLeft: 6, font: "500 12px var(--font-ui)", color: "var(--ink-3)" }}>{r.platform === "tiktok" ? "TikTok" : "Instagram"}</span>
         <div style={{ color: "var(--ink-3)", font: "400 12px var(--font-ui)", marginTop: 2 }}>{r.name}</div>
-        <div title={r.bio ?? ""} style={{ color: "var(--ink-3)", font: "400 11.5px/1.4 var(--font-ui)", marginTop: 4, maxWidth: 270, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>
+        <div title={r.bio ?? ""} style={{ color: "var(--ink-3)", font: "400 12px/1.4 var(--font-ui)", marginTop: 4, maxWidth: 270, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>
           {r.summary || r.bio}
         </div>
       </td>
       <td style={{ ...td, textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{num(r.followers)}</td>
       <td style={td}>
-        <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
-          <CategoryTag family={r.type === "pro" ? "info" : "accent"}>{r.type === "pro" ? r.pro_role || "pro" : "personal"}</CategoryTag>
-          {r.competitor_mentions && <CategoryTag family="warning">{r.competitor_mentions}</CategoryTag>}
+        <div style={{ display: "flex", gap: "4px 12px", flexWrap: "wrap" }}>
+          <CategoryTag family={r.type === "pro" ? "info" : "accent"}>{r.type === "pro" ? upFirst(r.pro_role || "pro") : "Personal"}</CategoryTag>
+          {r.competitor_mentions && <CategoryTag family="warning">{upFirst(r.competitor_mentions)}</CategoryTag>}
         </div>
-        {r.medications && <div style={{ color: "var(--ink-3)", font: "400 11.5px var(--font-ui)", marginTop: 4 }}>{r.medications}</div>}
-        <div style={{ color: "var(--ink-3)", font: "400 11.5px var(--font-ui)", marginTop: 2 }}>
+        {r.medications && <div style={{ color: "var(--ink-3)", font: "400 12px var(--font-ui)", marginTop: 4 }}>{r.medications}</div>}
+        <div style={{ color: "var(--ink-3)", font: "400 12px var(--font-ui)", marginTop: 2 }}>
           {[r.country, r.on_glp1_themselves === "yes" ? "on a GLP-1" : null].filter(Boolean).join(" · ")}
         </div>
       </td>
       <td style={td}>
         <span style={{ textTransform: "capitalize" }}>{r.glp1_focus}</span>
-        <div style={{ color: "var(--ink-3)", font: "400 11.5px var(--font-ui)" }}>{r.glp1_posts_last12 ?? 0}/12 posts</div>
+        <div style={{ color: "var(--ink-3)", font: "400 12px var(--font-ui)" }}>{r.glp1_posts_last12 ?? 0}/12 posts</div>
         {r.example_glp1_post && (
-          <a href={r.example_glp1_post} target="_blank" rel="noreferrer" style={{ font: "400 11.5px var(--font-ui)", color: "var(--accent)" }}>example</a>
+          <a href={r.example_glp1_post} target="_blank" rel="noreferrer" style={{ font: "400 12px var(--font-ui)", color: "var(--accent)" }}>example</a>
         )}
       </td>
       <td style={{ ...td, textAlign: "right", fontVariantNumeric: "tabular-nums" }}>
         {pct(r.reels_share)}
-        <div style={{ color: "var(--ink-3)", font: "400 11.5px var(--font-ui)" }}>{num(r.avg_reel_views)} views</div>
+        <div style={{ color: "var(--ink-3)", font: "400 12px var(--font-ui)" }}>{num(r.avg_reel_views)} views</div>
       </td>
       <td style={{ ...td, textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{r.engagement_rate_pct == null ? "–" : `${r.engagement_rate_pct}%`}</td>
       <td style={{ ...td, whiteSpace: "nowrap" }}>{daysAgo(r.last_post)}</td>

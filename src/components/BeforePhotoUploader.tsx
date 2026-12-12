@@ -71,9 +71,7 @@ export function BeforePhotoUploader({
           style={{
             fontSize: 22,
             fontWeight: 400,
-            fontStyle: "italic",
             marginBottom: 6,
-            letterSpacing: "-0.01em",
           }}
         >
           Upload before photos
@@ -126,7 +124,7 @@ export function BeforePhotoUploader({
               ? `Uploading ${progress.done} of ${progress.total}…`
               : "Click to choose image files"}
           </div>
-          <div style={{ fontSize: 11, color: "var(--ink-3)" }}>
+          <div style={{ fontSize: 12, color: "var(--ink-3)" }}>
             JPG, PNG, WebP, or GIF
           </div>
         </div>

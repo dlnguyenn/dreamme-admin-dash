@@ -27,7 +27,7 @@ export function GradeBadge({ grade }: { grade: string | null }) {
   if (!grade) return null;
   const k = grade[0] === "A" ? "success" : grade[0] === "B" ? "info" : "neutral";
   return (
-    <span aria-label={`Grade ${grade}`} style={{ display: "inline-block", minWidth: 30, textAlign: "center", padding: "2px 7px", borderRadius: 999, font: "650 12px var(--font-ui)", background: `var(--${k}-soft)`, color: `var(--${k}-text)` }}>
+    <span aria-label={`Grade ${grade}`} style={{ display: "inline-block", minWidth: 30, textAlign: "center", font: "650 12px var(--font-ui)", color: `var(--${k}-text)` }}>
       {grade}
     </span>
   );

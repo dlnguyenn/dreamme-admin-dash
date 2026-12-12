@@ -128,7 +128,6 @@ export function Gate({ googleReady = true }: { googleReady?: boolean }) {
               fontSize: 28,
               color: "white",
               fontWeight: 500,
-              fontStyle: "italic",
             }}
           >
             d
@@ -137,10 +136,8 @@ export function Gate({ googleReady = true }: { googleReady?: boolean }) {
 
         <div
           style={{
-            fontSize: 11,
+            fontSize: 12,
             fontFamily: "var(--font-geist-mono), monospace",
-            textTransform: "uppercase",
-            letterSpacing: "0.12em",
             color: "var(--ink-3)",
             marginBottom: 6,
           }}
@@ -154,7 +151,6 @@ export function Gate({ googleReady = true }: { googleReady?: boolean }) {
             fontWeight: 400,
             margin: "0 0 8px",
             lineHeight: 1.1,
-            letterSpacing: "-0.02em",
           }}
         >
           Welcome back.

@@ -173,7 +173,6 @@ export function MrrPanel({ mrr }: { mrr: MrrSection | null }) {
             style={{
               marginTop: 14,
               color: "var(--ink-2)",
-              borderLeft: `3px solid ${fam(trend.family).solid}`,
             }}
           >
             {trend.text}
@@ -194,7 +193,7 @@ export function MrrPanel({ mrr }: { mrr: MrrSection | null }) {
           <GrowthRateChart growth={mrr.growth} />
         </div>
 
-        <div style={{ marginTop: 12, font: "400 11.5px/1.5 var(--font-ui)", color: "var(--ink-4)" }}>
+        <div style={{ marginTop: 12, font: "400 12px/1.5 var(--font-ui)", color: "var(--ink-4)" }}>
           Changes are between complete days (UTC, as RevenueCat reports them). The newest number
           is a snapshot from the morning sync, so it can sit a little under the live RevenueCat
           figure. MRR counts yearly plans at a twelfth of their price.
@@ -213,7 +212,7 @@ function ChartTitle({ title, sub }: { title: string; sub: string }) {
   return (
     <div style={{ marginBottom: 6 }}>
       <div style={{ font: "650 12.5px var(--font-ui)", color: "var(--ink)" }}>{title}</div>
-      <div style={{ font: "400 11.5px var(--font-ui)", color: "var(--ink-4)", marginTop: 2 }}>{sub}</div>
+      <div style={{ font: "400 12px var(--font-ui)", color: "var(--ink-4)", marginTop: 2 }}>{sub}</div>
     </div>
   );
 }
@@ -253,7 +252,7 @@ function Ticks({ first, mid, last }: { first?: string; mid?: string; last?: stri
         justifyContent: "space-between",
         marginTop: 6,
         paddingLeft: PAD_L,
-        font: "400 11px var(--font-ui)",
+        font: "400 12px var(--font-ui)",
         color: "var(--ink-4)",
       }}
     >
@@ -265,7 +264,7 @@ function Ticks({ first, mid, last }: { first?: string; mid?: string; last?: stri
 }
 
 function yLabelStyle(): React.CSSProperties {
-  return { font: "400 10.5px var(--font-ui)", fill: "var(--ink-4)" } as React.CSSProperties;
+  return { font: "400 12px var(--font-ui)", fill: "var(--ink-4)" } as React.CSSProperties;
 }
 
 function DailyChangeChart({ daily }: { daily: MrrDay[] }) {

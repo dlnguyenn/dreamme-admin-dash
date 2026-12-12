@@ -93,8 +93,8 @@ export function GrowthInsights({
       {/* ---- messaging themes wall ---- */}
       <SectionLabel
         right={
-          <span style={{ fontSize: 11, color: "var(--ink-4)", fontFamily: "var(--font-geist-mono), monospace" }}>
-            last 8 weeks · {data.tags.size} creatives tagged
+          <span style={{ fontSize: 12, color: "var(--ink-4)", fontFamily: "var(--font-geist-mono), monospace" }}>
+            Last 8 weeks · {data.tags.size} creatives tagged
           </span>
         }
       >
@@ -218,24 +218,18 @@ function ThemeCard({
 
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", marginBottom: 4 }}>
-          <span className="serif" style={{ fontSize: 18, letterSpacing: "-0.01em" }}>{t.theme}</span>
+          <span className="serif" style={{ fontSize: 18 }}>{t.theme}</span>
           <span
             style={{
-              fontSize: 10,
+              fontSize: 12,
               fontFamily: "var(--font-geist-mono), monospace",
-              textTransform: "uppercase",
-              letterSpacing: "0.08em",
-              padding: "3px 9px",
-              borderRadius: 999,
               color: `color-mix(in oklab, ${status.tone} 75%, var(--ink))`,
-              background: `color-mix(in oklab, ${status.tone} 14%, var(--surface))`,
-              border: `1px solid color-mix(in oklab, ${status.tone} 30%, var(--line))`,
             }}
           >
             {status.label}
           </span>
           {t.qualified > 0 && t.qualified < 3 && (
-            <span style={{ fontSize: 10.5, color: "var(--ink-4)", fontFamily: "var(--font-geist-mono), monospace" }}>
+            <span style={{ fontSize: 12, color: "var(--ink-4)", fontFamily: "var(--font-geist-mono), monospace" }}>
               n={t.qualified}
             </span>
           )}
@@ -292,10 +286,8 @@ function ThemeStat({
     <div>
       <div
         style={{
-          fontSize: 9,
+          fontSize: 12,
           fontFamily: "var(--font-geist-mono), monospace",
-          textTransform: "uppercase",
-          letterSpacing: "0.1em",
           color: "var(--ink-3)",
           marginBottom: 3,
         }}
@@ -305,7 +297,7 @@ function ThemeStat({
       <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
         <span style={{ fontSize: 15, fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>{value}</span>
         {extra}
-        {sub && <span style={{ fontSize: 10.5, color: "var(--ink-4)" }}>{sub}</span>}
+        {sub && <span style={{ fontSize: 12, color: "var(--ink-4)" }}>{sub}</span>}
       </div>
     </div>
   );
@@ -316,10 +308,8 @@ function HitRateBar({ rate, hits, qualified }: { rate: number | null; hits: numb
     <div style={{ minWidth: 110 }}>
       <div
         style={{
-          fontSize: 9,
+          fontSize: 12,
           fontFamily: "var(--font-geist-mono), monospace",
-          textTransform: "uppercase",
-          letterSpacing: "0.1em",
           color: "var(--ink-3)",
           marginBottom: 3,
         }}
@@ -499,17 +489,15 @@ function ComparePanel({
     >
       <div
         style={{
-          fontSize: 10,
+          fontSize: 12,
           fontFamily: "var(--font-geist-mono), monospace",
-          textTransform: "uppercase",
-          letterSpacing: "0.12em",
           color: "var(--ink-3)",
           marginBottom: 12,
         }}
       >
         {title}
         {metric === "cpt" && (
-          <span style={{ marginLeft: 6, textTransform: "none", letterSpacing: 0 }}>· lower is better</span>
+          <span style={{ marginLeft: 6 }}>· lower is better</span>
         )}
       </div>
       {rows.length === 0 ? (
@@ -537,7 +525,7 @@ function ComparePanel({
                   title={`${labelOf(g.key)} · ${g.ads} ads`}
                 >
                   {labelOf(g.key)}
-                  <span style={{ color: "var(--ink-4)", marginLeft: 6, fontSize: 10.5 }}>{g.ads}</span>
+                  <span style={{ color: "var(--ink-4)", marginLeft: 6, fontSize: 12 }}>{g.ads}</span>
                 </span>
                 <span style={{ fontWeight: 600, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>
                   {fmt(v)}

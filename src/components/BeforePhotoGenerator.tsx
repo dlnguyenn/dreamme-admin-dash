@@ -301,8 +301,6 @@ export function BeforePhotoGenerator({
               style={{
                 fontSize: 22,
                 fontWeight: 400,
-                fontStyle: "italic",
-                letterSpacing: "-0.01em",
               }}
             >
               {view === "pick"
@@ -335,11 +333,7 @@ export function BeforePhotoGenerator({
           {!isAdmin && (
             <div
               style={{
-                padding: "4px 10px",
-                borderRadius: 999,
-                background: "var(--surface-2)",
-                border: "1px solid var(--line)",
-                fontSize: 11,
+                fontSize: 12,
                 fontFamily: "var(--font-geist-mono), monospace",
                 color: left > 0 ? "var(--ink-2)" : "var(--accent)",
                 whiteSpace: "nowrap",
@@ -611,10 +605,8 @@ function PickView({
       >
         <div
           style={{
-            fontSize: 11,
+            fontSize: 12,
             fontWeight: 600,
-            textTransform: "uppercase",
-            letterSpacing: "0.06em",
             color: "var(--ink-3)",
           }}
         >
@@ -835,11 +827,9 @@ function ResultsView({
                     background:
                       "color-mix(in oklab, var(--ink) 70%, transparent)",
                     color: "var(--surface)",
-                    fontSize: 10,
+                    fontSize: 12,
                     fontFamily: "var(--font-geist-mono), monospace",
                     fontWeight: 500,
-                    textTransform: "uppercase",
-                    letterSpacing: "0.06em",
                   }}
                 >
                   ~{r.targetLb} lb
@@ -851,11 +841,9 @@ function ResultsView({
                     background:
                       "color-mix(in oklab, var(--ink) 70%, transparent)",
                     color: "var(--surface)",
-                    fontSize: 10,
+                    fontSize: 12,
                     fontFamily: "var(--font-geist-mono), monospace",
                     fontWeight: 500,
-                    textTransform: "uppercase",
-                    letterSpacing: "0.06em",
                   }}
                   title={`Scenario: ${SCENARIO_LABELS[r.scenario]}`}
                 >

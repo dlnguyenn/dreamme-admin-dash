@@ -181,10 +181,8 @@ export function CaptionFromHookDrawer({
             <div style={{ minWidth: 0 }}>
               <div
                 style={{
-                  fontSize: 11,
+                  fontSize: 12,
                   fontFamily: "var(--font-geist-mono), monospace",
-                  textTransform: "uppercase",
-                  letterSpacing: "0.1em",
                   color: "var(--ink-4)",
                   marginBottom: 2,
                 }}
@@ -287,7 +285,7 @@ export function CaptionFromHookDrawer({
                     >
                       {MODEL_LABELS[id]}
                       {locked && (
-                        <span style={{ fontSize: 10 }} aria-hidden>
+                        <span style={{ fontSize: 12 }} aria-hidden>
                           🔒
                         </span>
                       )}
@@ -379,11 +377,9 @@ export function CaptionFromHookDrawer({
               <div>
                 <div
                   style={{
-                    fontSize: 10,
+                    fontSize: 12,
                     color: "var(--ink-4)",
                     fontFamily: "var(--font-geist-mono), monospace",
-                    textTransform: "uppercase",
-                    letterSpacing: "0.1em",
                     marginBottom: 2,
                   }}
                 >
@@ -391,7 +387,7 @@ export function CaptionFromHookDrawer({
                 </div>
                 <div
                   className="serif"
-                  style={{ fontSize: 16, fontWeight: 400, fontStyle: "italic" }}
+                  style={{ fontSize: 16, fontWeight: 400 }}
                 >
                   Long-form · TikTok
                 </div>
@@ -412,7 +408,6 @@ export function CaptionFromHookDrawer({
                   className="serif"
                   style={{
                     fontSize: 18,
-                    fontStyle: "italic",
                     marginBottom: 6,
                     color: "var(--ink-3)",
                   }}
@@ -436,7 +431,6 @@ export function CaptionFromHookDrawer({
                   className="serif"
                   style={{
                     fontSize: 18,
-                    fontStyle: "italic",
                     marginBottom: 6,
                   }}
                 >
@@ -578,7 +572,7 @@ export function CaptionFromHookDrawer({
         >
           <div
             style={{
-              fontSize: 11,
+              fontSize: 12,
               fontFamily: "var(--font-geist-mono), monospace",
               color: "var(--ink-4)",
             }}
@@ -655,10 +649,8 @@ function Label({ children }: { children: React.ReactNode }) {
   return (
     <div
       style={{
-        fontSize: 11,
+        fontSize: 12,
         fontFamily: "var(--font-geist-mono), monospace",
-        textTransform: "uppercase",
-        letterSpacing: "0.1em",
         color: "var(--ink-4)",
         marginBottom: 6,
       }}

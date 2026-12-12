@@ -313,7 +313,7 @@ export function ResourceAddModal({
               />
               <div
                 style={{
-                  fontSize: 11,
+                  fontSize: 12,
                   color: "var(--ink-4)",
                   marginTop: 4,
                 }}
@@ -345,7 +345,7 @@ export function ResourceAddModal({
                     display: "inline-flex",
                     alignItems: "center",
                     gap: 6,
-                    font: "600 11.5px var(--font-ui)",
+                    font: "600 12px var(--font-ui)",
                     color: "var(--neutral-text)",
                     padding: "3px 4px 3px 9px",
                     borderRadius: 999,
@@ -400,7 +400,7 @@ export function ResourceAddModal({
                 }}
               />
             </div>
-            <div style={{ fontSize: 10, color: "var(--ink-4)", marginTop: 4 }}>
+            <div style={{ fontSize: 12, color: "var(--ink-4)", marginTop: 4 }}>
               Press Enter or comma to add. Max 20 tags.
             </div>
           </Field>
@@ -484,7 +484,7 @@ function KindButton({
         {icon}
         {label}
       </div>
-      <div style={{ fontSize: 11, color: "var(--ink-3)" }}>{caption}</div>
+      <div style={{ fontSize: 12, color: "var(--ink-3)" }}>{caption}</div>
     </button>
   );
 }
@@ -578,7 +578,7 @@ function ImagePicker({
           <div style={{ fontSize: 13, fontWeight: 500 }}>
             Click to choose an image
           </div>
-          <div style={{ fontSize: 11, color: "var(--ink-4)" }}>
+          <div style={{ fontSize: 12, color: "var(--ink-4)" }}>
             JPG, PNG, WEBP — auto-resized before upload
           </div>
         </button>
@@ -586,7 +586,7 @@ function ImagePicker({
       {file && (
         <div
           style={{
-            fontSize: 11,
+            fontSize: 12,
             color: "var(--ink-4)",
             fontFamily: "var(--font-geist-mono), monospace",
           }}
@@ -621,9 +621,7 @@ function Field({
     <label style={{ display: "flex", flexDirection: "column", gap: 6 }}>
       <span
         style={{
-          font: "650 10.5px var(--font-ui)",
-          textTransform: "uppercase",
-          letterSpacing: "0.05em",
+          font: "650 12px var(--font-ui)",
           color: "var(--ink-3)",
         }}
       >

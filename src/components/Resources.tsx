@@ -19,8 +19,8 @@ const KIND_META: Record<
   "link" | "image",
   { family: Family; icon: IconName; label: string }
 > = {
-  link: { family: "info", icon: "Link", label: "LINK" },
-  image: { family: "accent", icon: "Image", label: "IMAGE" },
+  link: { family: "info", icon: "Link", label: "Link" },
+  image: { family: "accent", icon: "Image", label: "Image" },
 };
 
 export function Resources({ isAdmin }: { isAdmin: boolean }) {
@@ -208,9 +208,7 @@ export function Resources({ isAdmin }: { isAdmin: boolean }) {
         >
           <span
             style={{
-              font: "650 10.5px var(--font-ui)",
-              textTransform: "uppercase",
-              letterSpacing: "0.05em",
+              font: "650 12px var(--font-ui)",
               color: "var(--ink-3)",
               marginRight: 4,
             }}
@@ -462,14 +460,8 @@ function ResourceCard({
               <span
                 key={t}
                 style={{
-                  font: "700 9.5px var(--font-ui)",
-                  letterSpacing: "0.04em",
-                  textTransform: "uppercase",
+                  font: "700 12px var(--font-ui)",
                   color: "var(--ink-3)",
-                  padding: "2.5px 7px",
-                  borderRadius: 7,
-                  border: "1px solid var(--line-2)",
-                  background: "transparent",
                 }}
               >
                 {t}
@@ -478,7 +470,7 @@ function ResourceCard({
             {resource.tags.length > 4 && (
               <span
                 style={{
-                  font: "400 10.5px var(--font-ui)",
+                  font: "400 12px var(--font-ui)",
                   color: "var(--ink-4)",
                   alignSelf: "center",
                 }}
@@ -491,7 +483,7 @@ function ResourceCard({
 
         <div
           style={{
-            font: "400 11.5px var(--font-ui)",
+            font: "400 12px var(--font-ui)",
             color: "var(--ink-4)",
             marginTop: "auto",
           }}

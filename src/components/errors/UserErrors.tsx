@@ -29,7 +29,7 @@ export function UserErrorsList({ issues, since }: { issues: UserIssue[]; since: 
             >
               {i.title.length > 110 ? `${i.title.slice(0, 110)}…` : i.title}
             </a>
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "baseline", marginTop: 2, font: "400 12px/1.4 var(--font-ui)", color: "var(--ink-3)" }}>
+            <div style={{ display: "flex", gap: "8px 12px", flexWrap: "wrap", alignItems: "baseline", marginTop: 2, font: "400 12px/1.4 var(--font-ui)", color: "var(--ink-3)" }}>
               {i.crash && <Flag kind="danger">Crash</Flag>}
               {i.status === "resolved" && <Flag kind="neutral">Resolved</Flag>}
               <span>

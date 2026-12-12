@@ -217,6 +217,9 @@ export function App() {
     if (!hydrated) return;
     localStorage.setItem("dreamme.tweaks", JSON.stringify(tweaks));
     document.documentElement.setAttribute("data-theme", tweaks.theme);
+    // Colour-scheme preview: ?palette=tide|ink|slate (globals.css). Temporary, until one is picked.
+    const palette = new URLSearchParams(window.location.search).get("palette");
+    if (palette) document.documentElement.setAttribute("data-palette", palette);
   }, [tweaks, hydrated]);
 
   const refresh = React.useCallback(async () => {
@@ -311,17 +314,15 @@ export function App() {
         zIndex: 9999,
         padding: "3px 8px",
         borderRadius: 6,
-        fontSize: 10,
+        fontSize: 12,
         fontFamily: "var(--font-geist-mono), monospace",
-        letterSpacing: "0.06em",
-        textTransform: "uppercase",
         background: "#8B5CF6",
         color: "#fff",
         pointerEvents: "none",
         opacity: 0.85,
       }}
     >
-      dev · localhost · auth bypassed
+      Dev · localhost · auth bypassed
     </div>
   ) : null;
 
@@ -642,6 +643,7 @@ function AppShell({
         key={current}
         style={{
           flex: 1,
+          minWidth: 0, // wide tables scroll inside their card, not the page
           padding: "40px 44px 80px",
           maxWidth: 1400,
           width: "100%",
@@ -659,7 +661,7 @@ function LoadingScreen() {
     <div style={{ padding: 80, textAlign: "center", color: "var(--ink-3)" }}>
       <div
         className="serif"
-        style={{ fontSize: 28, fontStyle: "italic", marginBottom: 8 }}
+        style={{ fontSize: 28, marginBottom: 8 }}
       >
         Syncing with Supabase…
       </div>

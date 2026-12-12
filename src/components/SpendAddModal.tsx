@@ -123,7 +123,6 @@ export function SpendAddModal({
             font: "650 17px var(--font-ui)",
             color: "var(--ink)",
             marginBottom: 4,
-            letterSpacing: "-0.01em",
           }}
         >
           Add expense
@@ -255,9 +254,7 @@ function Field({
     <label style={{ display: "flex", flexDirection: "column", gap: 4 }}>
       <span
         style={{
-          font: "650 10.5px var(--font-ui)",
-          textTransform: "uppercase",
-          letterSpacing: "0.05em",
+          font: "650 12px var(--font-ui)",
           color: "var(--ink-3)",
         }}
       >

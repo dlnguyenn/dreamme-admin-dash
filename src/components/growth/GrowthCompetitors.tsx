@@ -197,7 +197,7 @@ export function GrowthCompetitors({ onAsk }: { onAsk: (prompt: string) => void }
       {/* ---- tracked brands ---- */}
       <SectionLabel
         right={
-          <span style={{ fontSize: 11, color: "var(--ink-4)", fontFamily: "var(--font-geist-mono), monospace" }}>
+          <span style={{ fontSize: 12, color: "var(--ink-4)", fontFamily: "var(--font-geist-mono), monospace" }}>
             {ads.length} ads tracked · re-checked Tue &amp; Fri
           </span>
         }
@@ -459,7 +459,7 @@ function BrandChip({
         <span
           title={`${newCount} new ad${newCount === 1 ? "" : "s"} this week`}
           style={{
-            fontSize: 10,
+            fontSize: 12,
             fontWeight: 700,
             fontFamily: "var(--font-geist-mono), monospace",
             padding: "2px 7px",
@@ -494,7 +494,7 @@ function BrandChip({
           style={{
             border: "none",
             background: "transparent",
-            fontSize: 11,
+            fontSize: 12,
             color: active ? "var(--surface)" : "var(--ink-4)",
             cursor: "pointer",
             padding: "0 4px 0 0",
@@ -543,7 +543,7 @@ function AdCard({ ad, showBrand, onOpen }: { ad: CompetitorAd; showBrand: boolea
               alignItems: "center",
               justifyContent: "center",
               padding: 14,
-              fontSize: 11.5,
+              fontSize: 12,
               lineHeight: 1.5,
               color: "var(--ink-3)",
               textAlign: "center",
@@ -559,15 +559,14 @@ function AdCard({ ad, showBrand, onOpen }: { ad: CompetitorAd; showBrand: boolea
               top: 8,
               left: 8,
               padding: "3px 9px",
-              fontSize: 9.5,
+              fontSize: 11,
               fontWeight: 700,
-              letterSpacing: "0.06em",
               borderRadius: 999,
               background: "var(--accent)",
               color: "#fff",
             }}
           >
-            NEW
+            New
           </span>
         )}
         {ad.media_type === "video" && (
@@ -577,14 +576,14 @@ function AdCard({ ad, showBrand, onOpen }: { ad: CompetitorAd; showBrand: boolea
               top: 8,
               right: 8,
               padding: "3px 8px",
-              fontSize: 9.5,
+              fontSize: 11,
               fontWeight: 700,
               borderRadius: 999,
               background: "rgba(26,24,22,0.72)",
               color: "#fff",
             }}
           >
-            ▶ video
+            ▶ Video
           </span>
         )}
         {days != null && (
@@ -594,7 +593,7 @@ function AdCard({ ad, showBrand, onOpen }: { ad: CompetitorAd; showBrand: boolea
               bottom: 8,
               left: 8,
               padding: "3px 9px",
-              fontSize: 10.5,
+              fontSize: 11,
               fontWeight: 600,
               borderRadius: 999,
               background: "rgba(26,24,22,0.78)",
@@ -603,7 +602,7 @@ function AdCard({ ad, showBrand, onOpen }: { ad: CompetitorAd; showBrand: boolea
             }}
             title={ad.is_active ? "Days this ad has been running — longevity is a winner signal" : "Total days it ran"}
           >
-            {ad.is_active ? `running ${days}d` : `ran ${days}d`}
+            {ad.is_active ? `Running ${days}d` : `Ran ${days}d`}
           </span>
         )}
       </div>
@@ -626,7 +625,7 @@ function AdCard({ ad, showBrand, onOpen }: { ad: CompetitorAd; showBrand: boolea
         {ad.hook && (
           <div
             style={{
-              fontSize: 11.5,
+              fontSize: 12,
               color: "var(--ink-2)",
               lineHeight: 1.4,
               display: "-webkit-box",
@@ -638,7 +637,7 @@ function AdCard({ ad, showBrand, onOpen }: { ad: CompetitorAd; showBrand: boolea
             “{ad.hook}”
           </div>
         )}
-        <div style={{ display: "flex", gap: 5, flexWrap: "wrap" }}>
+        <div style={{ display: "flex", gap: "5px 12px", flexWrap: "wrap" }}>
           {ad.angle && <TagChip kind="theme">{ad.angle}</TagChip>}
           {ad.format && <TagChip kind="format">{ad.format}</TagChip>}
         </div>
@@ -699,8 +698,8 @@ function CompetitorAdDrawer({
               no preview
             </div>
           )}
-          <div style={{ marginTop: 10, fontSize: 11, color: "var(--ink-3)", fontFamily: "var(--font-geist-mono), monospace", lineHeight: 1.6 }}>
-            {ad.is_active ? "● running" : "○ ended"}
+          <div style={{ marginTop: 10, fontSize: 12, color: "var(--ink-3)", fontFamily: "var(--font-geist-mono), monospace", lineHeight: 1.6 }}>
+            {ad.is_active ? "● Running" : "○ Ended"}
             {days != null && ` · ${days}d`}
             {ad.started_at && ` · since ${new Date(ad.started_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}`}
             <br />
@@ -710,10 +709,10 @@ function CompetitorAdDrawer({
 
         <div style={{ flex: 1, minWidth: 0, display: "grid", gap: 12, alignContent: "start" }}>
           <div>
-            <div className="serif" style={{ fontSize: 21, letterSpacing: "-0.01em" }}>
+            <div className="serif" style={{ fontSize: 21 }}>
               {ad.page_name ?? "Competitor ad"}
             </div>
-            <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 8 }}>
+            <div style={{ display: "flex", gap: "6px 12px", flexWrap: "wrap", marginTop: 8 }}>
               {ad.angle && <TagChip kind="theme">{ad.angle}</TagChip>}
               {ad.format && <TagChip kind="format">{ad.format}</TagChip>}
               {ad.offer && <TagChip kind="audience">{ad.offer}</TagChip>}
@@ -723,7 +722,7 @@ function CompetitorAdDrawer({
           {ad.hook && (
             <div>
               <DrawerLabel>Hook</DrawerLabel>
-              <div className="serif" style={{ fontSize: 16, fontStyle: "italic", lineHeight: 1.4 }}>
+              <div className="serif" style={{ fontSize: 16, lineHeight: 1.4 }}>
                 “{ad.hook}”
               </div>
             </div>
@@ -759,7 +758,7 @@ function CompetitorAdDrawer({
                 </div>
               )}
               {ad.cta_text && (
-                <div style={{ fontSize: 11, color: "var(--ink-4)", marginTop: 5 }}>
+                <div style={{ fontSize: 12, color: "var(--ink-4)", marginTop: 5 }}>
                   CTA: {ad.cta_text}
                   {ad.link_url ? ` → ${ad.link_url.slice(0, 60)}` : ""}
                 </div>
@@ -832,10 +831,8 @@ function DrawerLabel({ children }: { children: React.ReactNode }) {
   return (
     <div
       style={{
-        fontSize: 9.5,
+        fontSize: 12,
         fontFamily: "var(--font-geist-mono), monospace",
-        textTransform: "uppercase",
-        letterSpacing: "0.12em",
         color: "var(--ink-3)",
         marginBottom: 5,
       }}
@@ -1002,10 +999,10 @@ function TrackBrandSheet({
                   <div style={{ fontSize: 13, fontWeight: 600 }}>
                     {c.name}
                     {c.verification === "BLUE_VERIFIED" && (
-                      <span title="Verified page" style={{ marginLeft: 5, fontSize: 11 }}>✔</span>
+                      <span title="Verified page" style={{ marginLeft: 5, fontSize: 12 }}>✔</span>
                     )}
                   </div>
-                  <div style={{ fontSize: 11, color: "var(--ink-4)", fontFamily: "var(--font-geist-mono), monospace" }}>
+                  <div style={{ fontSize: 12, color: "var(--ink-4)", fontFamily: "var(--font-geist-mono), monospace" }}>
                     {c.category ?? "page"} · id {c.page_id}
                     {c.likes != null ? ` · ${c.likes.toLocaleString()} likes` : ""}
                   </div>

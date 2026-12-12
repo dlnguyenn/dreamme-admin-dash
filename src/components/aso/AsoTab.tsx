@@ -351,7 +351,7 @@ function RankTable({ terms }: { terms: TermView[] }) {
               <tr key={`${t.country}|${t.term}`}>
                 <td style={{ ...tdStyle("left"), minWidth: 170 }}>
                   <span style={{ color: "var(--ink)" }}>{t.term}</span>
-                  {t.locale_tag && <span style={{ color: "var(--ink-3)", font: "400 11.5px var(--font-ui)" }}> · {t.locale_tag}</span>}
+                  {t.locale_tag && <span style={{ color: "var(--ink-3)", font: "400 12px var(--font-ui)" }}> · {t.locale_tag}</span>}
                 </td>
                 <td style={tdStyle()}><RankCell rank={now ? now.dreamme : undefined} n={now?.results_n} /></td>
                 <td style={tdStyle()}>{sameAsBase ? <span style={{ color: "var(--ink-4)" }}>baseline</span> : <Gain g={rankGain(t.baseline?.dreamme, now?.dreamme)} />}</td>

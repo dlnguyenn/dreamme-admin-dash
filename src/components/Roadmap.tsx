@@ -204,7 +204,7 @@ export function Roadmap() {
     <>
       <PageHeader
         eyebrow="Product · Planning"
-        title={<em>Roadmap</em>}
+        title="Roadmap"
         subtitle={
           view === "map"
             ? "When things are due and what's coming. Drag a diamond to reschedule, drag an unscheduled item onto a day to date it."
@@ -258,7 +258,7 @@ export function Roadmap() {
 
       {loading ? (
         <div style={{ padding: 60, textAlign: "center", color: "var(--ink-3)" }}>
-          <div className="serif" style={{ fontSize: 20, fontStyle: "italic" }}>
+          <div className="serif" style={{ fontSize: 20 }}>
             Loading roadmap…
           </div>
         </div>
@@ -403,7 +403,7 @@ function Column({
             {STAGE_LABELS[stage]}{" "}
             <span style={{ fontSize: 12, fontWeight: 400, color: "var(--ink-3)" }}>{total}</span>
           </div>
-          <div style={{ fontSize: 11, color: "var(--ink-3)" }}>{STAGE_HINTS[stage]}</div>
+          <div style={{ fontSize: 12, color: "var(--ink-3)" }}>{STAGE_HINTS[stage]}</div>
         </div>
       </header>
 
@@ -508,7 +508,7 @@ function Card({
         <span style={{ color: "var(--ink-3)", fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>{cardNumber(item)}</span>{" "}
         {item.title}
       </div>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 4, alignItems: "center" }}>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: "4px 12px", alignItems: "center" }}>
         {item.priority === "high" && item.stage !== "done" && <Chip tone="accent">High</Chip>}
         {item.area && <Chip tone="neutral">{item.area}</Chip>}
         {item.feature_request_id && (
@@ -519,35 +519,30 @@ function Card({
         {item.brief_url && (
           <span
             title="Has a brief: open the card to read it"
-            style={{ display: "inline-flex", alignItems: "center", gap: 3, fontSize: 11, color: "var(--ink-2)" }}
+            style={{ display: "inline-flex", alignItems: "center", gap: 3, fontSize: 12, color: "var(--ink-2)" }}
           >
             <Icons.Bookmark size={12} /> Brief
           </span>
         )}
         <span style={{ flex: 1 }} />
         {item.target_date && item.stage !== "done" && (
-          <span style={{ fontSize: 11, color: overdue ? "var(--accent)" : "var(--ink-3)" }}>
+          <span style={{ fontSize: 12, color: overdue ? "var(--accent)" : "var(--ink-3)" }}>
             {overdue ? "Overdue · " : ""}
             {formatDate(`${item.target_date}T12:00:00`)}
           </span>
         )}
         {item.stage === "done" && item.done_at && (
-          <span style={{ fontSize: 11, color: "var(--ink-3)" }}>{formatDate(item.done_at)}</span>
+          <span style={{ fontSize: 12, color: "var(--ink-3)" }}>{formatDate(item.done_at)}</span>
         )}
         {item.owner && (
           <span
             style={{
-              fontSize: 11,
+              fontSize: 12,
               fontWeight: 600,
-              height: 20,
-              padding: "0 8px",
-              borderRadius: 999,
               display: "inline-flex",
               alignItems: "center",
               justifyContent: "center",
-              background: color ?? "var(--surface-2)",
-              border: `1px solid ${color ?? "var(--line)"}`,
-              color: color ? "var(--on-solid)" : "var(--ink-2)",
+              color: "var(--ink-2)",
             }}
           >
             {item.owner}
@@ -686,7 +681,7 @@ function RoadmapDrawer({
             justifyContent: "space-between",
           }}
         >
-          <div className="serif" style={{ fontSize: 20, fontStyle: "italic" }}>
+          <div className="serif" style={{ fontSize: 20 }}>
             {item ? `Roadmap item ${cardNumber(item)}`.trim() : "New roadmap item"}
           </div>
           <button onClick={onClose} aria-label="Close" style={iconButton}>
@@ -799,7 +794,7 @@ function RoadmapDrawer({
             />
           )}
           {item && (
-            <div style={{ fontSize: 11, color: "var(--ink-3)" }}>
+            <div style={{ fontSize: 12, color: "var(--ink-3)" }}>
               Added {formatDate(item.created_at)}
               {item.done_at ? ` · done ${formatDate(item.done_at)}` : ""}
             </div>
@@ -862,7 +857,7 @@ function BriefLink({ url, onOpenBrief }: { url: string; onOpenBrief: (slug: stri
     <>
       <Icons.Bookmark size={15} />
       <span style={{ flex: 1 }}>Read the brief</span>
-      <span style={{ fontSize: 11, color: "var(--ink-3)" }}>{slug ? "opens here" : "opens in a new tab"}</span>
+      <span style={{ fontSize: 12, color: "var(--ink-3)" }}>{slug ? "opens here" : "opens in a new tab"}</span>
     </>
   );
   return slug ? (
@@ -907,10 +902,8 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 }
 
 const labelStyle: React.CSSProperties = {
-  fontSize: 10,
+  fontSize: 12,
   fontFamily: "var(--font-geist-mono), monospace",
-  textTransform: "uppercase",
-  letterSpacing: "0.1em",
   color: "var(--ink-3)",
 };
 

@@ -12,7 +12,7 @@
  * merge live server-side — this screen only renders it.
  */
 import * as React from "react";
-import { Button, Chip, useToast } from "./ui";
+import { Button, Chip, useToast, sentence } from "./ui";
 import { clipperSlug } from "@/lib/clipperLinks";
 
 interface Totals {
@@ -100,9 +100,7 @@ async function api<T>(body: Record<string, unknown>): Promise<T> {
 }
 
 const label: React.CSSProperties = {
-  fontSize: 11,
-  textTransform: "uppercase",
-  letterSpacing: 0.6,
+  fontSize: 12,
   color: "var(--ink-3)",
   fontFamily: "var(--font-geist-mono)",
 };
@@ -231,12 +229,12 @@ export function ClipperAdmin() {
             >
               <div style={{ minWidth: 150 }}>
                 <div style={{ fontWeight: 600, color: "var(--ink)", fontSize: 14 }}>{c.name}</div>
-                <div style={{ display: "flex", gap: 6, marginTop: 4, flexWrap: "wrap" }}>
+                <div style={{ display: "flex", gap: "6px 12px", marginTop: 4, flexWrap: "wrap" }}>
                   <Chip tone="accent">{c.code}</Chip>
                   <Chip tone="neutral">{Number(c.revshare_pct)}%</Chip>
                   {c.discount_percent ? <Chip tone="neutral">−{c.discount_percent}%</Chip> : null}
-                  {!c.active ? <Chip tone="ink">inactive</Chip> : null}
-                  {!c.inApp ? <Chip tone="ink">not in app</Chip> : null}
+                  {!c.active ? <Chip tone="ink">Inactive</Chip> : null}
+                  {!c.inApp ? <Chip tone="ink">Not in app</Chip> : null}
                 </div>
               </div>
               <Stat l="Videos" v={fmtInt(c.totals.videos)} />
@@ -403,7 +401,7 @@ function ClipperDetail({
                     {fmtInt(Number(v.views ?? v.manual_views ?? 0))}
                     {v.views == null && v.manual_views != null ? " (manual)" : ""}
                   </td>
-                  <td style={{ padding: "6px 4px", color: "var(--ink-4)", fontSize: 11 }}>
+                  <td style={{ padding: "6px 4px", color: "var(--ink-4)", fontSize: 12 }}>
                     {v.scrape_status && v.scrape_status !== "ok" ? v.scrape_status : fmtDate(v.views_updated_at)}
                   </td>
                   <td style={{ padding: "6px 4px", textAlign: "right" }}>
@@ -431,7 +429,7 @@ function ClipperDetail({
         <div style={{ ...label, marginBottom: 8 }}>
           Recent earnings
           {c.totals.conversions !== c.totals.pricedConversions ? (
-            <span style={{ textTransform: "none", letterSpacing: 0, color: "var(--ink-4)", marginLeft: 8 }}>
+            <span style={{ color: "var(--ink-4)", marginLeft: 8 }}>
               ({c.totals.conversions} app conversions · {c.totals.pricedConversions} priced from RC)
             </span>
           ) : null}
@@ -458,7 +456,7 @@ function ClipperDetail({
                   </td>
                   <td style={{ padding: "6px 4px", textAlign: "right" }}>
                     <Chip tone={t.status === "payable" ? "success" : t.status === "pending" ? "neutral" : "ink"}>
-                      {t.status === "pending" ? `pending ${t.daysLeft}d` : t.status}
+                      {t.status === "pending" ? `Pending ${t.daysLeft}d` : sentence(t.status)}
                     </Chip>
                   </td>
                 </tr>
@@ -553,7 +551,7 @@ function ManualViews({
           border: "1px solid var(--line)",
           background: "var(--surface)",
           color: "var(--ink)",
-          fontSize: 11.5,
+          fontSize: 12,
         }}
         value={val}
         onChange={(e) => setVal(e.target.value)}

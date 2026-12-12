@@ -116,7 +116,7 @@ export function PreflightUpload() {
 
       {past.length > 0 && (
         <div>
-          <div style={{ fontSize: 10, fontFamily: "var(--font-geist-mono), monospace", textTransform: "uppercase", letterSpacing: "0.12em", color: "var(--ink-3)", marginBottom: 8 }}>
+          <div style={{ fontSize: 12, fontFamily: "var(--font-geist-mono), monospace", color: "var(--ink-3)", marginBottom: 8 }}>
             Previous pre-flights
           </div>
           <div style={{ border: "1px solid var(--line)", borderRadius: 10, overflow: "hidden" }}>
@@ -130,7 +130,7 @@ export function PreflightUpload() {
                 <span style={{ color: "var(--ink-3)", fontVariantNumeric: "tabular-nums" }}>
                   {p.status === "done" && p.scores ? `${p.scores.formula.score}/${p.scores.formula.max} · hook ${p.scores.bands.hook}` : p.status}
                 </span>
-                <span style={{ color: "var(--ink-4)", fontSize: 11 }}>{new Date(p.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric" })}</span>
+                <span style={{ color: "var(--ink-4)", fontSize: 12 }}>{new Date(p.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric" })}</span>
               </button>
             ))}
           </div>

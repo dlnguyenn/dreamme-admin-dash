@@ -78,7 +78,7 @@ function Delta({ now, then, better }: { now: number | null; then: number | null;
       title="Yesterday vs the same day last week"
       style={{
         marginLeft: 6,
-        font: "650 10.5px var(--font-ui)",
+        font: "650 12px var(--font-ui)",
         color: f.text,
         whiteSpace: "nowrap",
       }}
@@ -126,7 +126,7 @@ function SummaryTable({ paid, compact }: { paid: NonNullable<PaidSection["daily"
                 style={{ ...thStyle("right"), padding: pad, background: c.yday ? YDAY_BG : undefined }}
               >
                 <div style={{ color: c.yday ? "var(--ink)" : undefined }}>{c.title}</div>
-                <div style={{ font: "400 11px var(--font-ui)", textTransform: "none", letterSpacing: 0, marginTop: 2 }}>
+                <div style={{ font: "400 12px var(--font-ui)", marginTop: 2 }}>
                   {c.sub}
                 </div>
               </th>
@@ -208,7 +208,7 @@ function SingularCell({ day, today, text, compact }: { day: PaidDay; today: bool
           style={{
             display: compact ? "block" : "inline",
             marginLeft: compact ? 0 : 5,
-            font: "400 11px var(--font-ui)",
+            font: "400 12px var(--font-ui)",
             color: "var(--ink-3)",
             whiteSpace: "nowrap",
           }}
@@ -228,9 +228,7 @@ function CampaignTable({ paid }: { paid: NonNullable<PaidSection["daily"]> }) {
     <div style={{ overflowX: "auto", contain: "inline-size", marginTop: 18 }}>
       <div
         style={{
-          font: "650 10.5px var(--font-ui)",
-          letterSpacing: "0.05em",
-          textTransform: "uppercase",
+          font: "650 12px var(--font-ui)",
           color: "var(--ink-3)",
           margin: "0 0 4px 14px",
         }}
@@ -278,7 +276,7 @@ function CampaignTable({ paid }: { paid: NonNullable<PaidSection["daily"]> }) {
               >
                 {money2(c.singular7?.costPerTrial ?? null)}
                 {c.singular7 && (
-                  <span style={{ marginLeft: 6, font: "400 11px var(--font-ui)", color: "var(--ink-3)" }}>
+                  <span style={{ marginLeft: 6, font: "400 12px var(--font-ui)", color: "var(--ink-3)" }}>
                     {fmtNum(c.singular7.trials)} trial{c.singular7.trials === 1 ? "" : "s"}
                   </span>
                 )}
@@ -328,7 +326,7 @@ export function PaidPanel({ paid, onOpen }: { paid: PaidSection | null; onOpen: 
             <CampaignTable paid={daily} />
             <div
               style={{
-                font: "400 11.5px/1.5 var(--font-ui)",
+                font: "400 12px/1.5 var(--font-ui)",
                 color: "var(--ink-3)",
                 padding: "12px 14px 0",
               }}

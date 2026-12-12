@@ -86,8 +86,8 @@ export function HookCard({
           flexWrap: "wrap",
         }}
       >
-        <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-          <Chip tone="neutral" style={{ fontSize: 10 }}>
+        <span style={{ display: "inline-flex", alignItems: "center", gap: 10 }}>
+          <Chip tone="neutral" style={{ fontSize: 12 }}>
             {cat}
           </Chip>
           {linkedPost && (

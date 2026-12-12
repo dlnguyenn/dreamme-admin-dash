@@ -78,15 +78,13 @@ export function Chip({
         display: "inline-flex",
         alignItems: "center",
         gap: 6,
-        padding: "3px 9px",
-        borderRadius: 999,
-        background: t.bg,
-        color: t.fg,
-        border: `1px solid ${t.border}`,
-        font: "700 10.5px var(--font-ui)",
+        // A capsule is for a control. A label is coloured text (2026-11-11).
+        ...(onClick
+          ? { padding: "3px 9px", borderRadius: 999, background: t.bg, border: `1px solid ${t.border}` }
+          : {}),
+        color: onClick || t.bg !== "var(--attention)" ? t.fg : "var(--attention-text)",
+        font: "650 12px var(--font-ui)",
         fontVariantNumeric: "tabular-nums",
-        textTransform: "uppercase",
-        letterSpacing: "0.05em",
         cursor: onClick ? "pointer" : "default",
         ...style,
       }}
@@ -94,6 +92,24 @@ export function Chip({
       {children}
     </span>
   );
+}
+
+const ACRONYMS: Record<string, string> = { ai: "AI", pov: "POV", saas: "SaaS", ugc: "UGC" };
+
+/**
+ * Sentence case for labels that arrive from data or lib code in one case:
+ * "NOT QUEUED" -> "Not queued", "drafts ready" -> "Drafts ready". Mixed-case
+ * words ("iOS", "TikTok") pass through. The acronyms listed here keep their
+ * caps; any other ("RN") would be lowered, so add it before using this on it.
+ */
+export function sentence(s: string): string {
+  const cased =
+    s.length > 1 && s === s.toUpperCase()
+      ? s[0] + s.slice(1).toLowerCase()
+      : /^[a-z]([^A-Z]|$)/.test(s)
+        ? s[0].toUpperCase() + s.slice(1)
+        : s;
+  return cased.replace(/\b(ai|pov|saas|ugc)\b/gi, (w) => ACRONYMS[w.toLowerCase()]);
 }
 
 // -------- PersonaChip --------
@@ -106,9 +122,9 @@ export function PersonaChip({
   size?: "sm" | "md" | "lg";
 }) {
   const sizes = {
-    sm: { h: 24, pad: "3px 8px 3px 3px", avatar: 18, font: 11 },
-    md: { h: 30, pad: "4px 12px 4px 4px", avatar: 22, font: 12 },
-    lg: { h: 36, pad: "5px 14px 5px 5px", avatar: 26, font: 13 },
+    sm: { h: 24, avatar: 18, font: 12 },
+    md: { h: 30, avatar: 22, font: 12 },
+    lg: { h: 36, avatar: 26, font: 13 },
   };
   const s = sizes[size];
   return (
@@ -118,16 +134,10 @@ export function PersonaChip({
         alignItems: "center",
         gap: 8,
         height: s.h,
-        padding: s.pad,
-        borderRadius: 999,
-        background: persona.soft,
         color: "var(--ink)",
-        border: `1px solid color-mix(in oklab, ${persona.color} 25%, var(--line))`,
         fontSize: s.font,
         fontWeight: 500,
         fontFamily: "var(--font-geist-mono), monospace",
-        textTransform: "uppercase",
-        letterSpacing: "0.08em",
       }}
     >
       <span

@@ -124,10 +124,8 @@ export function GrowthLeaderboard({
         <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
           <span
             style={{
-              fontSize: 11,
+              fontSize: 12,
               fontFamily: "var(--font-geist-mono), monospace",
-              textTransform: "uppercase",
-              letterSpacing: "0.14em",
               color: "var(--ink-3)",
             }}
           >
@@ -143,7 +141,7 @@ export function GrowthLeaderboard({
 
       <SectionLabel
         right={
-          <span style={{ fontSize: 11, color: "var(--ink-4)", fontFamily: "var(--font-geist-mono), monospace" }}>
+          <span style={{ fontSize: 12, color: "var(--ink-4)", fontFamily: "var(--font-geist-mono), monospace" }}>
             {leaders.length} creatives · {fmtUSD(totalSpend)} spend
           </span>
         }
@@ -175,10 +173,8 @@ export function GrowthLeaderboard({
                       style={{
                         textAlign: i <= 1 ? "left" : i >= 10 ? "center" : "right",
                         padding: "11px 14px",
-                        fontSize: 10,
+                        fontSize: 12,
                         fontFamily: "var(--font-geist-mono), monospace",
-                        textTransform: "uppercase",
-                        letterSpacing: "0.1em",
                         color: "var(--ink-3)",
                         borderBottom: "1px solid var(--line)",
                         background: "var(--surface-2)",
@@ -207,7 +203,7 @@ export function GrowthLeaderboard({
         </div>
       )}
 
-      <p style={{ marginTop: 16, fontSize: 11.5, color: "var(--ink-4)", fontStyle: "italic", lineHeight: 1.6 }}>
+      <p style={{ marginTop: 16, fontSize: 12, color: "var(--ink-4)", lineHeight: 1.6 }}>
         Trials and cost/trial are Meta-reported (ranking signal, not absolute truth — ATT under-counting).
         Hook = 3-sec video views ÷ impressions · Hold = thruplays ÷ impressions. Spend delta compares the
         prior {range}-day window.
@@ -275,7 +271,7 @@ function LeaderTr({
               style={{
                 display: "flex",
                 alignItems: "center",
-                gap: 6,
+                gap: 10,
                 marginTop: 1,
                 minWidth: 0,
               }}
@@ -283,7 +279,7 @@ function LeaderTr({
               <span
                 title={agg.campaign_name}
                 style={{
-                  fontSize: 11,
+                  fontSize: 12,
                   color: "var(--ink-4)",
                   overflow: "hidden",
                   textOverflow: "ellipsis",
@@ -303,7 +299,7 @@ function LeaderTr({
       </td>
       <td style={{ ...td(), color: "var(--ink-3)" }}>{row.weeks}</td>
       <td style={td()}>
-        <div style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+        <div style={{ display: "inline-flex", alignItems: "center", gap: 10 }}>
           <span style={{ fontWeight: 600 }}>{fmtUSD(agg.spend)}</span>
           <DeltaChip pct={row.deltaPct} goodWhen="up" />
         </div>
@@ -330,7 +326,7 @@ function LeaderTr({
               );
             }}
             style={{
-              fontSize: 11,
+              fontSize: 12,
               padding: "4px 10px",
               borderRadius: 999,
               border: "1px solid var(--line)",
@@ -349,7 +345,7 @@ function LeaderTr({
             rel="noreferrer"
             onClick={(e) => e.stopPropagation()}
             style={{
-              fontSize: 11,
+              fontSize: 12,
               padding: "4px 8px",
               borderRadius: 999,
               border: "1px solid var(--line)",

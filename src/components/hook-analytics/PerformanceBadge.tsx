@@ -8,17 +8,17 @@ const TONE: Record<
   hit: {
     bg: "var(--success-soft)",
     fg: "var(--success-text)",
-    label: "HIT",
+    label: "Hit",
   },
   mid: {
     bg: "var(--neutral-soft)",
     fg: "var(--neutral-text)",
-    label: "MID",
+    label: "Mid",
   },
   flop: {
     bg: "var(--danger-soft)",
     fg: "var(--danger-text)",
-    label: "FLOP",
+    label: "Flop",
   },
 };
 
@@ -46,14 +46,9 @@ export function PerformanceBadge({
         display: "inline-flex",
         alignItems: "center",
         gap: 4,
-        padding: "2px 7px",
-        borderRadius: 6,
-        background: tone.bg,
         color: tone.fg,
-        font: "700 9.5px var(--font-ui)",
+        font: "700 12px var(--font-ui)",
         fontVariantNumeric: "tabular-nums",
-        letterSpacing: "0.04em",
-        textTransform: "uppercase",
       }}
     >
       {tone.label}

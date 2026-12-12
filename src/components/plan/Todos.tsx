@@ -283,7 +283,7 @@ function Row({
           </div>
         )}
         {todo.done && todo.done_at && (
-          <div style={{ font: "400 11px var(--font-ui)", color: "var(--ink-4)", marginTop: 3 }}>
+          <div style={{ font: "400 12px var(--font-ui)", color: "var(--ink-4)", marginTop: 3 }}>
             Done{" "}
             {new Date(todo.done_at).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
           </div>

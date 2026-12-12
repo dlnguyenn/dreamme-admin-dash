@@ -84,10 +84,8 @@ the row server-side.`;
           <div>
             <div
               style={{
-                fontSize: 10,
+                fontSize: 12,
                 fontFamily: "var(--font-geist-mono), monospace",
-                textTransform: "uppercase",
-                letterSpacing: "0.14em",
                 color: "var(--ink-3)",
               }}
             >

@@ -174,16 +174,15 @@ export function ResearchRail() {
         style={{
           border: "1px solid var(--line)",
           borderRadius: "var(--radius-lg)",
-          background:
-            "linear-gradient(160deg, color-mix(in oklab, var(--p-emma) 18%, var(--surface)), color-mix(in oklab, var(--p-andrea) 14%, var(--surface)))",
+          background: "var(--surface-2)",
           boxShadow: "var(--shadow-sm)",
           padding: 18,
         }}
       >
-        <div style={{ ...mono, fontSize: 10, textTransform: "uppercase", letterSpacing: "0.12em", color: "var(--ink-3)", marginBottom: 6 }}>
+        <div style={{ ...mono, fontSize: 12, color: "var(--ink-3)", marginBottom: 6 }}>
           Deep research · Lightreel-style
         </div>
-        <div className="serif" style={{ fontSize: 20, letterSpacing: "-0.02em", marginBottom: 6 }}>
+        <div className="serif" style={{ fontSize: 20, marginBottom: 6 }}>
           Research a content vein end-to-end
         </div>
         <p style={{ fontSize: 12.5, color: "var(--ink-2)", lineHeight: 1.55, margin: "0 0 12px" }}>
@@ -230,7 +229,7 @@ export function ResearchRail() {
           >
             🔍 Run deep research
           </button>
-          <span style={{ ...mono, fontSize: 10.5, color: "var(--ink-3)" }}>~$0.65 · 5–10 min</span>
+          <span style={{ ...mono, fontSize: 12, color: "var(--ink-3)" }}>~$0.65 · 5–10 min</span>
         </div>
         {!question && !stepping && (
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 10 }}>
@@ -239,7 +238,7 @@ export function ResearchRail() {
                 key={s}
                 onClick={() => setQuestion(s)}
                 style={{
-                  fontSize: 11,
+                  fontSize: 12,
                   padding: "4px 10px",
                   borderRadius: 999,
                   border: "1px solid var(--line)",
@@ -269,7 +268,7 @@ export function ResearchRail() {
                 title={r.question}
                 style={{
                   ...mono,
-                  fontSize: 10.5,
+                  fontSize: 12,
                   padding: "4px 11px",
                   borderRadius: 999,
                   border: `1px solid ${active ? "var(--ink)" : "var(--line)"}`,
@@ -303,7 +302,7 @@ export function ResearchRail() {
         >
           <div style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "baseline", marginBottom: 10 }}>
             <div style={{ fontSize: 13, fontWeight: 600, lineHeight: 1.4 }}>{selected.question}</div>
-            <span style={{ ...mono, fontSize: 10.5, color: "var(--ink-3)", whiteSpace: "nowrap" }}>
+            <span style={{ ...mono, fontSize: 12, color: "var(--ink-3)", whiteSpace: "nowrap" }}>
               {timeAgo(selected.created_at)}
             </span>
           </div>
@@ -339,7 +338,7 @@ export function ResearchRail() {
                 );
               })}
               {selected.progress && selected.progress.candidates > 0 && (
-                <div style={{ ...mono, fontSize: 10.5, color: "var(--ink-3)", marginTop: 2 }}>
+                <div style={{ ...mono, fontSize: 12, color: "var(--ink-3)", marginTop: 2 }}>
                   {selected.progress.candidates} candidates · {selected.progress.strong} strong finds
                 </div>
               )}
@@ -374,7 +373,7 @@ export function ResearchRail() {
           {/* strong finds strip */}
           {strongFinds.length > 0 && (
             <div style={{ marginBottom: selected.report_md ? 14 : 0 }}>
-              <div style={{ ...mono, fontSize: 10, textTransform: "uppercase", letterSpacing: "0.12em", color: "var(--ink-3)", marginBottom: 6 }}>
+              <div style={{ ...mono, fontSize: 12, color: "var(--ink-3)", marginBottom: 6 }}>
                 Strong finds · {strongFinds.length} · app-visible ones feed Inspo
               </div>
               <div style={{ display: "grid", gap: 6 }}>
@@ -398,7 +397,7 @@ export function ResearchRail() {
                     }}
                   >
                     <span style={{ fontWeight: 600 }}>@{c.author}</span>
-                    <span style={{ ...mono, fontSize: 10.5, color: "var(--ink-3)" }}>
+                    <span style={{ ...mono, fontSize: 12, color: "var(--ink-3)" }}>
                       {c.views >= 1_000_000 ? `${(c.views / 1_000_000).toFixed(1)}M` : `${Math.round(c.views / 1000)}K`} views
                       {c.outlier_score ? ` · ${c.outlier_score.toFixed(1)}× baseline` : ""}
                       {c.coding ? ` · app vis ${c.coding.app_visibility}/3` : ""}
@@ -428,7 +427,7 @@ export function ResearchRail() {
                   }}
                   title="Prefill this as the next research question"
                   style={{
-                    fontSize: 11.5,
+                    fontSize: 12,
                     padding: "6px 12px",
                     borderRadius: 999,
                     border: "1px solid var(--line)",

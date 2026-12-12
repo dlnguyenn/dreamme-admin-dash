@@ -173,7 +173,6 @@ export function MobileTabBar({
                 style={{
                   fontSize: 10,
                   fontWeight: active ? 600 : 500,
-                  letterSpacing: "0.02em",
                 }}
               >
                 {t.label}
@@ -216,7 +215,6 @@ export function MobileScreenTitle({ title }: { title: string }) {
           style={{
             fontSize: 17,
             fontWeight: 500,
-            letterSpacing: "-0.01em",
             color: "var(--ink)",
             whiteSpace: "nowrap",
             overflow: "hidden",
@@ -270,8 +268,6 @@ export function MoreSheet({
         style={{
           fontSize: 22,
           fontWeight: 500,
-          fontStyle: "italic",
-          letterSpacing: "-0.01em",
           marginBottom: 4,
         }}
       >
@@ -280,10 +276,8 @@ export function MoreSheet({
       <div
         className="mono"
         style={{
-          fontSize: 11,
+          fontSize: 12,
           color: "var(--ink-4)",
-          textTransform: "uppercase",
-          letterSpacing: "0.12em",
           marginBottom: 14,
         }}
       >
@@ -320,8 +314,6 @@ export function MoreSheet({
                     border: "none",
                     fontSize: 10,
                     color: "var(--ink-4)",
-                    textTransform: "uppercase",
-                    letterSpacing: "0.12em",
                     textAlign: "left",
                   }}
                 >
@@ -364,8 +356,6 @@ export function MoreSheet({
             style={{
               fontSize: 10,
               color: "var(--ink-4)",
-              textTransform: "uppercase",
-              letterSpacing: "0.12em",
               marginBottom: 8,
               paddingLeft: 4,
             }}
@@ -456,7 +446,7 @@ function MoreNavRow({
         <span>{item.label}</span>
         <span
           style={{
-            fontSize: 11,
+            fontSize: 12,
             color: "var(--ink-4)",
             fontWeight: 400,
           }}
@@ -468,16 +458,11 @@ function MoreNavRow({
         <span
           className="mono"
           style={{
-            fontSize: 9,
-            textTransform: "uppercase",
-            letterSpacing: "0.08em",
+            fontSize: 12,
             color: "var(--ink-4)",
-            padding: "2px 6px",
-            borderRadius: 4,
-            background: "var(--bg-2)",
           }}
         >
-          soon
+          Soon
         </span>
       )}
     </button>
@@ -504,10 +489,8 @@ function ViewToggle({
         background: active ? "var(--surface)" : "transparent",
         boxShadow: active ? "var(--shadow-sm)" : "none",
         color: active ? "var(--ink)" : "var(--ink-3)",
-        fontSize: 11,
+        fontSize: 12,
         fontFamily: "var(--font-geist-mono), monospace",
-        textTransform: "uppercase",
-        letterSpacing: "0.08em",
         fontWeight: active ? 500 : 400,
       }}
     >

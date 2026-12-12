@@ -190,7 +190,7 @@ export default async function ClipperPage({
               }}
             >
               Your code:{" "}
-              <span style={{ fontFamily: "var(--font-geist-mono), monospace", fontWeight: 700, color: ACCENT }}>
+              <span style={{ fontFamily: "var(--font-mono), monospace", fontWeight: 700, color: ACCENT }}>
                 {clipper.code}
               </span>
             </div>
@@ -219,7 +219,7 @@ export default async function ClipperPage({
           {earnings.txns.length === 0 ? (
             <div style={emptyCard}>
               No conversions yet. When someone subscribes with your code{" "}
-              <b style={{ fontFamily: "var(--font-geist-mono), monospace" }}>{clipper.code}</b>, each
+              <b style={{ fontFamily: "var(--font-mono), monospace" }}>{clipper.code}</b>, each
               payment shows up here with your {pct}% share.
             </div>
           ) : (

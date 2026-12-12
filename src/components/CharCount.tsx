@@ -13,7 +13,7 @@ export function CharCount({ chars, limit }: { chars: number; limit: number }) {
         alignItems: "center",
         gap: 8,
         fontFamily: "var(--font-geist-mono), monospace",
-        fontSize: 11,
+        fontSize: 12,
         color: hue,
       }}
     >

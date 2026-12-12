@@ -275,9 +275,7 @@ export function HookAnalytics() {
                 >
                   <div
                     style={{
-                      font: "650 10.5px var(--font-ui)",
-                      textTransform: "uppercase",
-                      letterSpacing: "0.05em",
+                      font: "650 12px var(--font-ui)",
                       color: "var(--ink-3)",
                     }}
                   >
@@ -287,7 +285,6 @@ export function HookAnalytics() {
                     style={{
                       font: "700 22px/1.1 var(--font-ui)",
                       fontVariantNumeric: "tabular-nums",
-                      letterSpacing: "-0.01em",
                       marginTop: 6,
                       color: "var(--ink)",
                     }}
@@ -356,7 +353,7 @@ export function HookAnalytics() {
                   {s.label}
                   <span
                     style={{
-                      font: "650 10.5px var(--font-ui)",
+                      font: "650 12px var(--font-ui)",
                       fontVariantNumeric: "tabular-nums",
                       color: "var(--ink-4)",
                       padding: "1px 6px",
@@ -429,7 +426,7 @@ export function HookAnalytics() {
                     </div>
                     <span
                       style={{
-                        font: "400 11px var(--font-ui)",
+                        font: "400 12px var(--font-ui)",
                         fontVariantNumeric: "tabular-nums",
                         color: "var(--ink-4)",
                       }}
@@ -501,7 +498,7 @@ export function HookAnalytics() {
                   style={{
                     display: "flex",
                     alignItems: "center",
-                    gap: 8,
+                    gap: "8px 12px",
                     marginBottom: 8,
                     minWidth: 0,
                     flexWrap: "wrap",
@@ -510,7 +507,7 @@ export function HookAnalytics() {
                   <PersonaChip persona={PERSONAS[pid]} size="sm" />
                   <span
                     style={{
-                      font: "400 11px var(--font-ui)",
+                      font: "400 12px var(--font-ui)",
                       fontVariantNumeric: "tabular-nums",
                       color: "var(--ink-4)",
                     }}
@@ -634,6 +631,7 @@ export function HookAnalytics() {
           <div
             style={{
               display: "flex",
+              flexWrap: "wrap",
               gap: 4,
               padding: 4,
               background: "var(--surface-2)",
@@ -959,12 +957,12 @@ function PostRow({
           style={{
             display: "flex",
             alignItems: "center",
-            gap: 8,
+            gap: 10,
             minWidth: 0,
           }}
         >
           <CategoryTag family="neutral" size={9.5}>
-            {cat.toUpperCase()}
+            {cat}
           </CategoryTag>
           <span
             style={{
@@ -1020,7 +1018,6 @@ function PostRow({
           style={{
             font: "650 15px var(--font-ui)",
             fontVariantNumeric: "tabular-nums",
-            letterSpacing: "-0.01em",
             color: "var(--ink)",
           }}
         >
@@ -1028,10 +1025,8 @@ function PostRow({
         </div>
         <div
           style={{
-            font: "500 10px var(--font-ui)",
+            font: "500 12px var(--font-ui)",
             color: "var(--ink-4)",
-            textTransform: "uppercase",
-            letterSpacing: "0.06em",
           }}
         >
           views
@@ -1120,20 +1115,15 @@ function MobilePostRow({ post }: { post: TikTokPost }) {
         >
           <span
             style={{
-              font: "700 9.5px var(--font-ui)",
-              padding: "2px 7px",
-              borderRadius: 6,
-              background: "var(--bg-2)",
+              font: "700 12px var(--font-ui)",
               color: "var(--ink-3)",
-              textTransform: "uppercase",
-              letterSpacing: "0.04em",
             }}
           >
             {cat}
           </span>
           <span
             style={{
-              font: "400 11px var(--font-ui)",
+              font: "400 12px var(--font-ui)",
               fontVariantNumeric: "tabular-nums",
               color: "var(--ink-4)",
             }}
@@ -1145,7 +1135,6 @@ function MobilePostRow({ post }: { post: TikTokPost }) {
             style={{
               font: "650 15px var(--font-ui)",
               fontVariantNumeric: "tabular-nums",
-              letterSpacing: "-0.01em",
               color: "var(--ink)",
             }}
           >

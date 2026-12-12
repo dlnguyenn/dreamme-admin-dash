@@ -6,7 +6,7 @@
  * plus the user/actions rail (UserSidebar).
  */
 import * as React from "react";
-import { Button, Chip, useCopy, useToast } from "../ui";
+import { Button, Chip, useCopy, useToast, sentence } from "../ui";
 import { ConfirmDialog } from "../ConfirmDialog";
 import { hueFromName, InitialsAvatar } from "../porcelain";
 import { useIsMobile } from "@/lib/useIsMobile";
@@ -212,7 +212,6 @@ export function ThreadDetail({
             <span
               style={{
                 font: "650 20px var(--font-ui)",
-                letterSpacing: "-0.01em",
                 minWidth: 0,
                 overflow: "hidden",
                 textOverflow: "ellipsis",
@@ -221,11 +220,11 @@ export function ThreadDetail({
             >
               {thread.subject || "(no subject)"}
             </span>
-            <Chip>{thread.status.replace("_", " ")}</Chip>
-            {thread.urgency === "high" && <Chip tone="danger">urgent</Chip>}
-            {needsAttention(thread) && <Chip tone="danger">needs attention!</Chip>}
-            {isBugReport(thread, detail?.messages) && <Chip tone="danger">bug</Chip>}
-            {isFeatureRequest(thread) && <Chip tone="accent">feature request</Chip>}
+            <Chip>{sentence(thread.status.replace("_", " "))}</Chip>
+            {thread.urgency === "high" && <Chip tone="danger">Urgent</Chip>}
+            {needsAttention(thread) && <Chip tone="danger">Needs attention!</Chip>}
+            {isBugReport(thread, detail?.messages) && <Chip tone="danger">Bug</Chip>}
+            {isFeatureRequest(thread) && <Chip tone="accent">Feature request</Chip>}
           </div>
           <div
             style={{
@@ -680,10 +679,10 @@ function OfferCodeCard({
         gap: 10,
       }}
     >
-      <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: "8px 12px", flexWrap: "wrap" }}>
         <span style={{ font: "650 13px var(--font-ui)", color: "var(--ink)" }}>App Store codes</span>
         <Chip tone={signal.ios === "yes" ? "success" : signal.ios === "no" ? "danger" : "warning"}>
-          {signal.ios === "yes" ? "iPhone" : signal.ios === "no" ? "not iPhone" : "device unknown"}
+          {signal.ios === "yes" ? "iPhone" : signal.ios === "no" ? "Not iPhone" : "Device unknown"}
         </Chip>
         <span style={{ font: "400 12px var(--font-ui)", color: "var(--ink-3)" }}>{signal.reason}</span>
       </div>
@@ -876,7 +875,7 @@ function SectionLabel({ children }: { children: React.ReactNode }) {
   return (
     <div
       style={{
-        font: "650 11.5px var(--font-ui)",
+        font: "650 12px var(--font-ui)",
         color: "var(--ink-3)",
         marginBottom: 8,
       }}
@@ -912,12 +911,12 @@ function DraftCard({
         gap: 8,
       }}
     >
-      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
         {/* The departments agent's draft sits in Draft B's place, named so the two can be compared. */}
         <Chip tone={draft.variant === 1 ? "ink" : "neutral"}>
           {isAgentDraft(draft) ? "Agent Response" : `Draft ${draft.variant === 1 ? "A" : "B"}`}
         </Chip>
-        {draft.status === "sent" && <Chip tone="success">sent</Chip>}
+        {draft.status === "sent" && <Chip tone="success">Sent</Chip>}
       </div>
       <textarea
         value={value}
@@ -992,7 +991,7 @@ function TimeSeparator({ at }: { at: string }) {
     <div
       style={{
         textAlign: "center",
-        font: "650 11px var(--font-ui)",
+        font: "650 12px var(--font-ui)",
         color: "var(--ink-4)",
         margin: "14px 0 10px",
       }}
@@ -1046,8 +1045,7 @@ function MessageBody({
               color: dim,
               borderRadius: 999,
               padding: "2px 10px",
-              font: "650 11px var(--font-ui)",
-              letterSpacing: "0.08em",
+              font: "650 12px var(--font-ui)",
               cursor: "pointer",
               lineHeight: "14px",
             }}
@@ -1145,7 +1143,7 @@ function MessageBubble({
         {files.length > 0 && (
           <div
             style={{
-              fontSize: 11,
+              fontSize: 12,
               color: inbound
                 ? "var(--ink-4)"
                 : "color-mix(in oklab, var(--on-accent) 78%, transparent)",

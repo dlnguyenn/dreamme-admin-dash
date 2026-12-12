@@ -130,7 +130,7 @@ function Body({ data, s }: { data: Payload; s: SwitchbackSummary }) {
     if (d.date < t.phases[0].from) return "pre-test";
     return d.date > t.phases[t.phases.length - 1].to ? "after" : "transition";
   };
-  const shade = t.phases.map((p) => ({ from: p.from, to: p.to, label: p.arm === "high" ? "HIGH" : "LOW" }));
+  const shade = t.phases.map((p) => ({ from: p.from, to: p.to, label: p.arm === "high" ? "High" : "Low" }));
   const p = s.primary;
 
   return (

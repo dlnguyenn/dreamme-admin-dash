@@ -158,7 +158,7 @@ export function FeatureRequestsDashboard() {
     <>
       <PageHeader
         eyebrow="Admin · Triage"
-        title={<em>Feature Requests</em>}
+        title="Feature Requests"
         subtitle="User-submitted product asks from the DreamMe app. Open one for the brief: what they want, what it needs, and who asked."
         tint="color-mix(in oklab, var(--p-emma) 45%, transparent)"
         actions={
@@ -211,8 +211,6 @@ export function FeatureRequestsDashboard() {
                 fontSize: 12,
                 fontWeight: 500,
                 fontFamily: "var(--font-geist-mono), monospace",
-                textTransform: "uppercase",
-                letterSpacing: "0.08em",
                 borderRadius: 999,
                 border: "1px solid",
                 borderColor: active ? "var(--ink)" : "var(--line)",
@@ -227,7 +225,7 @@ export function FeatureRequestsDashboard() {
               {label}
               <span
                 style={{
-                  fontSize: 10,
+                  fontSize: 12,
                   opacity: 0.7,
                   padding: "0 4px",
                 }}
@@ -247,10 +245,8 @@ export function FeatureRequestsDashboard() {
         >
           <span
             style={{
-              fontSize: 10,
+              fontSize: 12,
               fontFamily: "var(--font-geist-mono), monospace",
-              textTransform: "uppercase",
-              letterSpacing: "0.12em",
               color: "var(--ink-4)",
             }}
           >
@@ -283,10 +279,8 @@ export function FeatureRequestsDashboard() {
         >
           <span
             style={{
-              fontSize: 10,
+              fontSize: 12,
               fontFamily: "var(--font-geist-mono), monospace",
-              textTransform: "uppercase",
-              letterSpacing: "0.12em",
               color: "var(--ink-4)",
               marginRight: 4,
             }}
@@ -315,7 +309,7 @@ export function FeatureRequestsDashboard() {
         <div
           style={{ padding: 60, textAlign: "center", color: "var(--ink-3)" }}
         >
-          <div className="serif" style={{ fontSize: 20, fontStyle: "italic" }}>
+          <div className="serif" style={{ fontSize: 20 }}>
             Loading requests…
           </div>
         </div>
@@ -331,7 +325,7 @@ export function FeatureRequestsDashboard() {
         >
           <div
             className="serif"
-            style={{ fontSize: 22, fontStyle: "italic", marginBottom: 6 }}
+            style={{ fontSize: 22, marginBottom: 6 }}
           >
             Nothing here yet
           </div>
@@ -356,10 +350,8 @@ export function FeatureRequestsDashboard() {
               padding: "10px 16px",
               borderBottom: "1px solid var(--line)",
               background: "var(--surface-2)",
-              fontSize: 10,
+              fontSize: 12,
               fontFamily: "var(--font-geist-mono), monospace",
-              textTransform: "uppercase",
-              letterSpacing: "0.1em",
               color: "var(--ink-4)",
             }}
           >
@@ -398,7 +390,7 @@ export function FeatureRequestsDashboard() {
             >
               <div
                 style={{
-                  fontSize: 11,
+                  fontSize: 12,
                   color: "var(--ink-3)",
                   fontFamily: "var(--font-geist-mono), monospace",
                 }}
@@ -407,7 +399,7 @@ export function FeatureRequestsDashboard() {
               </div>
               <div title={r.priorityReason ?? undefined}>
                 {r.priority ? (
-                  <Chip tone={PRIORITY_TONES[r.priority]}>
+                  <Chip tone={r.priority === "urgent" ? "danger" : PRIORITY_TONES[r.priority]}>
                     {PRIORITY_LABELS[r.priority]}
                   </Chip>
                 ) : (
@@ -415,7 +407,7 @@ export function FeatureRequestsDashboard() {
                 )}
               </div>
               <div style={{ minWidth: 0, paddingRight: 12 }}>
-                <div style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0 }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
                   {r.details?.brief?.kind === "bug" && (
                     <Chip tone="accent">Bug</Chip>
                   )}
@@ -430,7 +422,7 @@ export function FeatureRequestsDashboard() {
               <div style={{ fontSize: 12, color: "var(--ink-3)" }}>
                 {r.epic ?? "—"}
                 {r.details?.brief?.effort && (
-                  <div style={{ fontSize: 11, color: "var(--ink-4)", marginTop: 3 }}>
+                  <div style={{ fontSize: 12, color: "var(--ink-4)", marginTop: 3 }}>
                     {r.details.brief.effort} effort
                   </div>
                 )}
@@ -440,7 +432,7 @@ export function FeatureRequestsDashboard() {
                   {r.details?.requester?.name ?? r.submitterEmail ?? "—"}
                 </div>
                 {r.details?.requester?.plan && (
-                  <div style={{ ...oneLine, fontSize: 11, color: "var(--ink-4)", marginTop: 3 }}>
+                  <div style={{ ...oneLine, fontSize: 12, color: "var(--ink-4)", marginTop: 3 }}>
                     {r.details.requester.plan}
                   </div>
                 )}

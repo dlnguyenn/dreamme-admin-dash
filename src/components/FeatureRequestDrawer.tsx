@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { Icons } from "./Icons";
-import { Button, Chip, useToast } from "./ui";
+import { Button, Chip, useToast, sentence } from "./ui";
 import { HandoffButtons } from "./HandoffButtons";
 import { formatDate } from "@/lib/format";
 import {
@@ -282,7 +282,7 @@ export function FeatureRequestDrawer({
         >
           <div
             className="serif"
-            style={{ fontSize: 20, fontStyle: "italic", fontWeight: 400 }}
+            style={{ fontSize: 20, fontWeight: 400 }}
           >
             {isCreate ? "New request" : editing ? "Edit request" : "Request"}
           </div>
@@ -545,7 +545,7 @@ function TicketView({
         >
           {request.title}
         </div>
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center" }}>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: "6px 12px", alignItems: "center" }}>
           <select
             value={status}
             onChange={(e) => onStatus(e.target.value as FeatureRequestStatus)}
@@ -593,15 +593,15 @@ function TicketView({
           {(request.epic || brief?.area) && (
             <Chip tone="neutral">{request.epic ?? brief?.area}</Chip>
           )}
-          {brief && <Chip tone="neutral">{brief.effort} effort</Chip>}
-          <span style={{ fontSize: 11, color: "var(--ink-3)", marginLeft: 4 }}>
+          {brief && <Chip tone="neutral">{sentence(brief.effort)} effort</Chip>}
+          <span style={{ fontSize: 12, color: "var(--ink-3)", marginLeft: 4 }}>
             Filed {formatDate(request.createdAt)}
             {d?.receivedAt ? ` · asked ${formatDate(d.receivedAt)}` : ""}
           </span>
         </div>
         {priority && request.priority === priority && request.priorityReason && (
-          <div style={{ display: "flex", gap: 8, alignItems: "baseline", fontSize: 12, color: "var(--ink-3)", lineHeight: 1.45 }}>
-            <Chip tone={PRIORITY_TONES[priority]}>{PRIORITY_LABELS[priority]}</Chip>
+          <div style={{ display: "flex", gap: 10, alignItems: "baseline", fontSize: 12, color: "var(--ink-3)", lineHeight: 1.45 }}>
+            <Chip tone={priority === "urgent" ? "danger" : PRIORITY_TONES[priority]}>{PRIORITY_LABELS[priority]}</Chip>
             <span>{request.priorityReason}</span>
           </div>
         )}
@@ -813,7 +813,7 @@ function RoadmapLink({
   if (items.length > 0) {
     const it = items[0];
     return (
-      <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: "8px 12px", flexWrap: "wrap" }}>
         <Chip tone={it.stage === "done" ? "success" : "ink"}>{STAGE_LABELS[it.stage]}</Chip>
         <span style={{ fontSize: 13 }}>{`${cardNumber(it)} ${it.title}`.trim()}</span>
         <LinkButton href="/?tab=roadmap" newTab={false}>
@@ -995,10 +995,8 @@ const inputStyle: React.CSSProperties = {
 };
 
 const labelStyle: React.CSSProperties = {
-  fontSize: 10,
+  fontSize: 12,
   fontFamily: "var(--font-geist-mono), monospace",
-  textTransform: "uppercase",
-  letterSpacing: "0.1em",
   color: "var(--ink-3)",
 };
 

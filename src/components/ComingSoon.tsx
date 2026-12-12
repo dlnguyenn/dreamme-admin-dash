@@ -277,7 +277,7 @@ export function ComingSoon({ item }: { item: NavItem }) {
     <div>
       <PageHeader
         eyebrow="Dashboard · coming soon"
-        title={<span style={{ fontStyle: "italic" }}>{item.label}</span>}
+        title={item.label}
         subtitle={
           item.desc +
           ". Designed but not wired up yet — scaffolded here so the team knows what's coming."
@@ -307,18 +307,6 @@ export function ComingSoon({ item }: { item: NavItem }) {
             overflow: "hidden",
           }}
         >
-          <div
-            style={{
-              position: "absolute",
-              top: -80,
-              right: -80,
-              width: 280,
-              height: 280,
-              borderRadius: "50%",
-              background: `radial-gradient(circle, color-mix(in oklab, ${tint} 40%, transparent), transparent 70%)`,
-              filter: "blur(30px)",
-            }}
-          />
           <div style={{ position: "relative" }}>
             <div
               style={{
@@ -340,8 +328,6 @@ export function ComingSoon({ item }: { item: NavItem }) {
               style={{
                 fontSize: 28,
                 fontWeight: 400,
-                letterSpacing: "-0.02em",
-                fontStyle: "italic",
                 marginBottom: 10,
               }}
             >
@@ -365,7 +351,7 @@ export function ComingSoon({ item }: { item: NavItem }) {
             style={{
               position: "relative",
               display: "flex",
-              gap: 8,
+              gap: 10,
               marginTop: 24,
             }}
           >
@@ -384,10 +370,8 @@ export function ComingSoon({ item }: { item: NavItem }) {
         >
           <div
             style={{
-              fontSize: 11,
+              fontSize: 12,
               fontFamily: "var(--font-geist-mono), monospace",
-              textTransform: "uppercase",
-              letterSpacing: "0.12em",
               color: "var(--ink-4)",
               marginBottom: 16,
             }}
@@ -416,7 +400,7 @@ export function ComingSoon({ item }: { item: NavItem }) {
                 <span
                   style={{
                     fontFamily: "var(--font-geist-mono), monospace",
-                    fontSize: 11,
+                    fontSize: 12,
                     color: "var(--ink-4)",
                     minWidth: 20,
                     paddingTop: 2,
@@ -461,10 +445,8 @@ export function ComingSoon({ item }: { item: NavItem }) {
           >
             <div
               style={{
-                fontSize: 11,
+                fontSize: 12,
                 fontFamily: "var(--font-geist-mono), monospace",
-                textTransform: "uppercase",
-                letterSpacing: "0.12em",
                 color: "var(--ink-4)",
               }}
             >
@@ -472,7 +454,7 @@ export function ComingSoon({ item }: { item: NavItem }) {
             </div>
             <div
               style={{
-                fontSize: 11,
+                fontSize: 12,
                 color: "var(--ink-4)",
                 fontFamily: "var(--font-geist-mono), monospace",
               }}
@@ -553,12 +535,11 @@ export function ComingSoon({ item }: { item: NavItem }) {
                       <span
                         style={{
                           fontFamily: "var(--font-geist-mono), monospace",
-                          fontSize: 11,
+                          fontSize: 12,
                           color: "var(--ink-4)",
-                          fontStyle: "italic",
                         }}
                       >
-                        not yet tracked
+                        Not yet tracked
                       </span>
                     )}
                   </div>
@@ -586,28 +567,25 @@ export function ComingSoon({ item }: { item: NavItem }) {
                             fontSize: 18,
                             color: "var(--ink)",
                             fontWeight: 400,
-                            letterSpacing: "-0.01em",
                           }}
                         >
                           {s ? formatViewCount(s.totalViews) : "—"}
                         </span>
                         <span
                           style={{
-                            fontSize: 10,
+                            fontSize: 12,
                             color: "var(--ink-4)",
                             fontFamily: "var(--font-geist-mono), monospace",
-                            textTransform: "uppercase",
-                            letterSpacing: "0.08em",
                           }}
                         >
-                          views · pay period
+                          Views · pay period
                         </span>
                       </div>
                       <div
                         style={{
                           display: "flex",
                           gap: 10,
-                          fontSize: 11,
+                          fontSize: 12,
                           color: "var(--ink-3)",
                           fontFamily: "var(--font-geist-mono), monospace",
                           flexWrap: "wrap",
@@ -653,14 +631,12 @@ export function ComingSoon({ item }: { item: NavItem }) {
                           </span>
                           <span
                             style={{
-                              fontSize: 10,
+                              fontSize: 12,
                               color: "var(--ink-4)",
                               fontFamily: "var(--font-geist-mono), monospace",
-                              textTransform: "uppercase",
-                              letterSpacing: "0.08em",
                             }}
                           >
-                            payout
+                            Payout
                           </span>
                         </div>
                       )}
@@ -683,10 +659,8 @@ export function ComingSoon({ item }: { item: NavItem }) {
       >
         <div
           style={{
-            fontSize: 11,
+            fontSize: 12,
             fontFamily: "var(--font-geist-mono), monospace",
-            textTransform: "uppercase",
-            letterSpacing: "0.12em",
             color: "var(--ink-4)",
             marginBottom: 16,
           }}
@@ -797,11 +771,9 @@ function PayPeriodNav({
     >
       <div
         style={{
-          fontSize: 10,
+          fontSize: 12,
           fontFamily: "var(--font-geist-mono), monospace",
           color: "var(--ink-4)",
-          textTransform: "uppercase",
-          letterSpacing: "0.1em",
         }}
       >
         Pay period
@@ -824,11 +796,9 @@ function PayPeriodNav({
       </div>
       <div
         style={{
-          fontSize: 10,
+          fontSize: 12,
           fontFamily: "var(--font-geist-mono), monospace",
           color: "var(--ink-4)",
-          textTransform: "uppercase",
-          letterSpacing: "0.08em",
         }}
         title="Pay periods close on the 15th and the last day of each month (UTC)."
       >
@@ -858,11 +828,9 @@ function PayPeriodNav({
           >
             <span
               style={{
-                fontSize: 9,
+                fontSize: 12,
                 fontFamily: "var(--font-geist-mono), monospace",
                 color: "var(--ink-4)",
-                textTransform: "uppercase",
-                letterSpacing: "0.1em",
               }}
             >
               Total
@@ -884,7 +852,7 @@ function PayPeriodNav({
           disabled={!statsReady}
           style={{
             padding: "4px 10px",
-            fontSize: 11,
+            fontSize: 12,
             fontFamily: "inherit",
             background: showPay ? "var(--ink)" : "transparent",
             border: "1px solid " + (showPay ? "var(--ink)" : "var(--line)"),
@@ -902,7 +870,7 @@ function PayPeriodNav({
             onClick={onResetCurrent}
             style={{
               padding: "4px 10px",
-              fontSize: 11,
+              fontSize: 12,
               fontFamily: "inherit",
               background: "transparent",
               border: "1px solid var(--line)",

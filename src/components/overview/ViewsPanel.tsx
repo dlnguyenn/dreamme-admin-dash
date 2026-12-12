@@ -100,9 +100,7 @@ export function ViewsPanel({ views }: { views: ViewsSection | null }) {
             <div>
               <div
                 style={{
-                  font: "650 10.5px var(--font-ui)",
-                  letterSpacing: "0.05em",
-                  textTransform: "uppercase",
+                  font: "650 12px var(--font-ui)",
                   color: "var(--ink-3)",
                   marginBottom: 6,
                 }}
@@ -113,7 +111,6 @@ export function ViewsPanel({ views }: { views: ViewsSection | null }) {
                 style={{
                   font: `700 ${isMobile ? 30 : 34}px/1 var(--font-ui)`,
                   fontVariantNumeric: "tabular-nums",
-                  letterSpacing: "-0.01em",
                   color: "var(--ink)",
                 }}
               >
@@ -128,9 +125,7 @@ export function ViewsPanel({ views }: { views: ViewsSection | null }) {
                     display: "flex",
                     alignItems: "center",
                     gap: 6,
-                    font: "650 10.5px var(--font-ui)",
-                    letterSpacing: "0.05em",
-                    textTransform: "uppercase",
+                    font: "650 12px var(--font-ui)",
                     color: "var(--ink-3)",
                     marginBottom: 6,
                   }}
@@ -157,7 +152,7 @@ export function ViewsPanel({ views }: { views: ViewsSection | null }) {
                 </div>
                 <div
                   style={{
-                    font: "400 11.5px var(--font-ui)",
+                    font: "400 12px var(--font-ui)",
                     color: "var(--ink-4)",
                     marginTop: 4,
                   }}
@@ -325,7 +320,7 @@ function DailyChart({
           display: "flex",
           justifyContent: "space-between",
           marginTop: 7,
-          font: "400 11px var(--font-ui)",
+          font: "400 12px var(--font-ui)",
           color: "var(--ink-4)",
         }}
       >
@@ -341,7 +336,7 @@ function DailyChart({
       <div
         style={{
           marginTop: 4,
-          font: "400 11px var(--font-ui)",
+          font: "400 12px var(--font-ui)",
           color: "var(--ink-4)",
           textAlign: "right",
         }}

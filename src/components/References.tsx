@@ -92,7 +92,7 @@ export function References({ isAdmin }: { isAdmin: boolean }) {
         <div
           style={{ padding: 60, textAlign: "center", color: "var(--ink-3)" }}
         >
-          <div className="serif" style={{ fontSize: 20, fontStyle: "italic" }}>
+          <div className="serif" style={{ fontSize: 20 }}>
             Loading references…
           </div>
         </div>
@@ -108,7 +108,7 @@ export function References({ isAdmin }: { isAdmin: boolean }) {
         >
           <div
             className="serif"
-            style={{ fontSize: 22, fontStyle: "italic", marginBottom: 6 }}
+            style={{ fontSize: 22, marginBottom: 6 }}
           >
             No references yet
           </div>
@@ -269,10 +269,8 @@ function ReferenceCard({
 
         <div
           style={{
-            fontSize: 11,
+            fontSize: 12,
             fontFamily: "var(--font-geist-mono), monospace",
-            textTransform: "uppercase",
-            letterSpacing: "0.08em",
             color: "var(--ink-4)",
           }}
         >
@@ -323,7 +321,7 @@ function ReferenceCard({
 
         <div
           style={{
-            fontSize: 10,
+            fontSize: 12,
             color: "var(--ink-4)",
             fontFamily: "var(--font-geist-mono), monospace",
             marginTop: "auto",
@@ -449,13 +447,12 @@ function SlideTile({
             position: "absolute",
             top: 6,
             left: 6,
-            fontSize: 10,
+            fontSize: 11,
             fontFamily: "var(--font-geist-mono), monospace",
             padding: "2px 7px",
             borderRadius: 999,
             background: "rgba(0,0,0,0.55)",
             color: "white",
-            letterSpacing: "0.06em",
           }}
         >
           {index + 1}
@@ -509,9 +506,8 @@ function SlideTile({
       ) : (
         <div
           style={{
-            fontSize: 11,
+            fontSize: 12,
             color: "var(--ink-4)",
-            fontStyle: "italic",
             padding: "6px 8px",
             minHeight: 56,
           }}
@@ -597,7 +593,7 @@ function AddReferenceModal({
       >
         <div
           className="serif"
-          style={{ fontSize: 22, fontStyle: "italic", color: "var(--ink)" }}
+          style={{ fontSize: 22, color: "var(--ink)" }}
         >
           Add reference
         </div>

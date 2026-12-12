@@ -48,10 +48,8 @@ export function TweaksPanel({
       >
         <div
           style={{
-            fontSize: 11,
+            fontSize: 12,
             fontFamily: "var(--font-geist-mono), monospace",
-            textTransform: "uppercase",
-            letterSpacing: "0.14em",
             color: "var(--ink-3)",
           }}
         >
@@ -139,7 +137,7 @@ export function TweaksPanel({
           style={{
             display: "flex",
             justifyContent: "space-between",
-            fontSize: 10,
+            fontSize: 12,
             color: "var(--ink-4)",
             fontFamily: "var(--font-geist-mono), monospace",
             marginTop: 2,
