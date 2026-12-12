@@ -53,7 +53,7 @@ export function Onboarding({ name, code }: { name: string; code: string }) {
       title: "Share your code",
       body: (
         <>
-          Put <b style={{ fontFamily: "var(--font-geist-mono), monospace", color: ACCENT }}>{code}</b>{" "}
+          Put <b style={{ fontFamily: "var(--font-mono), monospace", color: ACCENT }}>{code}</b>{" "}
           in your videos and bio. Anyone who enters it at signup gets 10% off the yearly plan, and
           they&apos;re credited to you.
         </>

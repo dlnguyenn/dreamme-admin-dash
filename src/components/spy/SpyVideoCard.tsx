@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { Chip, sentence } from "../ui";
+import { HOOK_CATEGORY_LABELS, isHookCategory } from "@/lib/hook-categories";
 import { Icons } from "../Icons";
 import type { SpyVideoRow } from "./SpyTypes";
 
@@ -232,7 +233,7 @@ export function SpyVideoCard({
         >
           {video.category && (
             <Chip tone="neutral" style={{ fontSize: 12 }}>
-              {sentence(video.category.replace(/_/g, " "))}
+              {isHookCategory(video.category) ? HOOK_CATEGORY_LABELS[video.category] : sentence(video.category.replace(/_/g, " "))}
             </Chip>
           )}
           {video.slide_count != null && video.slide_count > 1 && (

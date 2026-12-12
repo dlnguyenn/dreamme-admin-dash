@@ -3,6 +3,7 @@
 import * as React from "react";
 import { Icons } from "../Icons";
 import { Button, Chip, sentence } from "../ui";
+import { HOOK_CATEGORY_LABELS, isHookCategory } from "@/lib/hook-categories";
 import { SideDrawer } from "../SideDrawer";
 import { useIsMobile } from "@/lib/useIsMobile";
 import type { SpyVideoRow } from "./SpyTypes";
@@ -210,7 +211,7 @@ export function SpyVideoDrawer({
               )}
               {video.category && (
                 <Chip tone="neutral" style={{ fontSize: 12 }}>
-                  {sentence(video.category.replace(/_/g, " "))}
+                  {isHookCategory(video.category) ? HOOK_CATEGORY_LABELS[video.category] : sentence(video.category.replace(/_/g, " "))}
                 </Chip>
               )}
               {video.slide_count != null && (

@@ -405,7 +405,7 @@ function VendorCard({
         <CategoryTag
           family={VENDOR_CATEGORY[vendor] === "ai" ? "accent" : "neutral"}
         >
-          {VENDOR_CATEGORY[vendor] === "ai" ? "AI" : sentence(VENDOR_CATEGORY[vendor])}
+          {sentence(VENDOR_CATEGORY[vendor])}
         </CategoryTag>
       </div>
       <div

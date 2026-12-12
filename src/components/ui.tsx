@@ -94,15 +94,22 @@ export function Chip({
   );
 }
 
+const ACRONYMS: Record<string, string> = { ai: "AI", pov: "POV", saas: "SaaS", ugc: "UGC" };
+
 /**
  * Sentence case for labels that arrive from data or lib code in one case:
  * "NOT QUEUED" -> "Not queued", "drafts ready" -> "Drafts ready". Mixed-case
- * words ("iOS", "TikTok") pass through. For our own status words only: an
- * acronym ("RN") would be lowered.
+ * words ("iOS", "TikTok") pass through. The acronyms listed here keep their
+ * caps; any other ("RN") would be lowered, so add it before using this on it.
  */
 export function sentence(s: string): string {
-  if (s.length > 1 && s === s.toUpperCase()) return s[0] + s.slice(1).toLowerCase();
-  return /^[a-z]([^A-Z]|$)/.test(s) ? s[0].toUpperCase() + s.slice(1) : s;
+  const cased =
+    s.length > 1 && s === s.toUpperCase()
+      ? s[0] + s.slice(1).toLowerCase()
+      : /^[a-z]([^A-Z]|$)/.test(s)
+        ? s[0].toUpperCase() + s.slice(1)
+        : s;
+  return cased.replace(/\b(ai|pov|saas|ugc)\b/gi, (w) => ACRONYMS[w.toLowerCase()]);
 }
 
 // -------- PersonaChip --------

@@ -432,7 +432,7 @@ function CategoryPill({ label, active, onClick }: { label: string; active: boole
         fontFamily: "var(--font-geist-mono), monospace",
       }}
     >
-      {label === "saas" ? "SaaS" : sentence(label.replace(/_/g, " "))}
+      {sentence(label.replace(/_/g, " "))}
     </button>
   );
 }
