@@ -71,8 +71,6 @@ export const NAV_ITEMS: NavItem[] = [
   // adminOnly, and its API routes also check a passphrase of their own (the vault holds private notes).
   { id: "knowledge", label: "Knowledge", icon: "BookmarkFilled", status: "live", desc: "Playbooks, research and notes from the vault", adminOnly: true },
   { id: "content", label: "Content Pipeline", icon: "Sun", status: "live", desc: "Daily 3-persona output", group: "Content" },
-  // adminOnly: names of the accounts we post from, and their numbers.
-  { id: "organic-pipeline", label: "Organic Pipeline", icon: "Send", status: "live", desc: "Posts you make yourself: drafts going out, where they go, and how they do", adminOnly: true },
   { id: "captions", label: "Caption Library", icon: "Chat", status: "live", desc: "All captions, searchable" },
   { id: "comments", label: "Comment Monitoring", icon: "ChatLines", status: "soon", desc: "Replies across personas", adminOnly: true },
   { id: "spy", label: "Spy Tool", icon: "Search", status: "live", desc: "What's going viral in GLP-1", adminOnly: true },
@@ -93,6 +91,8 @@ export const NAV_ITEMS: NavItem[] = [
   { id: "stepdown", label: "Meta Switchback", icon: "Flask", status: "live", desc: "Meta holdout: spend vs plan, cost per extra trial", adminOnly: true },
   { id: "trial-emails", label: "Trial Emails", icon: "Send", status: "live", desc: "Day-0 and day-1 trialist emails, half held back", adminOnly: true },
   { id: "creatives", label: "Creatives", icon: "Image", status: "live", desc: "Meta ad performance + qualified CPA", adminOnly: true },
+  // adminOnly: names of the accounts we post from, and their numbers.
+  { id: "organic-pipeline", label: "Organic Pipeline", icon: "Send", status: "live", desc: "Posts you make yourself: drafts going out, where they go, and how they do", adminOnly: true },
   // adminOnly: creator names and their videos. Was "creator-leads" (the Instagram + TikTok database) until
   // Dec 10, 2026; that is now a view of the Creator Pipeline and old links are sent there (src/lib/creator-tabs.ts).
   { id: "creators", label: "Creators", icon: "UserOutline", status: "live", desc: "Videos creators sent you to review, and your paid ads and UGC team", adminOnly: true },
