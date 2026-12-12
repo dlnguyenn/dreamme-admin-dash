@@ -10,7 +10,8 @@
  * 2026-08-27 sizing over 60d: 64.9% engage <4h ≈ 180/wk).
  *
  * Dedupe: capi_trial_engaged_log, one decision per original_transaction_id.
- * Trials younger than 4h that haven't engaged yet are left undecided so a
+ * Trials younger than 4h that haven't engaged yet (or engaged but have no
+ * email yet: guest accounts) are left undecided so a
  * later tick can still qualify them; after 4h they're closed out terminally.
  *
  * Matching: SHA-256 hashed email (CAPI user_data.em) — works regardless of
@@ -26,6 +27,7 @@ import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
 import { checkCronAuth } from "@/lib/auth-ingest";
 import { resolveMeta } from "@/lib/meta-resolve";
+import { withErrorReport } from "@/lib/errors/server-report";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -108,7 +110,7 @@ const extinfo = (platform: "i2" | "a2") => [
   "0", "0", "0", "",              // 12-15 cores / storage / free / timezone
 ];
 
-export async function GET(req: Request) {
+async function handleGET(req: Request) {
   if (!checkCronAuth(req)) {
     return NextResponse.json({ ok: false, error: "unauthorized" }, { status: 401 });
   }
@@ -251,7 +253,14 @@ export async function GET(req: Request) {
     }
     const email = emailOf.get(userId);
     if (!email) {
-      toClose.push({ ...logRow(t), status: "no_email", engaged_at: new Date(eng).toISOString() });
+      // Guest accounts (Supabase anonymous sign-in, app flag deferred_sign_in)
+      // have no email until they save the account with Apple/Google. Keep the
+      // trial open until the 4h window ends so someone who engages first and
+      // saves a few minutes later still counts; event_time stays the
+      // engagement time. Only close as no_email once the window is over.
+      if (windowClosed)
+        toClose.push({ ...logRow(t), status: "no_email", engaged_at: new Date(eng).toISOString() });
+      else stillOpen++;
       continue;
     }
     toSend.push({ t, engagedAt: eng, email });
@@ -344,3 +353,5 @@ function logRow(t: TrialRow) {
     meta_response: null as unknown,
   };
 }
+
+export const GET = withErrorReport("/api/cron/capi-trial-engaged", handleGET);

@@ -41,19 +41,22 @@ import {
   fetchNewTrials,
   getConfig,
   insertAssignment,
+  isAwaitingReply,
   isSuppressed,
   markMissed,
+  NO_ACTIVITY,
   patchAssignment,
   priorBuyers,
   trialEvents,
 } from "@/lib/trial-emails/db";
 import { mailerReady, render, sendEmail } from "@/lib/trial-emails/send";
+import { withErrorReport } from "@/lib/errors/server-report";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 
-export async function GET(req: Request) {
+async function handleGET(req: Request) {
   if (!checkCronAuth(req)) return NextResponse.json({ ok: false, error: "unauthorized" }, { status: 401 });
   if (!supportDbConfigured() || !consumerConfigured()) {
     return NextResponse.json({ ok: false, error: "Supabase env missing" }, { status: 500 });
@@ -126,8 +129,7 @@ export async function GET(req: Request) {
       try {
         const u = people.get(row.app_user_id);
         const status = trialStatus(await trialEvents(row.original_transaction_id), row.trial_start_at);
-        const since1h = new Date(new Date(row.trial_start_at).getTime() - 3_600_000).toISOString();
-        const act = u ? await activity(u.id, since1h) : { shotLogged: false, sideEffectLogged: false, weightLogged: false };
+        const act = u ? await activity(u.id, row.trial_start_at) : NO_ACTIVITY;
         const d = decide(kind, status, {
           email: u?.email ?? null,
           displayName: u?.display_name ?? null,
@@ -135,6 +137,7 @@ export async function GET(req: Request) {
           journeyStage: u?.glp1_journey_stage ?? row.journey_stage,
           language: u?.language ?? null,
           suppressed: u?.email ? await isSuppressed(u.email) : false,
+          awaitingReply: u?.email ? await isAwaitingReply(u.id, u.email) : false,
           ...act,
         });
         if (!d.send) {
@@ -172,3 +175,5 @@ export async function GET(req: Request) {
 
   return NextResponse.json({ ok: counts.errors.length === 0, enabled: true, ...counts }, { status: counts.errors.length ? 500 : 200 });
 }
+
+export const GET = withErrorReport("/api/cron/trial-emails", handleGET);

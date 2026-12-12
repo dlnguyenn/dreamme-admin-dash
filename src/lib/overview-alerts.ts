@@ -17,6 +17,10 @@ import { attentionFor, type StoreReviewRow } from "@/lib/store-reviews-shared";
 import { sbCount, sbGet } from "@/lib/revenue-plan/db";
 import type { OpsCheck } from "@/lib/overview";
 import type { PaidDaily } from "@/lib/overview-paid";
+import { experimentUrgents, type ExperimentsSection } from "@/lib/overview-experiments";
+import { loadScrapeHealthAlerts } from "@/lib/overview-scrape-health";
+import { loadNewFormatAlerts } from "@/lib/overview-competitor-formats";
+import { loadCreatorViewAlerts } from "@/lib/creator-performance-data";
 
 const API_VERSION = process.env.META_API_VERSION ?? "v22.0";
 
@@ -65,6 +69,8 @@ export interface UrgentInputs {
   sectionErrors: string[];
   northStar: { trialStartsToday: number | null; avg7d: number | null; stale: boolean } | null;
   paid: PaidDaily | null;
+  /** Newest experiment check; null until the digest cron has run once. */
+  experiments: ExperimentsSection | null;
   /** null = lookup failed. */
   metaAccount: { status: number; disableReason: number } | null;
   metaAccountError: string | null;
@@ -110,7 +116,7 @@ export function buildUrgentAlerts(i: UrgentInputs): UrgentAlert[] {
 
   // 1. Pipelines that stopped producing data (Pipeline health).
   for (const c of i.ops ?? []) {
-    if (c.state === "ok") continue;
+    if (c.state === "ok" || c.urgent === false) continue;
     const badly = c.state === "missing" || (c.ageHours ?? 0) > c.expectHours * 2;
     out.push({
       id: `ops:${c.key}`,
@@ -121,6 +127,19 @@ export function buildUrgentAlerts(i: UrgentInputs): UrgentAlert[] {
         c.state === "missing"
           ? "No data found at all."
           : `Last data ${relHours(c.ageHours ?? 0)}; expected at least every ${c.expectHours}h.`,
+    });
+  }
+
+  // 1b. Experiments: the check having stopped, and tests waiting on a person
+  // (the softer warnings stay in the panel — see lib/overview-experiments.ts).
+  for (const e of experimentUrgents(i.experiments)) {
+    out.push({
+      id: e.id,
+      fingerprint: e.fingerprint,
+      level: e.level,
+      title: e.title,
+      detail: e.detail,
+      link: { tab: "experiments", label: "Experiments" },
     });
   }
 
@@ -382,13 +401,16 @@ export async function collectUrgentAlerts(base: {
   sectionErrors: string[];
   northStar: UrgentInputs["northStar"];
   paid: PaidDaily | null;
+  experiments: ExperimentsSection | null;
+  /** Errors tab alerts, already built by loadErrorWatch (lib/errors/watch.ts). */
+  errorAlerts?: UrgentAlert[];
 }): Promise<UrgentAlert[]> {
   const now = base.now ?? new Date();
   const since36h = new Date(now.getTime() - 36 * 3_600_000).toISOString();
   const since48h = new Date(now.getTime() - 48 * 3_600_000).toISOString();
   const since3d = new Date(now.getTime() - 3 * 86_400_000).toISOString();
 
-  const [meta, conn, marketing, support, reviews] = await Promise.all([
+  const [meta, conn, marketing, support, reviews, scrape, formats, creators] = await Promise.all([
     metaChecks(),
     settle(getActiveConnection()),
     settle(
@@ -409,20 +431,31 @@ export async function collectUrgentAlerts(base: {
         `store_reviews?select=*&reviewed_at=gte.${since3d}&order=reviewed_at.desc&limit=200`,
       ),
     ),
+    // Competitor ad scrape (lib/overview-scrape-health.ts): stale, empty,
+    // or ads saved with no creative.
+    settle(loadScrapeHealthAlerts(now)),
+    // MeAgain / Shotsy starting a format they haven't run in 90 days.
+    settle(loadNewFormatAlerts(now)),
+    // Creators whose every recent video is under 500 views (Creator Performance tab).
+    settle(loadCreatorViewAlerts(now)),
   ]);
 
   const extraErrors: string[] = [];
   if (marketing.error) extraErrors.push(`marketing alerts: ${marketing.error}`);
   if (support.error) extraErrors.push(`support urgency: ${support.error}`);
   if (reviews.error) extraErrors.push(`store reviews: ${reviews.error}`);
+  if (scrape.error) extraErrors.push(`competitor scrape check: ${scrape.error}`);
+  if (formats.error) extraErrors.push(`competitor format check: ${formats.error}`);
+  if (creators.error) extraErrors.push(`creator views check: ${creators.error}`);
 
-  return buildUrgentAlerts({
+  const built = buildUrgentAlerts({
     now,
     easternHour: easternHour(now),
     ops: base.ops,
     sectionErrors: [...base.sectionErrors, ...extraErrors],
     northStar: base.northStar,
     paid: base.paid,
+    experiments: base.experiments,
     metaAccount: meta.account.value,
     metaAccountError: meta.account.error,
     rejectedAds: meta.ads.value,
@@ -436,4 +469,6 @@ export async function collectUrgentAlerts(base: {
       .filter(({ a }) => a.urgent)
       .map(({ r, a }) => ({ store: r.store, rating: r.rating, reasons: a.reasons, reviewedAt: r.reviewed_at })),
   });
+  const all = [...built, ...(scrape.value ?? []), ...(formats.value ?? []), ...(creators.value ?? []), ...(base.errorAlerts ?? [])];
+  return all.sort((a, b) => (a.level === b.level ? 0 : a.level === "critical" ? -1 : 1));
 }

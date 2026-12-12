@@ -34,6 +34,7 @@ import {
 import { DOUBLESPEED_PAUSED } from "@/lib/doublespeedPause";
 import { fetchPaidDaily, type PaidDaily } from "@/lib/overview-paid";
 import { collectUrgentAlerts, type UrgentAlert } from "@/lib/overview-alerts";
+import { errorOpsRows, loadErrorWatch } from "@/lib/errors/watch";
 import { buildMrr, MRR_HISTORY_DAYS, type MrrRow, type MrrSection } from "@/lib/overview-mrr";
 import { buildQueueCoverage, type QueueCoverage } from "@/lib/queueCoverage";
 import { dailyUniques, mixpanelConfigured } from "@/lib/vendors/mixpanel";
@@ -48,6 +49,8 @@ import {
   fetchReferralSourcesSince,
   type ReferralSourceRow,
 } from "@/lib/support/consumer-db";
+import { fetchCompetitorSection, type CompetitorSection } from "@/lib/competitor-digest";
+import { fetchExperimentsSection, type ExperimentsSection } from "@/lib/overview-experiments";
 import {
   dateWindow,
   easternDate,
@@ -281,6 +284,10 @@ export interface OpsCheck {
   ageHours: number | null;
   expectHours: number;
   state: "ok" | "late" | "missing";
+  /** Shown instead of the age, e.g. "passed 4 min ago". */
+  note?: string;
+  /** false = never raise the generic "isn't running" alert (the row's owner words its own). */
+  urgent?: false;
 }
 
 export type { MrrSection };
@@ -305,6 +312,10 @@ export interface OverviewPayload {
   ops: OpsCheck[] | null;
   /** Self-reported "how did you hear about us?" mix; null when unavailable. */
   attribution: AttributionSection | null;
+  /** Newest experiment check; null until the digest cron has run once. */
+  experiments: ExperimentsSection | null;
+  /** Today's competitor ad notice; null until its cron has run once. */
+  competitors: CompetitorSection | null;
   errors: string[];
 }
 
@@ -1364,10 +1375,17 @@ async function fetchPaid(
       .then((ts) =>
         fetchPaidDaily({
           trialStarts: ts,
+          directStarts: (from) =>
+            sbGet(`rc_direct_starts_daily?select=date,direct_starts&date=gte.${from}&order=date.asc&limit=40`),
           syncedInsights: (from) =>
             sbGet(
               `ad_insights_daily?select=date,campaign_id,campaign_name,spend,installs,trial_starts` +
                 `&date=gte.${from}&order=date.desc&limit=5000`,
+            ),
+          singularRows: (from) =>
+            sbGet(
+              `singular_campaign_daily?select=date,campaign_id,trial_starts,synced_at` +
+                `&source=eq.facebook&date=gte.${from}&order=date.desc&limit=2000`,
             ),
         }),
       )
@@ -1555,6 +1573,9 @@ export async function buildOverview(): Promise<OverviewPayload> {
     ops,
     attribution,
     mrr,
+    experiments,
+    competitors,
+    errorWatch,
   ] = await Promise.all([
       section("revenuecat", errors, fetchRcDaily),
       trialStartsP,
@@ -1569,16 +1590,30 @@ export async function buildOverview(): Promise<OverviewPayload> {
       section("ops", errors, fetchOps),
       section("attribution", errors, fetchAttribution),
       section("mrr", errors, fetchMrrHistory),
+      section("experiments", errors, fetchExperimentsSection),
+      section("competitors", errors, fetchCompetitorSection),
+      // Errors tab: alerts for "Needs attention" and two Pipeline health rows.
+      // Before migrations 0123/0125 the tables are missing; say nothing then.
+      // Any other failure becomes a "Couldn't load errors" item, never an all-clear.
+      loadErrorWatch().catch((e: unknown) => {
+        const msg = e instanceof Error ? e.message : String(e);
+        if (!/does not exist/.test(msg)) errors.push(`errors: ${msg}`);
+        return null;
+      }),
     ]);
+  const now = new Date();
+  const opsAll = ops && errorWatch ? [...ops, ...errorOpsRows(errorWatch.health, now)] : ops;
 
   const northStar = buildNorthStar(trialStarts, new Date(), onboardingToday);
   let urgent: UrgentAlert[] | null = null;
   try {
     urgent = await collectUrgentAlerts({
-      ops,
+      ops: opsAll,
+      errorAlerts: errorWatch?.alerts ?? [],
       sectionErrors: [...errors],
       northStar,
       paid: paid?.daily ?? null,
+      experiments: experiments ?? null,
     });
   } catch (e) {
     errors.push(`urgent alerts: ${e instanceof Error ? e.message : String(e)}`);
@@ -1597,8 +1632,10 @@ export async function buildOverview(): Promise<OverviewPayload> {
     queue: queue ?? null,
     topPosts,
     paid,
-    ops,
+    ops: opsAll,
     attribution,
+    experiments: experiments ?? null,
+    competitors: competitors ?? null,
     errors,
   };
 }

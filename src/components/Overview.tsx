@@ -32,6 +32,9 @@ import {
   TopPostsPanel,
 } from "./overview/panels";
 import { fmtMoney, fmtNum, fmtPct, relTime } from "./overview/shared";
+import { ExperimentsPanel } from "./overview/ExperimentsPanel";
+import { CompetitorsPanel } from "./overview/CompetitorsPanel";
+import { CreatorsPanel } from "./overview/CreatorsPanel";
 import { TRIAL_PANEL_ID, TrialInsightPanel, type TrialPanel } from "./overview/TrialInsightPanel";
 import type { TrialInsights } from "@/lib/trial-insights";
 
@@ -45,6 +48,9 @@ type SectionId =
   | "mrr"
   | "attribution"
   | "paid"
+  | "competitors"
+  | "experiments"
+  | "creators"
   | "views"
   | "morning"
   | "today"
@@ -57,6 +63,9 @@ const SECTION_LABELS: Record<SectionId, string> = {
   mrr: "MRR growth",
   attribution: "Where they heard about us",
   paid: "Paid",
+  competitors: "Competitor ads",
+  experiments: "Experiments",
+  creators: "Creators",
   views: "Organic views",
   morning: "This morning’s posts",
   today: "Going out today",
@@ -282,6 +291,8 @@ export function Overview({ onNavigate }: { onNavigate: (id: DashId) => void }) {
   const [loading, setLoading] = React.useState(true);
 
   const [refreshing, setRefreshing] = React.useState(false);
+  // Bumped by the Refresh button only: the Creators card has its own route and skips the 2-minute poll.
+  const [refreshKey, setRefreshKey] = React.useState(0);
   const { hidden, toggle } = useHiddenSections();
   const show = (id: SectionId) => !hidden.has(id);
   // Clicking the yesterday tile or the today tile opens its panel under the row.
@@ -337,6 +348,17 @@ export function Overview({ onNavigate }: { onNavigate: (id: DashId) => void }) {
   const ns = data?.northStar ?? null;
   const rev = data?.revenue ?? null;
 
+  // A new format the competitor card is already showing isn't repeated up here.
+  // With the card hidden, or before its job has caught it, the alert stays.
+  const inCard = new Set(
+    show("competitors")
+      ? (data?.competitors?.brands ?? []).flatMap((b) =>
+          b.newFormats.map((f) => `competitor-format:${b.pageId}:${f.format}`),
+        )
+      : [],
+  );
+  const alerts = data?.urgent?.filter((a) => !inCard.has(a.id)) ?? null;
+
   return (
     <div>
       <PageHeader
@@ -356,6 +378,7 @@ export function Overview({ onNavigate }: { onNavigate: (id: DashId) => void }) {
               busy={refreshing}
               onClick={async () => {
                 setRefreshing(true);
+                setRefreshKey((k) => k + 1);
                 try {
                   await load(true);
                 } finally {
@@ -390,7 +413,7 @@ export function Overview({ onNavigate }: { onNavigate: (id: DashId) => void }) {
         </Card>
       ) : (
         <>
-          <NeedsAttention alerts={data?.urgent ?? null} onNavigate={onNavigate} />
+          <NeedsAttention alerts={alerts} onNavigate={onNavigate} />
 
           {/* North star + the money numbers next to it. */}
           <div
@@ -498,6 +521,18 @@ export function Overview({ onNavigate }: { onNavigate: (id: DashId) => void }) {
           {show("paid") && (
             <PaidPanel paid={data?.paid ?? null} onOpen={() => onNavigate("marketing")} />
           )}
+
+          {show("competitors") && (
+            <CompetitorsPanel section={data?.competitors ?? null} onNavigate={onNavigate} />
+          )}
+
+          {/* What we're testing — a decision surface, so it sits with the money
+              sections rather than down with the pipelines. */}
+          {show("experiments") && (
+            <ExperimentsPanel section={data?.experiments ?? null} onNavigate={onNavigate} />
+          )}
+
+          {show("creators") && <CreatorsPanel onNavigate={onNavigate} refreshKey={refreshKey} />}
 
           {show("views") && <ViewsPanel views={data?.views ?? null} />}
 

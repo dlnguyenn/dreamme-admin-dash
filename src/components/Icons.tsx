@@ -294,6 +294,25 @@ export const Icons = {
       <path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v4.5h-4.5" />
     </Icon>
   ),
+  Eye: (p: IconProps) => (
+    <Icon {...p}>
+      <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" />
+      <circle cx="12" cy="12" r="3" />
+    </Icon>
+  ),
+  Heart: (p: IconProps) => (
+    <Icon {...p}>
+      <path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.2a4.3 4.3 0 0 1 7.5 2.6C19.5 15.4 12 20 12 20Z" />
+    </Icon>
+  ),
+  Share: (p: IconProps) => (
+    <Icon {...p}>
+      <circle cx="17.5" cy="5.5" r="2.5" />
+      <circle cx="6.5" cy="12" r="2.5" />
+      <circle cx="17.5" cy="18.5" r="2.5" />
+      <path d="m8.7 10.8 6.6-4M8.7 13.2l6.6 4" />
+    </Icon>
+  ),
   UserOutline: (p: IconProps) => (
     <Icon {...p}>
       <path d="M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM4.5 20c.8-3.5 3.8-5.5 7.5-5.5s6.7 2 7.5 5.5" />

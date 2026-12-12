@@ -59,6 +59,23 @@ interface SegmentationResponse {
   };
 }
 
+/**
+ * The reason out of a Mixpanel error body. Mixpanel answers
+ * {"request": "<the whole query string>", "status": "error", "error": "<why>"},
+ * so cutting the raw text to 200 characters kept the request and lost the
+ * reason. Put the reason first; fall back to the text without the request.
+ */
+export function mixpanelErrorText(raw: string): string {
+  try {
+    const body = JSON.parse(raw) as Record<string, unknown>;
+    const reason = body.error ?? body.message ?? body.detail;
+    if (typeof reason === "string" && reason.trim()) return reason.trim().slice(0, 300);
+  } catch {
+    // Not JSON (an HTML error page, a truncated body): use the text itself.
+  }
+  return raw.replace(/"request":\s*"(?:[^"\\]|\\.)*",?\s*/, "").replace(/\s+/g, " ").trim().slice(0, 300);
+}
+
 async function query<T>(path: string, params: Record<string, string>): Promise<T> {
   if (!mixpanelConfigured()) {
     throw new Error(
@@ -80,7 +97,7 @@ async function query<T>(path: string, params: Record<string, string>): Promise<T
       cache: "no-store",
     });
     if (res.ok) return (await res.json()) as T;
-    const text = (await res.text()).slice(0, 200);
+    const text = mixpanelErrorText(await res.text());
     if (!RETRYABLE.has(res.status) || attempt >= 2) {
       throw new Error(`Mixpanel ${res.status}: ${text}`);
     }
@@ -160,6 +177,51 @@ export async function segmentationOn(
   }
   segCache.set(key, { at: Date.now(), value: out });
   return out;
+}
+
+/**
+ * Run a JQL script (POST /api/query/jql) and return its rows. JQL sees every
+ * event at once, which is how the App Analytics daily sync gets all events'
+ * users and totals in ONE query instead of one per event. Two things to know:
+ * `event.time` and the from/to dates are UTC here (the segmentation endpoints
+ * above use the project's Eastern days), and a query counts against the same
+ * ~60/hour limit. Not cached: callers store what they fetch.
+ */
+export async function jql<T>(script: string, params: Record<string, unknown>): Promise<T[]> {
+  if (!mixpanelConfigured()) {
+    throw new Error(
+      "MIXPANEL_SERVICE_ACCOUNT_USER / MIXPANEL_SERVICE_ACCOUNT_SECRET not set",
+    );
+  }
+  const auth = Buffer.from(
+    `${serviceAccount()}:${serviceSecret()}`,
+  ).toString("base64");
+  const url = `${apiHost()}/api/query/jql?project_id=${encodeURIComponent(mixpanelProjectId())}`;
+
+  let attempt = 0;
+  while (true) {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: {
+        Authorization: `Basic ${auth}`,
+        Accept: "application/json",
+        "Content-Type": "application/x-www-form-urlencoded",
+      },
+      body: new URLSearchParams({ script, params: JSON.stringify(params) }),
+      cache: "no-store",
+    });
+    if (res.ok) {
+      const body = (await res.json()) as unknown;
+      if (!Array.isArray(body)) throw new Error("Mixpanel JQL returned something other than rows");
+      return body as T[];
+    }
+    const text = mixpanelErrorText(await res.text());
+    if (!RETRYABLE.has(res.status) || attempt >= 2) {
+      throw new Error(`Mixpanel JQL ${res.status}: ${text}`);
+    }
+    await sleep(1000 * Math.pow(2, attempt));
+    attempt++;
+  }
 }
 
 /** Exposed for tests — module-level cache would otherwise leak between them. */

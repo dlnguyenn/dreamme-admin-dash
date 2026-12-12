@@ -10,6 +10,8 @@
     { "path": "/api/cron/spend/apify", "schedule": "15 8 * * *" },
     { "path": "/api/cron/spend/gemini", "schedule": "30 8 * * *" },
     { "path": "/api/cron/sync-ad-insights", "schedule": "0 7 * * *" },
+    { "path": "/api/cron/retag-competitor-ads", "schedule": "10 7 * * *" },
+    { "path": "/api/cron/competitor-digest", "schedule": "30 9 * * *" },
     { "path": "/api/cron/sync-qualified-trials", "schedule": "0 7 * * *" },
     { "path": "/api/cron/sync-revenuecat", "schedule": "30 7 * * *" },
     { "path": "/api/cron/sync-tiktok-ads", "schedule": "15 7 * * *" },
@@ -22,8 +24,18 @@
     { "path": "/api/cron/support-poll", "schedule": "0 10 * * *" },
     { "path": "/api/cron/refresh-meta-tokens", "schedule": "0 9 * * 1" },
     { "path": "/api/cron/drain-tiktok-events", "schedule": "30 10 * * *" },
+    { "path": "/api/cron/experiment-digest", "schedule": "40 12 * * *" },
     { "path": "/api/cron/step-down-report", "schedule": "0 13 * * *" },
     { "path": "/api/cron/sync-store-reviews", "schedule": "30 11 * * *" },
-    { "path": "/api/cron/chase-alerts", "schedule": "0 12 * * *" }
+    { "path": "/api/cron/chase-alerts", "schedule": "0 12 * * *" },
+    { "path": "/api/cron/sync-mixpanel", "schedule": "20 9 * * *" },
+    { "path": "/api/cron/daily-brief", "schedule": "0 12 * * *" },
+    { "path": "/api/cron/sync-asa", "schedule": "0 11 * * *" },
+    { "path": "/api/cron/asa-weekly", "schedule": "30 13 * * 1" },
+    { "path": "/api/cron/sync-aso", "schedule": "15 12 * * *" },
+    { "path": "/api/cron/aso-ranks", "schedule": "0 13 * * *" },
+    { "path": "/api/cron/aso-ranks-2", "schedule": "0 15 * * *" },
+    { "path": "/api/cron/attr-match", "schedule": "35 7 * * *" },
+    { "path": "/api/cron/attr-capi", "schedule": "50 7 * * *" }
   ]
 }

@@ -13,11 +13,11 @@ import {
   type MobileTab,
 } from "./MobileTabBar";
 import { useIsMobile } from "@/lib/useIsMobile";
+import { resolveTabLink, type CreatorsView, type PipelineView } from "@/lib/creator-tabs";
 import { Overview } from "./Overview";
 import { ComingSoon } from "./ComingSoon";
 import { TweaksPanel, type Tweaks } from "./TweaksPanel";
 import { API } from "@/lib/supabase";
-import { devAuthBypass } from "@/lib/dev-auth";
 import type { DashState } from "@/lib/types";
 
 // Every tab but Overview loads its code when first opened, so the first page
@@ -40,7 +40,15 @@ const MarketingEfficiency = dynamic(() => import("./MarketingEfficiency").then((
 const SwitchbackTest = dynamic(() => import("./SwitchbackTest").then((m) => m.SwitchbackTest), { ssr: false, loading: TabLoading });
 const TrialEmails = dynamic(() => import("./TrialEmails").then((m) => m.TrialEmails), { ssr: false, loading: TabLoading });
 const Mmp = dynamic(() => import("./mmp/Mmp").then((m) => m.Mmp), { ssr: false, loading: TabLoading });
+const AppleAds = dynamic(() => import("./asa/AppleAds").then((m) => m.AppleAds), { ssr: false, loading: TabLoading });
+const AsoTab = dynamic(() => import("./aso/AsoTab").then((m) => m.AsoTab), { ssr: false, loading: TabLoading });
+const CompetitorAdsTab = dynamic(() => import("./competitor-ads/CompetitorAdsTab").then((m) => m.CompetitorAdsTab), { ssr: false, loading: TabLoading });
 const AprilPlan = dynamic(() => import("./plan/AprilPlan").then((m) => m.AprilPlan), { ssr: false, loading: TabLoading });
+const Errors = dynamic(() => import("./errors/Errors").then((m) => m.Errors), { ssr: false, loading: TabLoading });
+const CreatorsTab = dynamic(() => import("./CreatorsTab").then((m) => m.CreatorsTab), { ssr: false, loading: TabLoading });
+const OrganicPipeline = dynamic(() => import("./OrganicPipeline").then((m) => m.OrganicPipeline), { ssr: false, loading: TabLoading });
+const CreatorPerformance = dynamic(() => import("./CreatorPerformance").then((m) => m.CreatorPerformance), { ssr: false, loading: TabLoading });
+const CreatorPipeline = dynamic(() => import("./CreatorPipeline").then((m) => m.CreatorPipeline), { ssr: false, loading: TabLoading });
 const StoreReviews = dynamic(() => import("./StoreReviews").then((m) => m.StoreReviews), { ssr: false, loading: TabLoading });
 const CreativeAnalytics = dynamic(() => import("./CreativeAnalytics").then((m) => m.CreativeAnalytics), { ssr: false, loading: TabLoading });
 const FeatureRequestsDashboard = dynamic(() => import("./FeatureRequestsDashboard").then((m) => m.FeatureRequestsDashboard), { ssr: false, loading: TabLoading });
@@ -65,6 +73,10 @@ export function App() {
   const [hydrated, setHydrated] = React.useState(false);
   const [authed, setAuthed] = React.useState(false);
   const [role, setRole] = React.useState<"admin" | "user">("user");
+  // Who is signed in, from /api/auth/me (null until checked or when signed out).
+  const [authChecked, setAuthChecked] = React.useState(false);
+  const [accountKind, setAccountKind] = React.useState<string | null>(null);
+  const [googleReady, setGoogleReady] = React.useState(true);
   const [viewAs, setViewAs] = React.useState<"admin" | "user">("user");
 
   const [state, setState] = React.useState<DashState>({
@@ -75,6 +87,9 @@ export function App() {
   const [syncError, setSyncError] = React.useState<string | null>(null);
 
   const [current, setCurrent] = React.useState<DashId>("overview");
+  // The view inside a tab that a ?tab=&view= link asked for. Only the first screen uses it.
+  const [linkView, setLinkView] = React.useState<{ tab: string; view: string | null } | null>(null);
+  const viewFor = (tab: string) => (linkView?.tab === tab ? linkView.view : null);
   const [sidebarCollapsed, setSidebarCollapsed] = React.useState(false);
   const [tweaks, setTweaks] = React.useState<Tweaks>(TWEAK_DEFAULTS);
   const [tweaksOpen, setTweaksOpen] = React.useState(false);
@@ -88,38 +103,16 @@ export function App() {
   const [supportUnread, setSupportUnread] = React.useState(0);
   // Threads unanswered >24h: red "!" + Support Inbox pinned to the top.
   const [supportAttention, setSupportAttention] = React.useState(0);
+  // Creators waiting on a reply (Creator Pipeline, Inbox view).
+  const [creatorWaiting, setCreatorWaiting] = React.useState(0);
+  const [creatorReview, setCreatorReview] = React.useState(0);
 
   // Hydrate from storage after mount to avoid SSR/CSR mismatch
   React.useEffect(() => {
     try {
-      // On localhost in dev, skip the password gate (see lib/dev-auth).
-      // Compiles away in production builds, so deployed prod stays gated.
-      const bypass = devAuthBypass();
-      if (bypass || sessionStorage.getItem("dreamme.auth") === "1") setAuthed(true);
-      const stored = sessionStorage.getItem("dreamme.role");
-      const savedRole =
-        stored === "admin" || stored === "user" ? stored : bypass ? "admin" : null;
-      if (savedRole === "admin" || savedRole === "user") {
-        setRole(savedRole);
-        // viewAs is read from sessionStorage, NOT localStorage, and is cleared
-        // when the browser closes. It exists so an admin can preview what a
-        // creator sees; it is a debug affordance, not a saved preference.
-        //
-        // In localStorage it was a trap with no visible cause: one click of the
-        // sidebar Admin/User toggle, at any point, silently demoted you on
-        // every subsequent visit forever. Every adminOnly screen vanished and
-        // the visibleNavItems bounce dropped you on Content Pipeline, which
-        // reads exactly like "the new landing tab didn't ship".
-        const savedView = sessionStorage.getItem("dreamme.viewAs");
-        if (savedRole === "admin" && (savedView === "admin" || savedView === "user")) {
-          setViewAs(savedView);
-        } else {
-          setViewAs(savedRole);
-        }
-        // Clear the old localStorage key so a value stored by a previous build
-        // can't keep demoting this browser.
-        localStorage.removeItem("dreamme.viewAs");
-      }
+      // Clear the old localStorage key so a value stored by a previous build
+      // can't keep demoting this browser.
+      localStorage.removeItem("dreamme.viewAs");
       // Deliberately NOT restoring the last-visited tab. Every launch lands on
       // Overview (the `current` initial state), because the whole point of that
       // screen is to be the thing you see before you go looking for anything
@@ -132,9 +125,13 @@ export function App() {
       // ?tab= still wins, so a link from elsewhere (a Trello ticket, a
       // bookmark) lands where it points. Validated against NAV_ITEMS — never
       // trust the param.
-      const urlTab = new URLSearchParams(window.location.search).get("tab");
-      if (urlTab && NAV_ITEMS.some((n) => n.id === urlTab)) {
-        setCurrent(urlTab as DashId);
+      // Moved tabs (old ?tab=creator-leads, the Pipeline's old Team view) are
+      // resolved first, so their old links still land on the right screen.
+      const params = new URLSearchParams(window.location.search);
+      const link = resolveTabLink(params.get("tab"), params.get("view"));
+      if (link.tab && NAV_ITEMS.some((n) => n.id === link.tab)) {
+        setCurrent(link.tab as DashId);
+        setLinkView({ tab: link.tab, view: link.view });
       }
       const savedTweaks = localStorage.getItem("dreamme.tweaks");
       if (savedTweaks) {
@@ -144,14 +141,61 @@ export function App() {
     setHydrated(true);
   }, []);
 
+  // Sign-in lives in an HttpOnly cookie the page can't read, so ask the
+  // server who this is. 401 shows the sign-in screen. On localhost in dev the
+  // server answers as an admin without a sign-in (kind "dev").
+  React.useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch("/api/auth/me", { cache: "no-store" });
+        const body = (await res.json().catch(() => null)) as
+          | {
+              ok?: boolean;
+              googleConfigured?: boolean;
+              account?: { kind: string; role: "admin" | "user" };
+            }
+          | null;
+        if (cancelled) return;
+        if (res.ok && body?.account) {
+          const r = body.account.role === "admin" ? "admin" : "user";
+          // A few components still read the role from sessionStorage.
+          sessionStorage.setItem("dreamme.role", r);
+          setRole(r);
+          // viewAs is read from sessionStorage, NOT localStorage, and is
+          // cleared when the browser closes. It exists so an admin can preview
+          // what a creator sees; it is a debug affordance, not a saved
+          // preference. (In localStorage it silently demoted the browser
+          // forever after one click of the sidebar toggle.)
+          const savedView = sessionStorage.getItem("dreamme.viewAs");
+          setViewAs(r === "admin" && (savedView === "admin" || savedView === "user") ? savedView : r);
+          setAccountKind(body.account.kind);
+          setAuthed(true);
+        } else {
+          setGoogleReady(body?.googleConfigured !== false);
+          setAuthed(false);
+        }
+      } catch {
+        if (!cancelled) setAuthed(false);
+      } finally {
+        if (!cancelled) setAuthChecked(true);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   // No tab persistence: nothing reads it back, so writing it would only leave
   // a stale key behind for the next person to wonder about.
 
   React.useEffect(() => {
-    if (!hydrated) return;
+    // Wait for sign-in: before it, viewAs is the "user" placeholder, and
+    // writing that would demote an admin when /api/auth/me reads it back.
+    if (!hydrated || !authed) return;
     // sessionStorage: the viewer preview lasts for this browser session only.
     sessionStorage.setItem("dreamme.viewAs", viewAs);
-  }, [viewAs, hydrated]);
+  }, [viewAs, hydrated, authed]);
 
   React.useEffect(() => {
     // Must wait for hydration AND auth: viewAs starts at "user" and only
@@ -211,7 +255,7 @@ export function App() {
     };
   }, [authed, refresh]);
 
-  // Poll the support unread count for the sidebar badge (admin only).
+  // Poll the support unread and creator inbox counts for the sidebar badges (admin only).
   React.useEffect(() => {
     if (!authed || role !== "admin") return;
     let cancelled = false;
@@ -229,6 +273,11 @@ export function App() {
         if (!cancelled && body?.ok && typeof body.needsAttentionCount === "number") {
           setSupportAttention(body.needsAttentionCount);
         }
+      } catch {}
+      try {
+        const res = await fetch("/api/creator-inbox?countOnly=1", { cache: "no-store" });
+        const body = (await res.json().catch(() => null)) as { ok?: boolean; waiting?: number } | null;
+        if (!cancelled && body?.ok && typeof body.waiting === "number") setCreatorWaiting(body.waiting);
       } catch {}
     };
     poll();
@@ -253,10 +302,10 @@ export function App() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  if (!hydrated) return null;
+  if (!hydrated || !authChecked) return null;
 
   // Make the dev bypass obvious so it's never silently "logged in".
-  const devBadge = devAuthBypass() ? (
+  const devBadge = accountKind === "dev" ? (
     <div
       style={{
         position: "fixed",
@@ -280,21 +329,21 @@ export function App() {
   if (!authed) {
     return (
       <ToastProvider>
-        <Gate
-          onEnter={(r) => {
-            setRole(r);
-            setViewAs(r);
-            setAuthed(true);
-          }}
-        />
+        <Gate googleReady={googleReady} />
       </ToastProvider>
     );
   }
 
-  const logout = () => {
+  const logout = async () => {
+    try {
+      await fetch("/api/auth/signout", { method: "POST" });
+    } catch {}
     sessionStorage.removeItem("dreamme.auth");
     sessionStorage.removeItem("dreamme.role");
-    setAuthed(false);
+    sessionStorage.removeItem("dreamme.viewAs");
+    // Local dev answers "signed in" without a cookie, so just reload there.
+    if (accountKind === "dev") window.location.reload();
+    else setAuthed(false);
   };
 
   const currentItem =
@@ -353,6 +402,12 @@ export function App() {
     screen = <MarketingEfficiency />;
   } else if (current === "mmp") {
     screen = role === "admin" ? <Mmp /> : <ComingSoon item={currentItem} />;
+  } else if (current === "apple-ads") {
+    screen = role === "admin" ? <AppleAds /> : <ComingSoon item={currentItem} />;
+  } else if (current === "aso") {
+    screen = role === "admin" ? <AsoTab /> : <ComingSoon item={currentItem} />;
+  } else if (current === "competitor-ads") {
+    screen = role === "admin" ? <CompetitorAdsTab /> : <ComingSoon item={currentItem} />;
   } else if (current === "plan") {
     screen = role === "admin" ? <AprilPlan /> : <ComingSoon item={currentItem} />;
   } else if (current === "stepdown") {
@@ -402,6 +457,20 @@ export function App() {
     screen = role === "admin"
       ? <ClipperAdmin />
       : <ComingSoon item={currentItem} />;
+  } else if (current === "errors") {
+    screen = role === "admin" ? <Errors /> : <ComingSoon item={currentItem} />;
+  } else if (current === "creators") {
+    screen = role === "admin"
+      ? <CreatorsTab initialView={viewFor("creators") as CreatorsView | null} onReviewCount={setCreatorReview} />
+      : <ComingSoon item={currentItem} />;
+  } else if (current === "creator-pipeline") {
+    screen = role === "admin"
+      ? <CreatorPipeline onInboxCount={setCreatorWaiting} initialView={viewFor("creator-pipeline") as PipelineView | null} />
+      : <ComingSoon item={currentItem} />;
+  } else if (current === "organic-pipeline") {
+    screen = role === "admin" ? <OrganicPipeline /> : <ComingSoon item={currentItem} />;
+  } else if (current === "creator-performance") {
+    screen = role === "admin" ? <CreatorPerformance onNavigate={setCurrent} /> : <ComingSoon item={currentItem} />;
   } else if (current === "reviews") {
     screen = role === "admin" ? <StoreReviews isAdmin /> : <ComingSoon item={currentItem} />;
   } else if (current === "support") {
@@ -429,7 +498,7 @@ export function App() {
         setViewAs={setViewAs}
         mobilePipelineMode={mobilePipelineMode}
         setMobilePipelineMode={setMobilePipelineMode}
-        badges={supportUnread > 0 ? { support: supportUnread } : undefined}
+        badges={{ support: supportUnread, "creator-pipeline": creatorWaiting, creators: creatorReview }}
         alerts={supportAttention > 0 ? { support: true } : undefined}
       >
         {screen}

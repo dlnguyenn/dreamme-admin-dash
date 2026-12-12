@@ -19,6 +19,11 @@ import { SUPABASE_URL } from "@/lib/supabase";
 import { doublespeedSource } from "@/lib/viewsources/doublespeed";
 import { sideshiftSource } from "@/lib/viewsources/sideshift";
 import type { SourcePost, ViewSource } from "@/lib/viewsources/types";
+import { withErrorReport } from "@/lib/errors/server-report";
+import { syncSideshiftRoster } from "@/lib/creator-performance-data";
+import { refreshManualPosts } from "@/lib/creator-tracker-data";
+import { liveWatchIO, pullWatchedAccounts } from "@/lib/creator-watch-data";
+import { MissingTableError } from "@/lib/revenue-plan/db";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -56,6 +61,23 @@ async function sbGet<T>(path: string): Promise<T> {
   });
   if (!res.ok) throw new Error(`Supabase ${res.status}: ${(await res.text()).slice(0, 200)}`);
   return res.json() as Promise<T>;
+}
+
+/**
+ * Every row, a page at a time. PostgREST hands back at most 1000 rows a
+ * request whatever `limit` says, so one request silently dropped the rest:
+ * with 1,500 Sideshift posts stored, a third of the day's posts got no
+ * snapshot and no previous value for the never-decrease guard.
+ */
+async function sbGetAll<T>(path: string): Promise<T[]> {
+  const PAGE = 1000;
+  const out: T[] = [];
+  for (let offset = 0; offset < 200 * PAGE; offset += PAGE) {
+    const rows = await sbGet<T[]>(`${path}&order=id.asc&limit=${PAGE}&offset=${offset}`);
+    out.push(...rows);
+    if (rows.length < PAGE) break;
+  }
+  return out;
 }
 
 async function sbUpsert(
@@ -132,8 +154,8 @@ async function syncSource(
   // 2) Posts. Read back what we already hold so the never-decrease guard has
   //    a previous value to compare against.
   const posts = await source.listPosts(since);
-  const existing = await sbGet<ExistingPost[]>(
-    `social_posts?select=id,source_post_id,views&source=eq.${source.key}&limit=10000`,
+  const existing = await sbGetAll<ExistingPost>(
+    `social_posts?select=id,source_post_id,views&source=eq.${source.key}`,
   );
   const prevViews = new Map(existing.map((r) => [r.source_post_id, r.views]));
 
@@ -167,11 +189,32 @@ async function syncSource(
     `${source.key} posts`,
   );
 
+  // 2b) Whose post it is and what it says, for the Creator Performance tab.
+  //     Its own pass on purpose: these columns arrive with migration 0145, and
+  //     an error here must only cost the details, never the snapshot below.
+  const details = posts
+    .filter((p) => p.detail)
+    .map((p) => ({
+      source: source.key,
+      source_post_id: p.sourcePostId,
+      platform: p.platform,
+      contract_id: p.detail!.contractId,
+      contractor_id: p.detail!.contractorId,
+      program_id: p.detail!.programId,
+      program_name: p.detail!.programName,
+      account_handle: p.detail!.accountHandle,
+      caption: p.detail!.caption,
+      thumbnail_url: p.detail!.thumbnailUrl,
+    }));
+  if (details.length > 0) {
+    await chunked("social_posts", details, "source,source_post_id", errors, `${source.key} post details`);
+  }
+
   // 3) Snapshot. Re-read to pick up ids for rows inserted a moment ago, and to
   //    snapshot the stored view count rather than the incoming one — those
   //    differ wherever the guard rejected an update.
-  const after = await sbGet<ExistingPost[]>(
-    `social_posts?select=id,source_post_id,views&source=eq.${source.key}&views=not.is.null&limit=10000`,
+  const after = await sbGetAll<ExistingPost>(
+    `social_posts?select=id,source_post_id,views&source=eq.${source.key}&views=not.is.null`,
   );
   const inWindow = new Set(posts.map((p) => p.sourcePostId));
   const snapshots = after
@@ -196,7 +239,7 @@ async function syncSource(
   };
 }
 
-export async function GET(req: Request) {
+async function handleGET(req: Request) {
   if (!checkIngestAuth(req)) {
     return NextResponse.json({ ok: false, error: "unauthorized" }, { status: 401 });
   }
@@ -229,5 +272,40 @@ export async function GET(req: Request) {
     }
   }
 
-  return NextResponse.json({ ok: errors.length === 0, date: today, results, skipped, errors });
+  // Who is on the Sideshift roster today (Creator Performance tab). After the
+  // posts, and on its own, so a contracts API failure leaves the views intact.
+  let roster: { creators: number; active: number } | null = null;
+  try {
+    roster = await syncSideshiftRoster(today);
+  } catch (e) {
+    errors.push(`sideshift roster: ${(e as Error).message.slice(0, 200)}`);
+  }
+
+  // Posts added by hand on the Overview (migration 0151). Last, and on its own:
+  // a ScrapeCreators failure here costs only these posts' numbers.
+  let manual: { posts: number; updated: number } | null = null;
+  try {
+    const r = await refreshManualPosts(today);
+    manual = { posts: r.posts, updated: r.updated };
+    errors.push(...r.errors.map((e) => `manual post ${e}`));
+  } catch (e) {
+    errors.push(`manual posts: ${(e as Error).message.slice(0, 200)}`);
+  }
+
+  // Watched creator accounts (migration 0152): new videos become "Is this
+  // ours?" questions on the Overview. Last, after every snapshot is written, so
+  // a slow ScrapeCreators day can only cost these questions a day's delay;
+  // nothing here is counted until an admin answers Yes.
+  let watch: { accounts: number; pages: number; found: number; transcripts: number; flagged: number } | null = null;
+  try {
+    const r = await pullWatchedAccounts(liveWatchIO);
+    watch = { accounts: r.accounts, pages: r.pages, found: r.found, transcripts: r.transcripts, flagged: r.flagged };
+    errors.push(...r.errors.map((e) => `watch ${e}`));
+  } catch (e) {
+    if (!(e instanceof MissingTableError)) errors.push(`watch: ${(e as Error).message.slice(0, 200)}`);
+  }
+
+  return NextResponse.json({ ok: errors.length === 0, date: today, results, roster, watch, manual, skipped, errors });
 }
+
+export const GET = withErrorReport("/api/cron/sync-post-views", handleGET);

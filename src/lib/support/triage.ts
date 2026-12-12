@@ -6,11 +6,15 @@
  *  - no em/en dashes anywhere in a draft (Dan's rule for his-voice email)
  *  - no markdown bold (replies go out as plain text, so ** would show literally)
  *  - sign-off "Dan, co-founder of DreamMe" is always present
+ * Between the model and those guards, both drafts go through the humanizer
+ * pass (./humanize.ts), which edits out the signs of AI writing.
  * A static sender deny-list short-circuits BEFORE spending tokens.
  */
 import { callClaude, firstJson, anthropicConfigured } from "@/lib/anthropic";
 import { messageText } from "./email-text";
 import { isStripeRetrying, stripeStatusOf } from "./action-effects";
+import { bugUrgencyFloor, feedbackCategoryOf } from "./bug-report";
+import { AI_TELLS, humanizeDrafts } from "./humanize";
 import type {
   SubscriptionInfo,
   SupportMessageRow,
@@ -108,14 +112,22 @@ const SIGNOFF = "Dan, co-founder of DreamMe";
  * an apology (which is exactly where the model tends to go flat).
  */
 const WARM_CLOSERS = [
-  "Thanks so much for bearing with me!",
-  "Thanks so much for giving DreamMe a try!",
+  "Thanks for bearing with me!",
+  "Thanks for giving DreamMe a try!",
 ];
 
-/** DreamMe's voice is bubbly: a reply with no exclamation mark is off-brand. */
+/** DreamMe's voice is warm: a reply with no "!" and no ":)" is off-brand. */
 export function hasEnthusiasm(text: string): boolean {
-  return text.includes("!");
+  return text.includes("!") || text.includes(":)");
 }
+
+/**
+ * How Dan's sent replies read. Shown to the drafting prompt and used as the
+ * humanizer's voice sample. Names and facts are made up.
+ */
+export const VOICE_EXAMPLES = `"Hi Jo! I've cancelled your trial, so you won't be charged on July 31. Thanks for giving DreamMe a try, and if you ever have feedback, message me anytime, I read every email myself :)"
+"Hi Jo! Those two numbers should match, so something's off. Could you send me your starting weight and the last weight you logged? I'll check what the app is doing with them & get back to you. Anything else you notice, just reply here, I read all of these personally!"
+"Hi Jo, sorry about the double charge. I've refunded the second one, so it should be back on your card in a few days. We're a tiny team & I read every email myself, so if anything else feels off, tell me!"`;
 
 /**
  * Guarantee the brand voice. The model reliably drops all enthusiasm on
@@ -131,6 +143,31 @@ export function ensureEnthusiasm(text: string, variant = 0): string {
   const bodyPart = text.slice(0, idx).replace(/\s+$/, "");
   const signPart = text.slice(idx);
   return `${bodyPart}\n\n${closer}\n\n${signPart}`;
+}
+
+/**
+ * Dan wants every AI draft to tell people they can write any time and that he
+ * reads every email himself (2026-12-02). The prompt asks for it in the
+ * model's own words; these fixed versions fill in when a draft has none.
+ * "feel free to" is avoided on purpose: it is on the AI_TELLS list.
+ */
+export const PERSONAL_LINES = [
+  "If you have any other feedback, message me anytime, I read every email myself :)",
+  "And if anything else comes up, just reply here. I read all of our emails personally!",
+];
+
+/** True when a draft already says Dan reads the emails himself. Pure — unit-tested. */
+export function hasPersonalLine(text: string): boolean {
+  return /\bread\b[^.!?\n]*\b(myself|personally)\b/i.test(text) || /\bpersonally read\b/i.test(text);
+}
+
+/** Add the personal line above the sign-off when a draft has none. Pure — unit-tested. */
+export function ensurePersonalLine(text: string, variant = 0): string {
+  if (hasPersonalLine(text)) return text;
+  const line = PERSONAL_LINES[variant % PERSONAL_LINES.length];
+  const idx = text.toLowerCase().lastIndexOf(SIGNOFF.toLowerCase());
+  if (idx === -1) return `${text.replace(/\s+$/, "")}\n\n${line}`;
+  return `${text.slice(0, idx).replace(/\s+$/, "")}\n\n${line}\n\n${text.slice(idx)}`;
 }
 
 export function cleanDraft(raw: string, variant = 0): string {
@@ -287,6 +324,58 @@ Mention it, in one or two plain sentences, whenever it actually helps this perso
 - they cancelled or are cancelling and seem to want to keep using the app.
 Do NOT mention it to someone who is already subscribed and using the app, in a pure refund or billing-dispute reply where it would read as a dodge, or when it has nothing to do with their message. Never claim the free version includes any particular feature, and never present it as a substitute for doing what they asked (if Dan is handling a cancel or deletion, still say so).`;
 
+/**
+ * What counts as a bug report. Exported for unit tests; the acknowledgement
+ * planned for bug threads will key on this flag, so it has to be strict
+ * about what is NOT a bug.
+ */
+export const BUG_REPORT_GUIDANCE = `"bug_report" is true when the user reports that something in the DreamMe app is broken or not behaving the way it should: it freezes, crashes, gets stuck, is suddenly very slow to open or load, shows an error or a blank screen, will not load or open, does not save or loses what they entered, a value they changed will not change, a button or screen does nothing or is covered or cut off, a notification or reminder does not arrive, a streak, total or other number shown is wrong, their data, history or account contents have gone missing, sign-in or restoring a purchase fails inside the app, or the app does something different from what it says it does.
+"bug_report" describes what the conversation is ABOUT, not whether it is still open: if the user reported a malfunction anywhere in the conversation it stays true after Dan has replied, worked around it or fixed it, and when the latest message is only a thank-you or a follow-up. It is also true when the same message asks for a refund, a cancellation or something new.
+It is false when nothing in the app is malfunctioning: a how-to question ("how do I change my shot day?"), any billing ask (being charged, charged the wrong amount, charged during or after a trial or an offer, a refund that has not arrived, or not knowing how to cancel are billing, never bugs), a paywall or subscription screen doing its job, a complaint about price, content, the number of steps or other design choices, general praise or dislike, and medical questions. "It doesn't work for me" meaning the product did not suit them is false. "The app won't let me ..." about something DreamMe simply does not offer (a second medication, an integration, an option that does not exist) is feature_request, not bug_report; it is a bug only when the thing exists and fails.
+It can be true alongside any classification, and together with feature_request when one message does both (reports a broken thing and asks for a new one).`;
+
+/**
+ * The exit question (Dan, 2026-12-07): refund replies end by asking what we
+ * could improve. "one thing we could improve" never changes, so the answers
+ * can be found by searching sent replies. The same rule is in the Discord
+ * support agent's brief (agent-departments/departments/support.md); change both.
+ */
+export const EXIT_QUESTION =
+  "If you don't mind me asking, what didn't you like about DreamMe, or what's one thing we could improve? Your answers help other GLP-1 users who use DreamMe in the future and I read every reply myself :)";
+
+/**
+ * The model decides first ("exit_reason_given", "ask_exit_question"), and this
+ * enforces it: with a prompt rule alone, a sampled draft still asked someone who
+ * had just said what was wrong. Pure — unit-tested.
+ */
+export function dropExitQuestion(text: string): string {
+  return text
+    .split("\n")
+    .map((line) =>
+      line.includes("one thing we could improve")
+        ? line.replace(/(?:If you don't mind me asking, )?[^.!?\n]*one thing we could improve\?(?: Your answers help[^\n]*?myself(?: :\)|[.!])?)?/, "").trimEnd()
+        : line,
+    )
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
+export const EXIT_QUESTION_GUIDANCE = `EXIT QUESTION: decide "ask_exit_question" before writing the drafts. It is true only when the user asks for a refund and none of the exceptions below applies. When it is true, BOTH drafts end (just before the sign-off) with exactly this, in place of the "message me anytime" line:
+"${EXIT_QUESTION}"
+Answer the refund ask fully first. The question is never a condition of getting help, and never comes with a list of reasons or an offer.
+Exceptions, where "ask_exit_question" is false and both drafts use the normal closing line: they already said why they are leaving or what they didn't like, even in half a sentence ("the scanner kept getting meals wrong", "I don't use it", "too expensive"); it is our billing mistake, a double charge, or a failed or past-due charge; they are angry or distressed, or mention a health reason; or it was already asked earlier in the conversation.
+If they are answering the question, thank them briefly and specifically: no pitch, no defending, no promised fix.`;
+
+/**
+ * 2026-12-07: a draft told someone a missing food "is getting added to the list
+ * right now". Nothing it was given said so. The Discord support agent's brief
+ * (agent-departments/departments/support.md) has the same rule; change both.
+ */
+export const UNCONFIRMED_WORK_GUIDANCE = `WORK ON THE APP: you do not know what is being built, fixed or added, and nobody has started on this because they wrote in. Never say or imply that something has been, is being or will be fixed, added, improved or built, that the team is on it, or that it has been passed to anyone, and never confirm that a problem is widespread or already known. This covers soft versions too: "we're filling the gaps", "we're working on it", "it's on our list", "coming soon". The only exception is something Dan already said himself earlier in this conversation.
+What a draft can say: that Dan will look into it, what he needs from them to do that, and how to do it in the app today if you were told how. For an idea, thank them for it and say he'll think about it.
+This is about the app only. Cancelling and refunding follow the platform guidance.`;
+
 export async function triageThread(params: {
   subject: string | null;
   fromEmail: string | null;
@@ -299,6 +388,7 @@ export async function triageThread(params: {
   userContext: UserContext | null;
 }): Promise<{ triage: TriageResult; drafts: string[] }> {
   const internal = isInternalSender(params.fromEmail);
+  const feedbackCategory = feedbackCategoryOf(params.source, params.subject);
 
   if (isDeniedSender(params.fromEmail, params.subject)) {
     return {
@@ -331,36 +421,44 @@ export async function triageThread(params: {
 
   const system = `You triage customer support for DreamMe, a GLP-1 weight-loss companion iOS/Android app with a subscription (7-day free trial). You classify the conversation and write TWO alternative reply drafts in the voice of Dan, the co-founder.
 
-DreamMe's brand voice is BUBBLY, warm and genuinely enthusiastic. Write like a happy human who is glad to help, never like a support desk.
+The drafts must read as if a real person typed them, not a support desk and not an AI assistant. Friendly and quick. If a sentence sounds like customer service or a chatbot, cut it.
 
-Dan's voice rules (strict):
-- Be upbeat and use exclamation marks naturally, usually 1-3 per reply (the greeting, the "that's it!", the thank you). A reply with zero exclamation marks is off-brand.
-- Never aim that energy AT someone's problem. No exclamation mark on an apology or on bad news ("Sorry you were charged twice!" reads as flippant). Be sincere and warm there, and put the brightness in the help, the reassurance, and the thanks.
-- This still applies when someone is upset or owed a refund: apologise plainly, then close warm and bright ("Thanks so much for bearing with me!"). EVERY reply ends up with at least one exclamation mark somewhere. Zero is always wrong.
-- Plain, conversational, short sentences. No corporate speak, no "we apologize for any inconvenience".
-- Thank people warmly and let them feel like a person: we are a tiny team and it genuinely means a lot.
+Voice rules (strict):
+- Open "Hi <first name>!" and then go straight to the answer, or to what Dan has done. No warm-up sentence.
+- Don't repeat their problem back to them, don't tell them they're right, don't praise them for writing in, and don't guess at the cause of a bug ("this sounds like a calculation bug"): say what you'll check.
+- Short and casual: contractions, everyday words, a mix of short and longer sentences. "&" and ":)" are fine. Usually 2-5 sentences before the sign-off.
+- One thank-you at most. End with one line, in your own words and different in each draft, telling them they can message Dan anytime with any other feedback and that he reads every email himself (e.g. "If you have any other feedback, message me anytime, I read every email myself :)"). That line is the reply's warm closer; don't add another. Refund replies usually end with the exit question below instead.
+- Warm, not bubbly: one or two "!" (or a ":)") per reply. Never on an apology or bad news ("Sorry you were charged twice!" reads as flippant). Apologise once, plainly. No "for any inconvenience".
+- If you need something from them, ask for exactly that in one sentence and say what you'll do with it.
+- Never write any of these, they read as AI: ${AI_TELLS.map((p) => `"${p.trim()}"`).join(", ")}. No rule-of-three lists, no "it's not just X, it's Y", no vague upbeat closer.
 - NEVER use em dashes or en dashes.
 - Sign off exactly: "${SIGNOFF}"
-- Keep replies short: 2-6 sentences before the sign-off in most cases.
 - Never promise features or timelines. Never give medical advice; suggest talking to their provider for dosing/medical questions.
 - If the user asked a how-to question, answer it concretely.
-- The two drafts should be genuinely different takes (e.g. one short and punchy, one that explains a little more), not paraphrases. BOTH must sound bubbly and upbeat, neither is the "flat" option.
+- The two drafts should be genuinely different takes (e.g. one very short, one that explains a little more), not paraphrases.
+
+${UNCONFIRMED_WORK_GUIDANCE}
+
+${EXIT_QUESTION_GUIDANCE}
 
 ${FREE_VERSION_GUIDANCE}
 
-This is the target voice, match this energy:
-"Hi Jo! Great news, I've gone ahead and cancelled your trial, so you won't be charged on July 31. Thanks so much for giving DreamMe a try, and if you ever fancy jumping back in you are always welcome!"
+Voice examples. Copy the tone and length only: the names and facts in them are made up, never reuse them.
+${VOICE_EXAMPLES}
 
 Output STRICTLY JSON:
-{"is_spam": boolean, "classification": "refund_request"|"cancel_trial"|"question"|"feedback"|"other", "urgency": "low"|"normal"|"high", "feature_request": boolean, "discount_request": boolean, "summary": string, "drafts": [string, string]}
+{"is_spam": boolean, "classification": "refund_request"|"cancel_trial"|"question"|"feedback"|"other", "urgency": "low"|"normal"|"high", "feature_request": boolean, "discount_request": boolean, "bug_report": boolean, "summary": string, "exit_reason_given": string, "ask_exit_question": boolean, "drafts": [string, string]}
 "summary" is one line for Dan's queue. If is_spam is true (vendor pitch, newsletter, automated notification, obvious bot), set drafts to [].
+"exit_reason_given" quotes the words where the user says why they want out or what they disliked, or is "" if they gave no reason.
 "feature_request" is true when the user asks for, or their problem clearly points to, something DreamMe could build or change in the app: a new feature, setting, option, integration or piece of content (e.g. "let me edit my shot day", "add a dark mode", "support my medication"). It is false for pure billing, cancel or refund asks, bug reports about something that should already work, and how-to questions where nothing is missing. It can be true alongside any classification.
+${BUG_REPORT_GUIDANCE}
 "discount_request" is true when the user asks for a discount, a cheaper or more affordable plan, a promo/coupon/offer code, or loyalty/retention pricing, or says the price is the reason they would cancel or not subscribe. It is false for refund asks and for questions about what they were charged. Never invent a discount or code in the drafts: Dan sends codes himself with a button.
 IMPORTANT: an email whose body quotes our own billing/trial notification ("Your DreamMe free trial ends…", from billing@dreamme.life) is a REAL customer replying to that notification, never spam — even a one-line "please cancel my subscription" above the quote. Those emails invite replies ("a real person will help").`;
 
   const user = `SOURCE: ${params.source === "feedback" ? "in-app feedback form" : "email to help@dreamme.life"}
 FROM: ${params.fromName ?? ""} <${params.fromEmail ?? "unknown"}>
-SUBJECT: ${params.subject ?? "(none)"}
+SUBJECT: ${params.subject ?? "(none)"}${feedbackCategory ? `
+CATEGORY THE USER PICKED IN THE FORM: ${feedbackCategory}` : ""}
 
 ACCOUNT CONTEXT:
 ${describeUser(params.userContext)}
@@ -379,7 +477,10 @@ Classify and draft two replies now.`;
     urgency?: unknown;
     feature_request?: unknown;
     discount_request?: unknown;
+    bug_report?: unknown;
     summary?: unknown;
+    ask_exit_question?: unknown;
+    exit_reason_given?: unknown;
     drafts?: unknown;
   };
   const ask = async (extra?: string): Promise<TriageJson> => {
@@ -392,20 +493,7 @@ Classify and draft two replies now.`;
     return firstJson(raw) as TriageJson;
   };
 
-  let parsed = await ask();
-
-  // The model reliably strips ALL enthusiasm from refund/apology replies,
-  // even though the prompt forbids that. Give it one corrective pass
-  // before falling back to the mechanical closer in cleanDraft().
-  const flat = (p: TriageJson) =>
-    p.is_spam !== true &&
-    Array.isArray(p.drafts) &&
-    p.drafts.some((d) => typeof d === "string" && !hasEnthusiasm(d));
-  if (flat(parsed)) {
-    parsed = await ask(
-      "REWRITE: at least one of those drafts had no exclamation mark, which is off-brand for DreamMe. Keep the apology sincere and exclamation-free, but make sure every draft ends on a warm, bright note that uses one. Return the same JSON shape.",
-    ).catch(() => parsed);
-  }
+  const parsed = await ask();
 
   const classification = CATEGORIES.includes(parsed.classification as ThreadCategory)
     ? (parsed.classification as ThreadCategory)
@@ -415,18 +503,41 @@ Classify and draft two replies now.`;
       ? parsed.urgency
       : "normal";
   const isSpam = parsed.is_spam === true;
-  const drafts = isSpam
+  // The user's own "Bug" pick in the in-app form is not the model's to
+  // overrule. Other form categories prove nothing either way (people file
+  // bugs under "general"), so the model decides those.
+  const bugReport =
+    !isSpam && (feedbackCategory === "bug_report" || parsed.bug_report === true);
+  const modelDrafts = isSpam
     ? []
     : (Array.isArray(parsed.drafts) ? parsed.drafts : [])
         .filter((d): d is string => typeof d === "string" && !!d.trim())
-        .slice(0, 2)
-        .map((d, i) => cleanDraft(d, i));
+        .slice(0, 2);
+  // Second pass: edit out the signs of AI writing (humanizer skill). Keeps
+  // the model's draft wherever the edit fails or drops a fact. cleanDraft()
+  // then guarantees dashes, sign-off and warmth either way.
+  const latestInbound = [...params.messages].reverse().find((m) => m.direction === "inbound");
+  const humanized = modelDrafts.length
+    ? await humanizeDrafts({
+        model: MODEL,
+        drafts: modelDrafts,
+        signoff: SIGNOFF,
+        voiceSample: VOICE_EXAMPLES,
+        latestMessage: latestInbound ? messageText(latestInbound.body_text, latestInbound.body_html) : "",
+      })
+    : [];
+  const askExit =
+    parsed.ask_exit_question === true &&
+    !(typeof parsed.exit_reason_given === "string" && parsed.exit_reason_given.trim());
+  const drafts = humanized.map((d, i) =>
+    cleanDraft(ensurePersonalLine(askExit ? d : dropExitQuestion(d), i), i),
+  );
 
   return {
     triage: {
       is_spam: isSpam,
       classification,
-      urgency,
+      urgency: bugUrgencyFloor(urgency, bugReport, params.userContext),
       summary:
         typeof parsed.summary === "string" && parsed.summary.trim()
           ? parsed.summary.trim()
@@ -434,6 +545,7 @@ Classify and draft two replies now.`;
       internal,
       feature_request: !isSpam && parsed.feature_request === true,
       discount_request: !isSpam && parsed.discount_request === true,
+      bug_report: bugReport,
       model: MODEL,
       triaged_at: new Date().toISOString(),
     },

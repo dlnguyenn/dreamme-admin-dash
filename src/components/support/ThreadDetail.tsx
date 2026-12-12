@@ -10,6 +10,7 @@ import { Button, Chip, useCopy, useToast } from "../ui";
 import { ConfirmDialog } from "../ConfirmDialog";
 import { hueFromName, InitialsAvatar } from "../porcelain";
 import { useIsMobile } from "@/lib/useIsMobile";
+import { bugDetailsReply, canAskForBugDetails, isBugReport } from "@/lib/support/bug-report";
 import {
   inFeatureRequestFolder,
   isFeatureRequest,
@@ -48,6 +49,7 @@ import {
   type RedemptionCopy,
 } from "@/lib/support/offer-redemptions";
 import { messageText, splitQuotedText } from "@/lib/support/email-text";
+import { isAgentDraft } from "@/lib/support/agent-draft";
 import { UserSidebar } from "./UserSidebar";
 
 export function ThreadDetail({
@@ -221,6 +223,7 @@ export function ThreadDetail({
             <Chip>{thread.status.replace("_", " ")}</Chip>
             {thread.urgency === "high" && <Chip tone="danger">urgent</Chip>}
             {needsAttention(thread) && <Chip tone="danger">needs attention!</Chip>}
+            {isBugReport(thread, detail?.messages) && <Chip tone="danger">bug</Chip>}
             {isFeatureRequest(thread) && <Chip tone="accent">feature request</Chip>}
           </div>
           <div
@@ -402,6 +405,41 @@ export function ThreadDetail({
           />
         )}
 
+        {/* Saved reply for bug reports: fills the compose box, a person sends it */}
+        {detail && replyTo && canAskForBugDetails(thread) && (
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 10,
+              flexWrap: "wrap",
+              marginBottom: 20,
+            }}
+          >
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={busy}
+              onClick={() =>
+                fillCompose(
+                  bugDetailsReply(
+                    thread,
+                    detail.messages,
+                    activeDrafts.map((d) => d.body),
+                    detail.feedbackMeta?.platform,
+                  ),
+                )
+              }
+              title="Drops a reply into the compose box asking which screen, what they tapped, their phone and OS version, and a screen recording. Nothing is sent until you press Send."
+            >
+              Insert bug details request
+            </Button>
+            <span style={{ fontSize: 12.5, color: "var(--ink-3)" }}>
+              Asks for the screen, the last tap, phone and OS version, and a recording.
+            </span>
+          </div>
+        )}
+
         {/* Drafts */}
         {activeDrafts.length > 0 && replyTo && (
           <div style={{ marginBottom: 20 }}>
@@ -478,6 +516,7 @@ export function ThreadDetail({
           thread={thread}
           actions={detail?.actions ?? []}
           rcProjectId={detail?.revenueCatProjectId ?? null}
+          feedbackMeta={detail?.feedbackMeta ?? null}
           onInsertTemplate={fillCompose}
           onActionDone={async () => {
             await load();
@@ -873,8 +912,9 @@ function DraftCard({
       }}
     >
       <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+        {/* The departments agent's draft sits in Draft B's place, named so the two can be compared. */}
         <Chip tone={draft.variant === 1 ? "ink" : "neutral"}>
-          Draft {draft.variant === 1 ? "A" : "B"}
+          {isAgentDraft(draft) ? "Agent Response" : `Draft ${draft.variant === 1 ? "A" : "B"}`}
         </Chip>
         {draft.status === "sent" && <Chip tone="success">sent</Chip>}
       </div>

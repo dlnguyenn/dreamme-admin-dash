@@ -442,9 +442,29 @@ export interface RcExperiment {
   id: string;
   display_name: string;
   status: string;
-  started_at: string | null;
-  stopped_at: string | null;
+  /** A number: milliseconds since epoch. Typed loosely so ISO text is read too. */
+  started_at: number | string | null;
+  stopped_at: number | string | null;
   enrollment_percentage: number | null;
+}
+
+/**
+ * One experiment's per-variant results. Big payload (every metric x segment x
+ * arm), so callers reduce it at once with reduceResults in
+ * lib/experiment-results.ts rather than holding it. Same read scope as
+ * fetchExperiments.
+ */
+export async function fetchExperimentResults(
+  experimentId: string,
+  maxRetries = 2,
+): Promise<unknown> {
+  const projectId = getProjectId();
+  if (!projectId) throw new Error("REVENUECAT_PROJECT_ID not set");
+  return rcFetchJson<unknown>(
+    `/projects/${projectId}/experiments/${encodeURIComponent(experimentId)}/results`,
+    {},
+    maxRetries,
+  );
 }
 
 /**
