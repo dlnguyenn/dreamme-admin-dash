@@ -6,8 +6,9 @@
  * connectors, Sideshift's REST has no submissions route), so this works like the Inbox and Team views:
  *   1. team_load.py stores each upload in creator_submissions (migration 0150) with a re-hosted copy of the video.
  *   2. Dan's click stores his decision and note on the row. Nothing is sent from the page.
- *   3. A Claude session runs review-send (DreamMe\Claude tools\creative-pipeline\review_send.py), shows Dan
- *      the decisions and notes, and on his yes calls each platform's review tool, then stamps sent_at.
+ *   3. The hourly creator-review-send task on Dan's PC (DreamMe\Claude tools\creative-pipeline\review_send.py) calls
+ *      each platform's review tool with the decision and note as typed, then stamps sent_at. It doesn't ask again
+ *      (Dan, Dec 11, 2026). A send_error that says "Don't send" is a hand note and is skipped.
  * Pure helpers shared by the component, the API route and tests. Database calls are in creator-review-db.ts.
  */
 import type { TeamMember, TeamSource } from "./creator-team";
