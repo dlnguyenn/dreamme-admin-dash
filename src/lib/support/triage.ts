@@ -15,6 +15,7 @@ import { messageText } from "./email-text";
 import { isStripeRetrying, stripeStatusOf } from "./action-effects";
 import { bugUrgencyFloor, feedbackCategoryOf } from "./bug-report";
 import { AI_TELLS, humanizeDrafts } from "./humanize";
+import { iphoneSignal, YEARLY_REGULAR_PRICE, YEARLY_SPECIAL_PRICE, type MessageLike } from "./offer-codes";
 import type {
   SubscriptionInfo,
   SupportMessageRow,
@@ -274,14 +275,17 @@ export function describeUser(ctx: UserContext | null): string {
     .join("\n");
 }
 
+/**
+ * The sub most worth acting on: a live (or still-retrying) one beats a dead
+ * one — a mixed-store history must not route the reply to the wrong
+ * platform's cancel instructions.
+ */
+function relevantSub(ctx: UserContext | null): SubscriptionInfo | undefined {
+  return ctx?.subscriptions.find((s) => s.isActive || isStripeRetrying(s)) ?? ctx?.subscriptions[0];
+}
+
 export function storeGuidance(ctx: UserContext | null): string {
-  // The sub most worth acting on: a live (or still-retrying) one beats a
-  // dead one — a mixed-store history must not route the reply to the
-  // wrong platform's cancel instructions.
-  const relevant =
-    ctx?.subscriptions.find((s) => s.isActive || isStripeRetrying(s)) ??
-    ctx?.subscriptions[0];
-  const store = relevant?.store;
+  const store = relevantSub(ctx)?.store;
   if (store === "APP_STORE") {
     return `This user subscribed through Apple. Dan CANNOT cancel or refund Apple subscriptions himself. For cancel: Settings app > tap their name > Subscriptions > DreamMe > Cancel. For refunds they must use https://reportaproblem.apple.com and Apple decides. Drafts should explain the relevant steps warmly and apologize for the extra hoop.`;
   }
@@ -410,6 +414,58 @@ export function alreadyAskedForReview(bodies: string[]): boolean {
 }
 
 /**
+ * The price offer (Dan, 2026-12-13): someone who wants a refund because of the
+ * price gets the refund steps AND one offer of a $39.99 first year. Apple only:
+ * the codes redeem in the App Store, and a charge that already went through
+ * can't be lowered, so the refund comes first and Dan sends the code once Apple
+ * confirms it (redeeming earlier could charge them twice). The model only
+ * decides ("price_quote", "offer_lower_price"); code writes the words, so the
+ * prices and the order of the steps are always right. The same rule is in the
+ * Discord support agent's brief (agent-departments/departments/support.md);
+ * change both.
+ */
+export const PRICE_OFFER_GUIDANCE = `PRICE OFFER: "price_quote" is the user's own words saying the price or money is a reason they want their money back ("can't really afford it", "too expensive", "I don't have the extra money", "I meant to get the monthly plan"), or "" if there are none. Naming the amount they were charged, or being upset that a charge happened at all, is not a price reason. Buying the yearly plan by accident when they wanted the cheaper monthly one IS a price reason.
+"offer_lower_price" is true only when they ask for a refund, there is such a quote, and none of these applies: they say they never authorized the charge, had already cancelled before it, or were charged twice; they are angry or distressed, or mention a health reason; or a lower price was already offered earlier in the conversation.
+Never write the offer yourself, and never mention a discount, a code or a lower price: it is added below your draft automatically. Always give the full refund steps, and never try to talk them out of the refund.`;
+
+/**
+ * Can this person use the offer? "yes" = pays through Apple, "maybe" = we don't
+ * know the platform (the offer then says it is for iPhone), "no" = another
+ * store, nothing paid yet, or already on the $39.99 price. Pure, unit-tested.
+ */
+export function priceOfferFit(ctx: UserContext | null, fromEmail: string | null, messages: MessageLike[]): "yes" | "maybe" | "no" {
+  const sub = relevantSub(ctx);
+  if (sub) {
+    const onSpecial = /special/i.test(sub.productId ?? "") || usd(sub.totalPaidUsd) === YEARLY_SPECIAL_PRICE;
+    return sub.store === "APP_STORE" && sub.totalPaidUsd > 0 && !onSpecial ? "yes" : "no";
+  }
+  const { ios } = iphoneSignal({ counterpart_email: fromEmail, resolved_store: null, user_context: ctx }, messages);
+  return ios === "yes" ? "yes" : ios === "no" ? "no" : "maybe";
+}
+
+const usd = (n: number) => `$${n.toFixed(2)}`;
+
+/** Put the offer just above the sign-off, in place of the "I read every email" line. Pure, unit-tested. */
+export function addPriceOffer(text: string, fit: "yes" | "maybe"): string {
+  const offer = `If price is the main thing and you'd still like to use DreamMe${fit === "maybe" ? " on your iPhone" : ""}, I can give you your first year for ${YEARLY_SPECIAL_PRICE} instead of ${YEARLY_REGULAR_PRICE}. Once Apple confirms your refund, just reply here and I'll send you a code :)
+
+And if it's just not the right fit, no worries at all! What were you hoping DreamMe would do? I read every reply myself.`;
+  const idx = text.toLowerCase().lastIndexOf(SIGNOFF.toLowerCase());
+  const body = (idx === -1 ? text : text.slice(0, idx))
+    .split("\n")
+    .map((line) => (hasPersonalLine(line) ? line.split(/(?<=[.!?]|:\))\s+/).filter((x) => !hasPersonalLine(x) && x !== ":)").join(" ") : line))
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+  return `${body}\n\n${offer}\n\n${idx === -1 ? SIGNOFF : text.slice(idx)}`;
+}
+
+/** A reply from Dan in this thread already offered the lower price. Pure, unit-tested. */
+export function alreadyOfferedPrice(bodies: string[]): boolean {
+  return bodies.some((b) => b.includes(YEARLY_SPECIAL_PRICE));
+}
+
+/**
  * 2026-12-07: a draft told someone a missing food "is getting added to the list
  * right now". Nothing it was given said so. The Discord support agent's brief
  * (agent-departments/departments/support.md) has the same rule; change both.
@@ -487,13 +543,15 @@ ${EXIT_QUESTION_GUIDANCE}
 
 ${REVIEW_GUIDANCE}
 
+${PRICE_OFFER_GUIDANCE}
+
 ${FREE_VERSION_GUIDANCE}
 
 Voice examples. Copy the tone and length only: the names and facts in them are made up, never reuse them.
 ${VOICE_EXAMPLES}
 
 Output STRICTLY JSON:
-{"is_spam": boolean, "classification": "refund_request"|"cancel_trial"|"question"|"feedback"|"other", "urgency": "low"|"normal"|"high", "feature_request": boolean, "discount_request": boolean, "bug_report": boolean, "summary": string, "exit_reason_given": string, "ask_exit_question": boolean, "praise_quote": string, "ask_review": boolean, "drafts": [string, string]}
+{"is_spam": boolean, "classification": "refund_request"|"cancel_trial"|"question"|"feedback"|"other", "urgency": "low"|"normal"|"high", "feature_request": boolean, "discount_request": boolean, "bug_report": boolean, "summary": string, "exit_reason_given": string, "ask_exit_question": boolean, "praise_quote": string, "ask_review": boolean, "price_quote": string, "offer_lower_price": boolean, "drafts": [string, string]}
 "summary" is one line for Dan's queue. If is_spam is true (vendor pitch, newsletter, automated notification, obvious bot), set drafts to [].
 "exit_reason_given" quotes the words where the user says why they want out or what they disliked, or is "" if they gave no reason.
 "feature_request" is true when the user asks for, or their problem clearly points to, something DreamMe could build or change in the app: a new feature, setting, option, integration or piece of content (e.g. "let me edit my shot day", "add a dark mode", "support my medication"). It is false for pure billing, cancel or refund asks, bug reports about something that should already work, and how-to questions where nothing is missing. It can be true alongside any classification.
@@ -529,6 +587,8 @@ Classify and draft two replies now.`;
     exit_reason_given?: unknown;
     praise_quote?: unknown;
     ask_review?: unknown;
+    price_quote?: unknown;
+    offer_lower_price?: unknown;
     drafts?: unknown;
   };
   const ask = async (extra?: string): Promise<TriageJson> => {
@@ -577,6 +637,19 @@ Classify and draft two replies now.`;
   const askExit =
     parsed.ask_exit_question === true &&
     !(typeof parsed.exit_reason_given === "string" && parsed.exit_reason_given.trim());
+  const sentBodies = params.messages
+    .filter((m) => m.direction === "outbound")
+    .map((m) => messageText(m.body_text, m.body_html));
+  const offerFit =
+    parsed.offer_lower_price === true &&
+    typeof parsed.price_quote === "string" &&
+    !!parsed.price_quote.trim() &&
+    !bugReport &&
+    !internal &&
+    classification === "refund_request" &&
+    !alreadyOfferedPrice(sentBodies)
+      ? priceOfferFit(params.userContext, params.fromEmail, params.messages)
+      : "no";
   const askReview =
     parsed.ask_review === true &&
     typeof parsed.praise_quote === "string" &&
@@ -585,12 +658,10 @@ Classify and draft two replies now.`;
     !internal &&
     classification !== "refund_request" &&
     classification !== "cancel_trial" &&
-    !alreadyAskedForReview(
-      params.messages
-        .filter((m) => m.direction === "outbound")
-        .map((m) => messageText(m.body_text, m.body_html)),
-    );
+    !alreadyAskedForReview(sentBodies);
   const drafts = humanized.map((d, i) => {
+    // The offer ends with its own question, so it replaces the exit question.
+    if (offerFit !== "no") return addPriceOffer(cleanDraft(dropExitQuestion(d), i), offerFit);
     const draft = cleanDraft(ensurePersonalLine(askExit ? d : dropExitQuestion(d), i), i);
     return askReview ? addReviewAsk(draft, reviewPlatform(params.userContext, params.platform)) : draft;
   });

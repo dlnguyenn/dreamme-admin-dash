@@ -14,7 +14,7 @@ vi.mock("@/lib/anthropic", () => ({
 }));
 
 import { aiTells, factTokens, HUMANIZER_GUIDE, keepsFacts, pickDrafts } from "@/lib/support/humanize";
-import { addReviewAsk, alreadyAskedForReview, cleanDraft, dropExitQuestion, ensurePersonalLine, EXIT_QUESTION, EXIT_QUESTION_GUIDANCE, hasEnthusiasm, hasPersonalLine, PERSONAL_LINES, REVIEW_LINKS, reviewPlatform, triageThread, VOICE_EXAMPLES } from "@/lib/support/triage";
+import { addPriceOffer, addReviewAsk, alreadyAskedForReview, cleanDraft, dropExitQuestion, ensurePersonalLine, EXIT_QUESTION, EXIT_QUESTION_GUIDANCE, hasEnthusiasm, hasPersonalLine, PERSONAL_LINES, priceOfferFit, REVIEW_LINKS, reviewPlatform, triageThread, VOICE_EXAMPLES } from "@/lib/support/triage";
 
 const SIGNOFF = "Dan, co-founder of DreamMe";
 
@@ -250,5 +250,48 @@ describe("review ask on positive feedback", () => {
     expect(reviewPlatform(ctx("STRIPE"))).toBeNull();
     expect(reviewPlatform(null)).toBeNull();
     expect(alreadyAskedForReview(["I'll review your account today."])).toBe(false);
+  });
+});
+
+describe("price offer on refund requests", () => {
+  const steps = "Hi Jo, sorry about the charge. You can ask Apple for the refund at https://reportaproblem.apple.com and they decide.";
+  const reply = `${steps}\n\nIf you have any other feedback, message me anytime, I read every email myself :)\n\n${SIGNOFF}`;
+  const sub = (o: object = {}) => ({ subscriptions: [{ store: "APP_STORE", isActive: true, productId: "yearly", totalPaidUsd: 69.99, ...o }] }) as never;
+  const run = async (extra: object = {}, more: object = {}) => {
+    model.answers = [{ classification: "refund_request", summary: "s", price_quote: "can't afford it", offer_lower_price: true, exit_reason_given: "can't afford it", drafts: [reply, reply], ...extra }, { drafts: [reply, reply] }];
+    return (await triageThread({ subject: "Refund", fromEmail: "jo@example.com", fromName: "Jo", source: "email", messages: [], userContext: null, ...more })).drafts;
+  };
+  const message = (direction: "inbound" | "outbound", body_text: string) => ({ messages: [{ direction, body_text, body_html: null, sent_at: "2026-12-01T00:00:00Z" }] });
+
+  it("keeps the refund steps first and swaps the closing line for the offer", async () => {
+    const [d] = await run({}, message("inbound", "I can't afford it. Sent from my iPhone"));
+    expect(d.startsWith(`${steps}\n\nIf price is the main thing and you'd still like to use DreamMe, I can give you your first year for $39.99 instead of $69.99. Once Apple confirms your refund,`)).toBe(true);
+    expect(d.endsWith(`I read every reply myself.\n\n${SIGNOFF}`)).toBe(true);
+    expect(d.match(/I read every/g)).toHaveLength(1);
+    expect(aiTells(d)).toEqual([]);
+    expect((await run())[0]).toContain("use DreamMe on your iPhone, I can");
+  });
+
+  it("is left out without a price reason, outside refunds, on a bug, and when already offered", async () => {
+    const without = [
+      await run({ offer_lower_price: false }),
+      await run({ price_quote: "" }),
+      await run({ classification: "cancel_trial" }),
+      await run({ bug_report: true }),
+      await run({}, message("outbound", addPriceOffer(reply, "yes"))),
+    ];
+    for (const d of without.flat()) expect(d).not.toContain("$39.99");
+  });
+
+  it("only goes to people who paid full price through Apple, or whose store is unknown", () => {
+    const fit = (ctx: never | null, email = "jo@example.com") => priceOfferFit(ctx, email, []);
+    expect(fit(sub())).toBe("yes");
+    expect(fit(sub({ store: "PLAY_STORE" }))).toBe("no");
+    expect(fit(sub({ store: "STRIPE" }))).toBe("no");
+    expect(fit(sub({ totalPaidUsd: 0 }))).toBe("no");
+    expect(fit(sub({ totalPaidUsd: 39.99 }))).toBe("no");
+    expect(fit(sub({ productId: "DreamMeLifeSubscriptionYearlySpecial" }))).toBe("no");
+    expect(fit(null)).toBe("maybe");
+    expect(fit(null, "x1@privaterelay.appleid.com")).toBe("yes");
   });
 });
