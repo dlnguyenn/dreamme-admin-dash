@@ -1,8 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
+  DEFAULT_OPEN_GROUPS,
   groupNavItems,
   groupSlug,
+  isGroupFolded,
+  itemsToShow,
   navGroupMap,
+  parseOpenGroups,
   searchNavItems,
   UNGROUPED,
   waitingNavItems,
@@ -69,12 +73,43 @@ describe("nav groups", () => {
     expect(ids(groups.find((g) => g.group === "Product")!.items)).not.toContain("reviews");
   });
 
+  it("a collapsed group still shows the current tab", () => {
+    const money = groupNavItems(visibleNavItems("admin"), NAV_ITEMS).find((g) => g.group === "Money and ads")!;
+    expect(ids(itemsToShow(money.items, true, "apple-ads"))).toEqual(["apple-ads"]);
+    expect(itemsToShow(money.items, true, "content")).toEqual([]);
+    expect(itemsToShow(money.items, false, "content")).toHaveLength(money.items.length);
+  });
+
   it("turns group labels into id-safe slugs", () => {
     expect(groupSlug("Money and ads")).toBe("money-and-ads");
     expect(groupSlug("Support")).toBe("support");
     expect(groupSlug("")).toBe("other");
   });
 });
+
+describe("nav folding", () => {
+  it("a new browser has only Money and ads open", () => {
+    expect(DEFAULT_OPEN_GROUPS).toEqual(["Money and ads"]);
+    const open = parseOpenGroups(null);
+    expect(isGroupFolded("Money and ads", open, 5)).toBe(false);
+    for (const g of ["Creators", "Content", "Product", "Support"]) expect(isGroupFolded(g, open, 5)).toBe(true);
+  });
+
+  it("parses stored open groups defensively", () => {
+    expect(parseOpenGroups("not json")).toEqual(["Money and ads"]);
+    expect(parseOpenGroups('{"a":1}')).toEqual(["Money and ads"]);
+    expect(parseOpenGroups('["Creators", 3, "Support"]')).toEqual(["Creators", "Support"]);
+    // Everything folded on purpose stays folded.
+    expect(parseOpenGroups("[]")).toEqual([]);
+  });
+
+  it("never folds the ungrouped top or a group that is the only one visible", () => {
+    expect(isGroupFolded(UNGROUPED, [], 5)).toBe(false);
+    expect(isGroupFolded("Content", [], 1)).toBe(false);
+    expect(isGroupFolded("Content", [], 2)).toBe(true);
+  });
+});
+
 describe("find a tab", () => {
   const admin = visibleNavItems("admin");
 
