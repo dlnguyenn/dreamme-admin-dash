@@ -19,7 +19,7 @@ import type { ExperimentItem, ExperimentsSection } from "@/lib/overview-experime
 import type { DashId } from "../Shell";
 import { Icons } from "../Icons";
 import { Card, InfoWell, SectionHeader, fam } from "../porcelain";
-import { EmptyState, GoToLink, relTime } from "./shared";
+import { EmptyState, GoToLink, ShowMore, relTime } from "./shared";
 
 /** One test or change. The title carries the weight; the state is a word, not a badge. */
 function Row({ item, last }: { item: ExperimentItem; last: boolean }) {
@@ -92,6 +92,7 @@ export function ExperimentsPanel({
   section: ExperimentsSection | null;
   onNavigate: (id: DashId) => void;
 }) {
+  const [more, setMore] = React.useState(false);
   if (!section) {
     return (
       <section>
@@ -118,6 +119,8 @@ export function ExperimentsPanel({
   const { counts, staleness } = section;
   const quiet = counts.changes - watched.length;
   const stopped = staleness.level === "stopped";
+  // What needs Dan and what is running stay; the rest is one click away.
+  const hiddenCount = notStarted.length + merged.length + early.length;
 
   return (
     <section>
@@ -135,16 +138,23 @@ export function ExperimentsPanel({
 
         <Group label="Waiting on you" items={needsYou} />
         <Group label="Running" items={running} />
-        <Group label="Agreed, not started" items={notStarted} />
-        <Group
-          label="Shipped to everyone, being watched"
-          note="before and after, not tests"
-          items={merged}
-        />
-        {early.length > 0 && (
-          <div style={{ font: "400 12.5px/1.5 var(--font-ui)", color: "var(--ink-3)", marginTop: 12 }}>
-            Too new to read: {early.map((i) => i.title).join("; ")}. Each needs about a week after it shipped.
-          </div>
+        {hiddenCount > 0 && (
+          <ShowMore open={more} onToggle={() => setMore((m) => !m)} label={`Show ${hiddenCount} more`} style={{ marginTop: 14 }} />
+        )}
+        {more && (
+          <>
+            <Group label="Agreed, not started" items={notStarted} />
+            <Group
+              label="Shipped to everyone, being watched"
+              note="before and after, not tests"
+              items={merged}
+            />
+            {early.length > 0 && (
+              <div style={{ font: "400 12.5px/1.5 var(--font-ui)", color: "var(--ink-3)", marginTop: 12 }}>
+                Too new to read: {early.map((i) => i.title).join("; ")}. Each needs about a week after it shipped.
+              </div>
+            )}
+          </>
         )}
 
         {quiet > 0 || counts.settled > 0 ? (

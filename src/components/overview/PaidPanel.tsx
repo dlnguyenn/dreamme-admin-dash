@@ -18,7 +18,7 @@ import { useIsMobile } from "@/lib/useIsMobile";
 import type { PaidSection } from "@/lib/overview";
 import type { PaidCounts, PaidDay } from "@/lib/overview-paid";
 import { Card, SectionHeader, fam, thStyle } from "../porcelain";
-import { EmptyState, GoToLink, fmtMoney, fmtNum } from "./shared";
+import { EmptyState, GoToLink, ShowMore, fmtMoney, fmtNum } from "./shared";
 
 type Fmt = (n: number | null | undefined) => string;
 const money0: Fmt = (n) => fmtMoney(n, 0);
@@ -49,20 +49,22 @@ interface MetricRow {
    * so the comparison would always read as "worse").
    */
   singular?: boolean;
+  /** Shown before "All N rows" is opened. */
+  key?: boolean;
 }
 
 const ROWS: MetricRow[] = [
-  { label: "Ad spend", hint: "Meta", get: (d) => d.spend, fmt: money0, strong: true },
-  { label: "Trials", hint: "RevenueCat, all sources", get: (d) => d.trials, fmt: fmtNum, strong: true, better: "up" },
+  { label: "Ad spend", hint: "Meta", get: (d) => d.spend, fmt: money0, strong: true, key: true },
+  { label: "Trials", hint: "RevenueCat, all sources", get: (d) => d.trials, fmt: fmtNum, strong: true, better: "up", key: true },
   { label: "Direct buys", hint: "RevenueCat, no free trial", get: (d) => d.directStarts ?? null, fmt: fmtNum, better: "up" },
   { label: "Trials", hint: "Meta-reported", get: (d) => d.metaTrials, fmt: fmtNum, better: "up" },
   { label: "Trials", hint: "Singular", get: (d) => d.singular?.trials ?? null, fmt: fmtNum, singular: true },
-  { label: "Cost per trial", hint: "spend ÷ all trials", get: (d) => d.costPerTrial, fmt: money2, strong: true, better: "down" },
+  { label: "Cost per trial", hint: "spend ÷ all trials", get: (d) => d.costPerTrial, fmt: money2, strong: true, better: "down", key: true },
   { label: "Cost per start", hint: "spend ÷ (trials + direct buys)", get: (d) => d.costPerStart ?? null, fmt: money2, better: "down" },
   { label: "Cost per trial", hint: "Meta-reported", get: (d) => d.metaCostPerTrial, fmt: money2, better: "down" },
-  { label: "Cost per trial", hint: "Meta spend ÷ Singular trials", get: (d) => d.singular?.costPerTrial ?? null, fmt: money2, strong: true, singular: true },
+  { label: "Cost per trial", hint: "Meta spend ÷ Singular trials", get: (d) => d.singular?.costPerTrial ?? null, fmt: money2, strong: true, singular: true, key: true },
   { label: "Revenue", hint: "gross, before store fees", get: (d) => d.revenue, fmt: money0, strong: true, better: "up" },
-  { label: "Revenue ÷ spend", get: (d) => (d.revenue != null && d.spend ? d.revenue / d.spend : null), fmt: times, better: "up" },
+  { label: "Revenue ÷ spend", get: (d) => (d.revenue != null && d.spend ? d.revenue / d.spend : null), fmt: times, better: "up", key: true },
   { label: "Installs", hint: "Meta", get: (d) => d.installs, fmt: fmtNum },
   { label: "Cost per install", get: (d) => d.cpi, fmt: money2, better: "down" },
 ];
@@ -103,10 +105,13 @@ const td = (align: "left" | "right" = "right", compact = false): React.CSSProper
   whiteSpace: "nowrap",
 });
 
+/** Alert rows shown before "Show all". */
+const ALERTS_SHOWN = 2;
+
 /** Emphasis for the yesterday column: the last complete day is the one to act on. */
 const YDAY_BG = "var(--surface-2)";
 
-function SummaryTable({ paid, compact }: { paid: NonNullable<PaidSection["daily"]>; compact: boolean }) {
+function SummaryTable({ paid, compact, all }: { paid: NonNullable<PaidSection["daily"]>; compact: boolean; all: boolean }) {
   const pad = compact ? "10px 8px" : "10px 14px";
   const cols: { key: string; title: string; sub: string; day: PaidDay; yday?: boolean }[] = [
     { key: "today", title: "Today", sub: "so far", day: paid.today },
@@ -134,7 +139,7 @@ function SummaryTable({ paid, compact }: { paid: NonNullable<PaidSection["daily"
           </tr>
         </thead>
         <tbody>
-          {ROWS.map((r) => (
+          {(all ? ROWS : ROWS.filter((r) => r.key)).map((r) => (
             <tr key={`${r.label}-${r.hint ?? ""}`}>
               <td style={{ ...td("left", compact), color: "var(--ink)", whiteSpace: compact ? "normal" : "nowrap" }}>
                 <span style={{ fontWeight: r.strong ? 650 : 450 }}>{r.label}</span>
@@ -292,6 +297,10 @@ function CampaignTable({ paid }: { paid: NonNullable<PaidSection["daily"]> }) {
 
 export function PaidPanel({ paid, onOpen }: { paid: PaidSection | null; onOpen: () => void }) {
   const isMobile = useIsMobile();
+  // Key rows, two alerts, no campaign table until asked; per visit only.
+  const [allRows, setAllRows] = React.useState(false);
+  const [details, setDetails] = React.useState(false);
+  const [allAlerts, setAllAlerts] = React.useState(false);
   if (!paid) return null;
   const daily = paid.daily;
 
@@ -322,9 +331,22 @@ export function PaidPanel({ paid, onOpen }: { paid: PaidSection | null; onOpen: 
           </div>
         ) : (
           <>
-            <SummaryTable paid={daily} compact={isMobile} />
-            <CampaignTable paid={daily} />
-            <div
+            <SummaryTable paid={daily} compact={isMobile} all={allRows} />
+            <div style={{ display: "flex", flexWrap: "wrap", gap: "0 8px", padding: "0 10px" }}>
+              <ShowMore open={allRows} onToggle={() => setAllRows((o) => !o)} label={`All ${ROWS.length} rows`} openLabel="Key rows only" />
+              <ShowMore open={details} onToggle={() => setDetails((o) => !o)} label="By campaign and notes" openLabel="Hide campaigns and notes" />
+            </div>
+            {!details && notes.length > 0 && (
+              <div style={{ font: "400 12px/1.5 var(--font-ui)", padding: "10px 14px 0" }}>
+                {notes.map((n) => (
+                  <div key={n} style={{ color: fam("danger").text, marginTop: 4 }}>
+                    {n}
+                  </div>
+                ))}
+              </div>
+            )}
+            {details && <CampaignTable paid={daily} />}
+            {details && <div
               style={{
                 font: "400 12px/1.5 var(--font-ui)",
                 color: "var(--ink-3)",
@@ -344,13 +366,13 @@ export function PaidPanel({ paid, onOpen }: { paid: PaidSection | null; onOpen: 
                   {n}
                 </div>
               ))}
-            </div>
+            </div>}
           </>
         )}
 
         {paid.alerts.length > 0 && (
           <div style={{ display: "grid", gap: 6, margin: "16px 12px 0" }}>
-            {paid.alerts.map((a) => {
+            {(allAlerts ? paid.alerts : paid.alerts.slice(0, ALERTS_SHOWN)).map((a) => {
               const family = a.severity === "critical" ? "danger" : a.severity === "warn" ? "warning" : "info";
               return (
                 <div
@@ -373,6 +395,17 @@ export function PaidPanel({ paid, onOpen }: { paid: PaidSection | null; onOpen: 
                 </div>
               );
             })}
+            {paid.alerts.length > ALERTS_SHOWN && (
+              <div>
+                <ShowMore
+                  open={allAlerts}
+                  onToggle={() => setAllAlerts((o) => !o)}
+                  label={`Show all ${paid.alerts.length}`}
+                  openLabel={`Show ${ALERTS_SHOWN}`}
+                  style={{ marginTop: 2 }}
+                />
+              </div>
+            )}
           </div>
         )}
       </Card>

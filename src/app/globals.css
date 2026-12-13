@@ -451,6 +451,9 @@ select {
 .dm-tile-hero:hover { box-shadow: var(--shadow-card); transform: translateY(-1px); }
 .dm-tile:active { transform: translateY(0); }
 .dm-tile:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* Strip cells sit flush in a card that clips its edges: ring inside, and no ring left behind by a mouse click. */
+.dm-tile-cell:focus-visible { outline-offset: -2px; }
+.dm-tile-cell:focus:not(:focus-visible) { outline: none; }
 @media (prefers-reduced-motion: reduce) { .dm-tile { transition: none; } .dm-tile-hero:hover { transform: none; } }
 
 /* ============================================================
