@@ -13,7 +13,7 @@ import { loadChaseSummary } from "@/lib/finance/chase-alerts-store";
 import { loadClipperTracker } from "./clipper-tracker-data";
 import { CHECKPOINT, DRIFT_RED, MODEL_MONTHS, BASE_META_SHARE, BASE_TRIALS, TARGET_APRIL, fillForward, planApril, planBaseline, runModel } from "./forecast";
 import { num, sbAll } from "./db";
-import { loadExperiments, fetchRefunds } from "./experiments-data";
+import { loadExperiment, fetchRefunds } from "./experiments-data";
 import { fetchEntries } from "./clipper-tracker-data";
 import { buildPnl, type ChaseMonth, type PnlMonth } from "./pnl";
 import { sourceGroup } from "./sources";
@@ -22,6 +22,9 @@ import { fetchCharges, fetchTrialStarts } from "./value-per-trial-data";
 
 /** First month the scorecard reads (the model's first back-tested month). */
 const FIRST = "2026-08";
+
+/** Where the revenue reads start: the widest charge window of the warm job. */
+export const SCORECARD_SINCE = `${FIRST}-01T00:00:00.000Z`;
 
 const monthOf = (iso: string) => iso.slice(0, 7);
 const monthStart = (m: string) => Date.parse(`${m}-01T00:00:00Z`);
@@ -80,12 +83,11 @@ async function compute(now: Date): Promise<ScorecardResponse> {
   const nowIso = now.toISOString();
   const month = monthOf(nowIso);
   const elapsed = (now.getTime() - monthStart(month)) / (monthStart(nextMonth(month)) - monthStart(month));
-  const since = new Date(monthStart(FIRST)).toISOString();
   const liveFrom = "2026-11";
 
   const [charges, refunds, spend, trials, status, entries, chase] = await Promise.all([
-    fetchCharges(since),
-    fetchRefunds(since),
+    fetchCharges(SCORECARD_SINCE),
+    fetchRefunds(SCORECARD_SINCE),
     sbAll<{ date: string; spend: string | number | null }>("internal", `ad_insights_daily?select=date,spend&date=gte.${FIRST}-01&order=date.asc,ad_id.asc`),
     fetchTrialStarts(new Date(monthStart(liveFrom)).toISOString()),
     sourceStatus(),
@@ -147,7 +149,7 @@ async function compute(now: Date): Promise<ScorecardResponse> {
   for (const lift of [1, 1.2, 1.35]) for (const extra of [800, 1500, 2000, 2600]) grid.push({ lift, extra, april: planApril(lift, extra) });
 
   // Jan 15 checkpoints.
-  const [clip, exps] = await Promise.all([loadClipperTracker(now).catch(() => null), loadExperiments(now).catch(() => null)]);
+  const [clip, price] = await Promise.all([loadClipperTracker(now).catch(() => null), loadExperiment("price-plan", now).catch(() => null)]);
   const due = now.getTime() >= Date.parse(`${CHECKPOINT.date}T00:00:00Z`);
   const call = clip?.call ?? null;
   const clipper: Checkpoint = !call
@@ -155,7 +157,6 @@ async function compute(now: Date): Promise<ScorecardResponse> {
     : call.costPerExtraTrial != null && call.costPerExtraTrial <= CHECKPOINT.clipperMaxCpt
       ? { status: "pass", value: `$${call.costPerExtraTrial.toFixed(2)} / extra trial`, note: `week of ${call.week}` }
       : { status: due ? "fail" : "pending", value: call.costPerExtraTrial != null ? `$${call.costPerExtraTrial.toFixed(2)} / extra trial` : "no lift", note: `week of ${call.week}` };
-  const price = exps?.find((e) => e.def.id === "price-plan") ?? null;
   const lift = price?.bestRevLift ?? null;
   const pricing: Checkpoint =
     !price || price.status === "draft"

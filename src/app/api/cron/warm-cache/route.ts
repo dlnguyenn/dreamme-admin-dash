@@ -9,7 +9,7 @@
 import { NextResponse } from "next/server";
 import { checkCronAuth } from "@/lib/auth-ingest";
 import { warm } from "@/lib/dad-cache";
-import { cacheJobs } from "@/lib/dad-cache-jobs";
+import { cacheJobs, primeSharedReads } from "@/lib/dad-cache-jobs";
 import { withErrorReport } from "@/lib/errors/server-report";
 
 export const runtime = "nodejs";
@@ -24,6 +24,7 @@ async function handleGET(req: Request) {
   // jobs' rc_events reads piled up: each took ~23 s instead of 2-7 s and three
   // hit PostgREST's 8 s statement timeout. In sequence the whole set is ~30 s.
   const results: ({ key: string; ok: true; ms: number } | { key: string; ok: false; error: string })[] = [];
+  await primeSharedReads();
   for (const [key, job] of Object.entries(cacheJobs())) {
     try {
       results.push({ key, ok: true, ms: await warm(key, job.run) });

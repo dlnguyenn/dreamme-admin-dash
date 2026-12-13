@@ -3,6 +3,7 @@
  * rc_events, join sources, and hand the rows to the pure math in
  * value-per-trial.ts. Also the live break-even the switchback verdict uses.
  */
+import { coveringCache } from "./covering-cache";
 import { addDays, easternDate, utcSinceForEasternDay, weekStart } from "./dates";
 import { num, sbAll } from "./db";
 import { REFERENCE_NET, SOURCE_GROUPS, type SourceGroup } from "./sources";
@@ -31,17 +32,8 @@ export interface RcTrialRow {
   store: string | null;
 }
 
-const trialCache = new Map<string, { at: number; value: Promise<TrialStart[]> }>();
-
 /** Trial starts since `sinceIso`, cached 5 minutes: the three panels and the switchback all read them. */
-export function fetchTrialStarts(sinceIso: string): Promise<TrialStart[]> {
-  const hit = trialCache.get(sinceIso);
-  if (hit && Date.now() - hit.at < 5 * 60_000) return hit.value;
-  const value = readTrialStarts(sinceIso);
-  trialCache.set(sinceIso, { at: Date.now(), value });
-  value.catch(() => trialCache.delete(sinceIso));
-  return value;
-}
+export const fetchTrialStarts = coveringCache(readTrialStarts);
 
 async function readTrialStarts(sinceIso: string): Promise<TrialStart[]> {
   const rows = await sbAll<RcTrialRow>(
@@ -57,8 +49,19 @@ async function readTrialStarts(sinceIso: string): Promise<TrialStart[]> {
   }));
 }
 
-export async function fetchCharges(sinceIso: string): Promise<Charge[]> {
+/** A charge, and whether it was a first purchase (so one with no free trial: trials aren't charges). */
+export type ChargeRow = Charge & { first: boolean };
+
+const sharedCharges = coveringCache(readCharges);
+
+/** Charges since `sinceIso`, shared for 5 minutes. `fresh` always reads: the Overview's revenue today. */
+export function fetchCharges(sinceIso: string, opts: { fresh?: boolean } = {}): Promise<ChargeRow[]> {
+  return opts.fresh ? readCharges(sinceIso) : sharedCharges(sinceIso);
+}
+
+async function readCharges(sinceIso: string): Promise<ChargeRow[]> {
   const rows = await sbAll<{
+    type: string;
     app_user_id: string | null;
     original_transaction_id: string | null;
     event_at: string;
@@ -67,7 +70,7 @@ export async function fetchCharges(sinceIso: string): Promise<Charge[]> {
     expiration_at: string | null;
   }>(
     "internal",
-    `rc_events?select=app_user_id,original_transaction_id,event_at,price_usd,product_id,expiration_at` +
+    `rc_events?select=type,app_user_id,original_transaction_id,event_at,price_usd,product_id,expiration_at` +
       `&type=in.(RENEWAL,INITIAL_PURCHASE,NON_RENEWING_PURCHASE)&period_type=eq.NORMAL&environment=eq.PRODUCTION` +
       `&event_at=gte.${sinceIso}&order=event_at.asc,id.asc`,
   );
@@ -78,6 +81,7 @@ export async function fetchCharges(sinceIso: string): Promise<Charge[]> {
     priceUsd: num(r.price_usd),
     productId: r.product_id,
     periodDays: r.expiration_at ? (Date.parse(r.expiration_at) - Date.parse(r.event_at)) / 86_400_000 : null,
+    first: r.type === "INITIAL_PURCHASE",
   }));
 }
 
@@ -96,7 +100,7 @@ export interface ValuePerTrialResponse {
   /**
    * First purchases with no free trial in the same window (the no-trial
    * monthly test). Not in the cohorts: "per trial" stays per trial, and the
-   * switchback compares it with a cost per trial. null = the read failed.
+   * switchback compares it with a cost per trial.
    */
   directStarts: number | null;
 }
@@ -115,17 +119,19 @@ export function loadValuePerTrial(weeks = DEFAULT_WEEKS, now = new Date()): Prom
   return value;
 }
 
+const firstWeek = (weeks: number, today: string) => weekStart(addDays(today, -7 * (weeks - 1)));
+
+/** Where the panel's reads start: the widest trial window of the warm job. */
+export const valuePerTrialSince = (weeks = DEFAULT_WEEKS, now = new Date()) =>
+  utcSinceForEasternDay(firstWeek(weeks, easternDate(now)));
+
 async function compute(weeks: number, today: string): Promise<ValuePerTrialResponse> {
-  const from = weekStart(addDays(today, -7 * (weeks - 1)));
+  const from = firstWeek(weeks, today);
   const since = utcSinceForEasternDay(from);
-  const [allTrials, charges, status, direct] = await Promise.all([
+  const [allTrials, charges, status] = await Promise.all([
     fetchTrialStarts(since),
     fetchCharges(since),
     sourceStatus(),
-    sbAll<{ event_at: string }>(
-      "internal",
-      `rc_events?select=event_at&type=eq.INITIAL_PURCHASE&period_type=eq.NORMAL&environment=eq.PRODUCTION&event_at=gte.${since}&order=event_at.asc,id.asc`,
-    ).catch(() => null),
   ]);
   const trials = allTrials.filter((t) => easternDate(t.at) >= from);
   const sources = await loadSources(
@@ -145,7 +151,7 @@ async function compute(weeks: number, today: string): Promise<ValuePerTrialRespo
     sources: status,
     unmatchedTrials: cohorts.filter((c) => c.group === "unmatched").reduce((s, c) => s + c.trials, 0),
     totalTrials: trials.length,
-    directStarts: direct ? direct.filter((r) => easternDate(r.event_at) >= from).length : null,
+    directStarts: charges.filter((c) => c.first && easternDate(c.at) >= from).length,
   };
 }
 

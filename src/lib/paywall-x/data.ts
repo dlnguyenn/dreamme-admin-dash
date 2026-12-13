@@ -133,8 +133,8 @@ async function compute(now: Date): Promise<PaywallXResponse> {
   const since = utcSinceForEasternDay(easternDate(first));
   const [trials, charges, refunds, cancels, tags] = await Promise.all([
     fetchTrialStarts(since),
-    fetchCharges(since),
-    fetchRefunds(since),
+    fetchCharges(since, { fresh: true }),
+    fetchRefunds(since, { fresh: true }),
     fetchCancels(since),
     fetchArmTags(since),
   ]);

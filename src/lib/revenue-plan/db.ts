@@ -65,13 +65,17 @@ export async function sbCount(p: Project, path: string): Promise<number> {
  * (checked 2026-11-09), so the cost was all network round trips: ~0.25 s
  * each, 30+ in a row on the April Plan tabs. A small wave keeps the database
  * load modest and stops at the first short page.
+ *
+ * The first page goes alone: most filters fit in one, and fetching it with
+ * three empty ones made the database run the same scan four times (half of all
+ * rc_events requests came back empty, 2026-12-12).
  */
 const SB_ALL_WAVE = 4;
 
 export async function sbAll<T>(p: Project, path: string, maxPages = 40): Promise<T[]> {
   const out: T[] = [];
-  for (let start = 0; start < maxPages; start += SB_ALL_WAVE) {
-    const wave = Array.from({ length: Math.min(SB_ALL_WAVE, maxPages - start) }, (_, k) => start + k);
+  for (let start = 0, size = 1; start < maxPages; start += size, size = SB_ALL_WAVE) {
+    const wave = Array.from({ length: Math.min(size, maxPages - start) }, (_, k) => start + k);
     const pages = await Promise.all(
       wave.map((i) => sbGet<T[]>(p, `${path}&limit=${PAGE_SIZE}&offset=${i * PAGE_SIZE}`)),
     );
