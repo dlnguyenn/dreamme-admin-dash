@@ -7,10 +7,7 @@ import { NAV_ITEMS, visibleNavItems, type DashId, type NavItem } from "./Shell";
 import {
   groupNavItems,
   groupSlug,
-  isGroupFolded,
-  itemsToShow,
   UNGROUPED,
-  useNavOpenGroups,
 } from "@/lib/nav-groups";
 
 /**
@@ -259,9 +256,8 @@ export function MoreSheet({
   const secondary = visibleNavItems(viewAs).filter(
     (n) => !PRIMARY_IDS.includes(n.id),
   );
-  // Same groups and the same saved fold state as the desktop sidebar.
+  // Same groups as the desktop sidebar, always open.
   const groups = groupNavItems(secondary, NAV_ITEMS);
-  const { open: openGroups, toggle } = useNavOpenGroups();
   const groupCount = groups.filter((g) => g.group !== UNGROUPED).length;
 
   return (
@@ -296,46 +292,29 @@ export function MoreSheet({
         }}
       >
         {groups.map(({ group, items }) => {
-          const folded = isGroupFolded(group, openGroups, groupCount);
           const listId = `more-group-${groupSlug(group)}`;
           return (
             <React.Fragment key={group || "_"}>
               {group !== UNGROUPED && groupCount > 1 && (
-                <button
-                  type="button"
-                  onClick={() => toggle(group)}
-                  aria-expanded={!folded}
-                  aria-controls={listId}
-                  className="mono"
+                <div
                   style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 8,
-                    width: "100%",
-                    padding: "10px 4px 6px",
-                    background: "transparent",
-                    border: "none",
-                    fontSize: 10,
-                    color: "var(--ink-4)",
-                    textAlign: "left",
+                    marginTop: 10,
+                    padding: "14px 4px 6px",
+                    borderTop: "1px solid var(--line)",
+                    font: "700 12px var(--font-ui)",
+                    letterSpacing: "0.07em",
+                    textTransform: "uppercase",
+                    color: "var(--ink)",
                   }}
                 >
-                  <span style={{ flex: 1 }}>{group}</span>
-                  <Icons.ChevronDown
-                    size={14}
-                    stroke="var(--ink-4)"
-                    style={{
-                      transform: folded ? "rotate(-90deg)" : "none",
-                      transition: "transform 160ms ease",
-                    }}
-                  />
-                </button>
+                  {group}
+                </div>
               )}
               <div
                 id={listId}
                 style={{ display: "flex", flexDirection: "column", gap: 4 }}
               >
-                {itemsToShow(items, folded, current).map((item) => (
+                {items.map((item) => (
                   <MoreNavRow
                     key={item.id}
                     item={item}
