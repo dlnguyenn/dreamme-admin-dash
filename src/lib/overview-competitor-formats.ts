@@ -20,7 +20,7 @@
  * and post_it (Nov 7).
  */
 import type { UrgentAlert } from "@/lib/overview-alerts";
-import { sbCount, sbGet } from "@/lib/revenue-plan/db";
+import { sbRpc } from "@/lib/revenue-plan/db";
 import {
   LOOKBACK_DAYS,
   VISUAL_FORMAT_IGNORE,
@@ -66,58 +66,38 @@ export function buildNewFormatAlerts(now: Date, brands: BrandFormatInput[]): Urg
 // ---------------------------------------------------------------------------
 // Fetcher (DreamMe Internal, the database Outlier writes to)
 
-/** PostgREST returns at most 1,000 rows a request; MeAgain can launch
- *  hundreds of ads a week, so page until a short page comes back. */
-const PAGE = 1000;
-async function sbGetAll<T>(path: string): Promise<T[]> {
-  const out: T[] = [];
-  for (let offset = 0; offset < 20 * PAGE; offset += PAGE) {
-    const page = await sbGet<T[]>("internal", `${path}&limit=${PAGE}&offset=${offset}`);
-    out.push(...page);
-    if (page.length < PAGE) break;
-  }
-  return out;
+/** One row per watched page (migration 0164). `prior` leaves out formats with
+ *  no earlier ads. */
+interface FormatCounts {
+  page_id: string;
+  tracked_since: string | null;
+  recent: { visual_format: string; first_seen_at: string; is_active: boolean; hook: string | null }[];
+  prior: Record<string, number>;
 }
 
 export async function loadNewFormatAlerts(now = new Date()): Promise<UrgentAlert[]> {
-  const windowStart = new Date(now.getTime() - WINDOW_DAYS * DAY).toISOString();
-  const lookbackStart = new Date(now.getTime() - (WINDOW_DAYS + LOOKBACK_DAYS) * DAY).toISOString();
-  const inputs = await Promise.all(
-    FORMAT_WATCH.map(async ({ pageId, name }): Promise<BrandFormatInput> => {
-      const page = encodeURIComponent(pageId);
-      const [first, recentRows] = await Promise.all([
-        sbGet<{ first_seen_at: string }[]>(
-          "internal",
-          `competitor_ads?select=first_seen_at&page_id=eq.${page}&first_seen_at=not.is.null&order=first_seen_at.asc&limit=1`,
-        ),
-        sbGetAll<{ visual_format: string; first_seen_at: string; is_active: boolean; hook: string | null }>(
-          `competitor_ads?select=visual_format,first_seen_at,is_active,hook&page_id=eq.${page}&visual_format=not.is.null&media_type=neq.unknown&first_seen_at=gte.${windowStart}&order=first_seen_at.asc,id.asc`,
-        ),
-      ]);
-      const recent = recentRows.map((r) => ({
-        format: r.visual_format,
-        firstSeenAt: r.first_seen_at,
-        isActive: r.is_active,
-        hook: r.hook,
-      }));
-      // Only the formats that appeared this week need a look back.
-      const formats = [...new Set(recent.map((r) => r.format))].filter((f) => !VISUAL_FORMAT_IGNORE.has(f));
-      const counts = await Promise.all(
-        formats.map((f) =>
-          sbCount(
-            "internal",
-            `competitor_ads?select=id&page_id=eq.${page}&visual_format=eq.${encodeURIComponent(f)}&media_type=neq.unknown&first_seen_at=lt.${windowStart}&last_seen_at=gte.${lookbackStart}`,
-          ),
-        ),
-      );
-      return {
-        pageId,
-        name,
-        trackedSince: first[0]?.first_seen_at ?? null,
-        recent,
-        priorCounts: Object.fromEntries(formats.map((f, i) => [f, counts[i]])),
-      };
-    }),
-  );
+  const rows = await sbRpc<FormatCounts[]>("competitor_format_counts", {
+    p_pages: FORMAT_WATCH.map((w) => w.pageId),
+    p_window_start: new Date(now.getTime() - WINDOW_DAYS * DAY).toISOString(),
+    p_lookback_start: new Date(now.getTime() - (WINDOW_DAYS + LOOKBACK_DAYS) * DAY).toISOString(),
+  });
+  const rowOf = new Map(rows.map((r) => [r.page_id, r]));
+  const inputs = FORMAT_WATCH.map(({ pageId, name }): BrandFormatInput => {
+    const row = rowOf.get(pageId);
+    const recent = (row?.recent ?? []).map((r) => ({
+      format: r.visual_format,
+      firstSeenAt: r.first_seen_at,
+      isActive: r.is_active,
+      hook: r.hook,
+    }));
+    const formats = [...new Set(recent.map((r) => r.format))].filter((f) => !VISUAL_FORMAT_IGNORE.has(f));
+    return {
+      pageId,
+      name,
+      trackedSince: row?.tracked_since ?? null,
+      recent,
+      priorCounts: Object.fromEntries(formats.map((f) => [f, row?.prior[f] ?? 0])),
+    };
+  });
   return buildNewFormatAlerts(now, inputs);
 }
