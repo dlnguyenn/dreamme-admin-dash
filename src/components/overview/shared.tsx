@@ -216,3 +216,52 @@ export function LegendDot({ source }: { source: string }) {
     </span>
   );
 }
+
+/**
+ * "Show more" for an Overview card: a real button with aria-expanded. Open or
+ * closed lasts for this visit only. `label` is the closed text, `openLabel`
+ * the open one.
+ */
+export function ShowMore({
+  open,
+  onToggle,
+  label,
+  openLabel = "Show less",
+  style,
+}: {
+  open: boolean;
+  onToggle: () => void;
+  label: string;
+  openLabel?: string;
+  style?: React.CSSProperties;
+}) {
+  return (
+    <button
+      type="button"
+      aria-expanded={open}
+      onClick={onToggle}
+      className="dm-tile"
+      style={{
+        display: "inline-flex",
+        alignItems: "center",
+        gap: 6,
+        marginTop: 10,
+        padding: "6px 12px",
+        minHeight: 0,
+        borderRadius: 999,
+        border: "1px solid var(--line-2)",
+        background: "var(--surface)",
+        font: "600 12.5px var(--font-ui)",
+        color: "var(--ink-2)",
+        cursor: "pointer",
+        fontVariantNumeric: "tabular-nums",
+        ...style,
+      }}
+    >
+      {open ? openLabel : label}
+      <span aria-hidden style={{ display: "inline-block", transform: open ? "rotate(180deg)" : undefined, transition: "transform 150ms ease" }}>
+        ▾
+      </span>
+    </button>
+  );
+}

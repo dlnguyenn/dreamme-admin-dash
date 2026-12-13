@@ -14,7 +14,7 @@ import { daysPhrase, resultPhrase, type AdNote, type BrandResults } from "@/lib/
 import { useIsMobile } from "@/lib/useIsMobile";
 import type { DashId } from "../Shell";
 import { Card, InfoWell, SectionHeader, fam } from "../porcelain";
-import { EmptyState, GoToLink, fmtNum, relTime, shortDay } from "./shared";
+import { EmptyState, GoToLink, ShowMore, fmtNum, relTime, shortDay } from "./shared";
 
 const MAX_ADS = 4;
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
@@ -111,6 +111,7 @@ function unrankedLine(b: BrandResults): string {
 
 export function CompetitorsPanel({ section, onNavigate }: { section: CompetitorSection | null; onNavigate: (id: DashId) => void }) {
   const isMobile = useIsMobile();
+  const [more, setMore] = React.useState(false);
   const right = <GoToLink label="Open" onClick={() => onNavigate("competitor-ads")} />;
   if (!section) {
     return (
@@ -129,6 +130,32 @@ export function CompetitorsPanel({ section, onNavigate }: { section: CompetitorS
       Top 20 is Meta’s own order by impressions. Copies of one video count once, from the day the first copy launched.
       {hidden.map((b) => ` ${fmtNum(b.left.hidden)} ${b.brand} ads are left out of the formats because Meta hides their video${b.left.hiddenReached ? ` (${b.left.hiddenReached} of them reached the top 20)` : ""}.`)}
     </div>
+  );
+  const reachedBlocks = reached.map((b) => (
+    <Block key={b.pageId} title={`New in ${b.brand}’s top 20`}>
+      <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
+        {b.reachedToday.slice(0, MAX_ADS).map((ad) => (
+          <AdRow key={ad.adArchiveId} ad={ad} />
+        ))}
+      </ul>
+      {b.reachedToday.length > MAX_ADS && <div style={small}>And {b.reachedToday.length - MAX_ADS} more.</div>}
+    </Block>
+  ));
+  const formatsBlock = (
+    <Block title="New formats">
+      {fresh.length === 0 && <div style={body}>None in the last 30 days.</div>}
+      {fresh.map(({ b, f }) => (
+        <div key={b.pageId + f.format} style={{ padding: "6px 0" }}>
+          <div style={{ font: "500 13px/1.45 var(--font-ui)", color: "var(--ink-1)" }}>
+            {b.brand}: {f.label}
+          </div>
+          <div style={body}>
+            Started {shortDay(f.firstSeen.slice(0, 10))}. {resultPhrase(f, b.rankable)}
+          </div>
+          {f.example && <div style={{ ...small, overflowWrap: "anywhere" }}>Example: “{f.example.length > 120 ? `${f.example.slice(0, 119)}…` : f.example}”</div>}
+        </div>
+      ))}
+    </Block>
   );
   return (
     <section>
@@ -153,33 +180,14 @@ export function CompetitorsPanel({ section, onNavigate }: { section: CompetitorS
           </InfoWell>
         )}
 
+        {/* Closed: the first list only (today's new top-20 ads, or new formats when none). */}
+        {!more && (reachedBlocks.length ? reachedBlocks[0] : formatsBlock)}
+        <ShowMore open={more} onToggle={() => setMore((m) => !m)} label="Show more" style={{ marginTop: 14 }} />
+        {more && (
         <div style={{ display: "grid", gridTemplateColumns: isMobile ? "minmax(0, 1fr)" : "minmax(0, 1fr) minmax(0, 1.25fr)", columnGap: 40 }}>
           <div>
-            {reached.map((b) => (
-              <Block key={b.pageId} title={`New in ${b.brand}’s top 20`}>
-                <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
-                  {b.reachedToday.slice(0, MAX_ADS).map((ad) => (
-                    <AdRow key={ad.adArchiveId} ad={ad} />
-                  ))}
-                </ul>
-                {b.reachedToday.length > MAX_ADS && <div style={small}>And {b.reachedToday.length - MAX_ADS} more.</div>}
-              </Block>
-            ))}
-
-            <Block title="New formats">
-              {fresh.length === 0 && <div style={body}>None in the last 30 days.</div>}
-              {fresh.map(({ b, f }) => (
-                <div key={b.pageId + f.format} style={{ padding: "6px 0" }}>
-                  <div style={{ font: "500 13px/1.45 var(--font-ui)", color: "var(--ink-1)" }}>
-                    {b.brand}: {f.label}
-                  </div>
-                  <div style={body}>
-                    Started {shortDay(f.firstSeen.slice(0, 10))}. {resultPhrase(f, b.rankable)}
-                  </div>
-                  {f.example && <div style={{ ...small, overflowWrap: "anywhere" }}>Example: “{f.example.length > 120 ? `${f.example.slice(0, 119)}…` : f.example}”</div>}
-                </div>
-              ))}
-            </Block>
+            {reachedBlocks}
+            {formatsBlock}
             {!isMobile && footnote}
           </div>
           <div>
@@ -198,6 +206,7 @@ export function CompetitorsPanel({ section, onNavigate }: { section: CompetitorS
             {isMobile && footnote}
           </div>
         </div>
+        )}
       </Card>
     </section>
   );

@@ -732,6 +732,9 @@ export function HeroCard({
 export function StatStrip({
   stats,
   minColWidth = 150,
+  columns,
+  dividers = false,
+  noteColor = "var(--ink-4)",
 }: {
   stats: {
     label: React.ReactNode;
@@ -746,13 +749,21 @@ export function StatStrip({
     controls?: string;
   }[];
   minColWidth?: number;
+  /** Exactly this many cells per row (instead of auto-fit). */
+  columns?: number;
+  /** Hairlines between cells and between rows. */
+  dividers?: boolean;
+  noteColor?: string;
 }) {
   const nested = React.useContext(InCard);
+  const hair = "1px solid var(--line)";
   return (
     <div
       style={{
         display: "grid",
-        gridTemplateColumns: `repeat(auto-fit, minmax(${minColWidth}px, 1fr))`,
+        gridTemplateColumns: columns
+          ? `repeat(${columns}, minmax(0, 1fr))`
+          : `repeat(auto-fit, minmax(${minColWidth}px, 1fr))`,
         ...(nested
           ? {}
           : { background: "var(--surface)", borderRadius: 16, boxShadow: "var(--shadow-card)" }),
@@ -770,6 +781,18 @@ export function StatStrip({
           style={{
             ...(s.onOpen ? { ...tileButton, background: s.open ? "var(--surface-2)" : undefined } : {}),
             padding: nested && !s.onOpen ? "2px 8px 8px 0" : "16px 8px 16px 18px",
+            ...(dividers && columns
+              ? {
+                  // Every side spelled out, never undefined: React writes an
+                  // undefined side as "", which drops the button's border:none
+                  // for that side and brings back the browser's button border.
+                  borderTop: i >= columns ? hair : "none",
+                  borderRight: "none",
+                  borderBottom: "none",
+                  borderLeft: i % columns ? hair : "none",
+                  boxShadow: "none",
+                }
+              : {}),
             display: "flex",
             flexDirection: "column",
             gap: 7,
@@ -817,7 +840,9 @@ export function StatStrip({
               <span
                 style={{
                   font: "400 12px var(--font-ui)",
-                  color: "var(--ink-4)",
+                  color: noteColor,
+                  // Fixed columns: one line, so every cell keeps the same height.
+                  ...(columns ? { whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", minWidth: 0 } : {}),
                 }}
               >
                 {s.note}

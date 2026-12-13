@@ -101,7 +101,7 @@ export function App() {
   >("after");
   // Unread support-thread count for the sidebar badge (admin only).
   const [supportUnread, setSupportUnread] = React.useState(0);
-  // Threads unanswered >24h: red "!" + Support Inbox pinned to the top.
+  // Threads unanswered >24h: red "!" on Support Inbox, first in "Waiting on you".
   const [supportAttention, setSupportAttention] = React.useState(0);
   // Creators waiting on a reply (Creator Pipeline, Inbox view).
   const [creatorWaiting, setCreatorWaiting] = React.useState(0);
@@ -356,7 +356,7 @@ export function App() {
     // Defense-in-depth: nav hides it for non-admins, but the dash id persists
     // in localStorage so re-check the role at render time.
     screen = role === "admin"
-      ? <Overview onNavigate={setCurrent} />
+      ? <Overview onNavigate={setCurrent} counts={{ supportUnread, supportAttention, creatorWaiting, creatorReview }} />
       : <ComingSoon item={currentItem} />;
   } else if (current === "content") {
     screen = (

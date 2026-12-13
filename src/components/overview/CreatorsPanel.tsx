@@ -19,7 +19,7 @@ import { pctChange, type Kpi, type TrackerCreator, type TrackerPost, type Tracke
 import type { TrackerPayload } from "@/lib/creator-tracker-data";
 import type { WatchPayload } from "@/lib/creator-watch-data";
 import { CreatorWatch } from "./CreatorWatch";
-import { EmptyState, GoToLink, fmtCompact, fmtMoney, fmtNum, relTime, shortDay } from "./shared";
+import { EmptyState, GoToLink, ShowMore, fmtCompact, fmtMoney, fmtNum, relTime, shortDay } from "./shared";
 
 type WinKey = "d14" | "d30";
 /** /api/overview/creators also carries the "Is this ours?" list. */
@@ -54,6 +54,8 @@ export function CreatorsPanel({ onNavigate, refreshKey }: { onNavigate: (id: Das
   const [data, setData] = React.useState<CardPayload | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [win, setWin] = React.useState<WinKey>("d14");
+  // The numbers stay; the chart, tables and lists are one click away.
+  const [more, setMore] = React.useState(false);
 
   const load = React.useCallback(async () => {
     try {
@@ -101,16 +103,32 @@ export function CreatorsPanel({ onNavigate, refreshKey }: { onNavigate: (id: Das
       {error && <ErrorBanner>Couldn&apos;t refresh creators: {error}</ErrorBanner>}
       <Kpis w={w} data={data} isMobile={isMobile} />
       {isMobile && <div style={{ ...small, marginTop: 8 }}>{freshness(data.asOf)}</div>}
-      <div style={{ display: "grid", gridTemplateColumns: isMobile ? "minmax(0, 1fr)" : "minmax(0, 1fr) 260px", gap: 14, marginTop: 14 }}>
-        <Card pad={isMobile ? "16px" : "18px 20px"}>
-          <DailyChart w={w} height={isMobile ? 120 : 190} />
-        </Card>
-        <Rail w={w} data={data} />
+      <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+        <ShowMore
+          open={more}
+          onToggle={() => setMore((m) => !m)}
+          label={w.creators.length ? `Show all ${fmtNum(w.creators.length)} creators` : "Show views and posts"}
+        />
+        {!more && (data.watch?.pending.length ?? 0) > 0 && (
+          <span style={{ ...small, marginTop: 10 }}>
+            Inside: {fmtNum(data.watch!.pending.length)} {data.watch!.pending.length === 1 ? "video" : "videos"} to answer in &ldquo;Is this ours?&rdquo;
+          </span>
+        )}
       </div>
-      <CreatorTable creators={w.creators} days={w.days} isMobile={isMobile} onOpen={() => onNavigate("creator-performance")} />
-      <TopPosts posts={w.topPosts} isMobile={isMobile} />
-      {data.watch && <CreatorWatch watch={data.watch} pickList={data.pickList} onChanged={load} isMobile={isMobile} />}
-      <ManualPosts data={data} onChanged={load} isMobile={isMobile} />
+      {more && (
+        <>
+          <div style={{ display: "grid", gridTemplateColumns: isMobile ? "minmax(0, 1fr)" : "minmax(0, 1fr) 260px", gap: 14, marginTop: 14 }}>
+            <Card pad={isMobile ? "16px" : "18px 20px"}>
+              <DailyChart w={w} height={isMobile ? 120 : 190} />
+            </Card>
+            <Rail w={w} data={data} />
+          </div>
+          <CreatorTable creators={w.creators} days={w.days} isMobile={isMobile} onOpen={() => onNavigate("creator-performance")} />
+          <TopPosts posts={w.topPosts} isMobile={isMobile} />
+          {data.watch && <CreatorWatch watch={data.watch} pickList={data.pickList} onChanged={load} isMobile={isMobile} />}
+          <ManualPosts data={data} onChanged={load} isMobile={isMobile} />
+        </>
+      )}
     </section>
   );
 }
