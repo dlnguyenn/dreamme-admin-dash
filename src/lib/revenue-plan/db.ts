@@ -40,6 +40,19 @@ export async function sbGet<T>(p: Project, path: string): Promise<T> {
   return res.json() as Promise<T>;
 }
 
+/** Call a read-only SQL function in the internal project. */
+export async function sbRpc<T>(fn: string, args: Record<string, unknown> = {}): Promise<T> {
+  const { url, headers } = target("internal");
+  const res = await fetch(`${url}/rest/v1/rpc/${fn}`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify(args),
+    cache: "no-store",
+  });
+  if (!res.ok) await fail(res, `rpc/${fn}`);
+  return res.json() as Promise<T>;
+}
+
 /** Exact row count for a filter, without transferring rows. */
 export async function sbCount(p: Project, path: string): Promise<number> {
   const { url, headers } = target(p);

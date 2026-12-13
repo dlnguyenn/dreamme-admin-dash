@@ -25,7 +25,7 @@
  *    rows, from a base of 20+. MeAgain's normal swings reach ~32%.
  */
 import type { UrgentAlert } from "@/lib/overview-alerts";
-import { sbCount, sbGet } from "@/lib/revenue-plan/db";
+import { sbGet, sbRpc } from "@/lib/revenue-plan/db";
 
 export const STALE_HOURS = 36;
 export const NO_MEDIA_MIN_SHARE = 0.2;
@@ -182,73 +182,42 @@ interface BrandRow {
   last_scrape_error_at: string | null;
 }
 
-/** Live ads with no saved creative: Outlier writes media_type 'unknown'. */
-const NO_MEDIA = "is_active=is.true&media_type=eq.unknown";
-
-/** PostgREST returns at most 1,000 rows a request: page until a short page. */
-async function getAll<T>(path: string): Promise<T[]> {
-  const out: T[] = [];
-  for (let offset = 0; offset < 20_000; offset += 1000) {
-    const rows = await sbGet<T[]>("internal", `${path}&limit=1000&offset=${offset}`);
-    out.push(...rows);
-    if (rows.length < 1000) break;
-  }
-  return out;
-}
-
-/** Blank live ads that have a captured copy (same page and collation group,
- *  with a frame), i.e. the ones the Competitor ads tab can still show. */
-async function countWithCopy(page: string): Promise<number> {
-  const blank = await getAll<{ collation_id: string | null }>(
-    `competitor_ads?select=collation_id&page_id=eq.${page}&${NO_MEDIA}&collation_id=not.is.null&order=id`,
-  );
-  const ids = [...new Set(blank.map((r) => r.collation_id).filter((c): c is string => !!c))];
-  const withCopy = new Set<string>();
-  for (let i = 0; i < ids.length; i += 80) {
-    const list = ids.slice(i, i + 80).map((c) => `"${c.replace(/"/g, "")}"`).join(",");
-    const donors = await getAll<{ collation_id: string }>(
-      `competitor_ads?select=collation_id&page_id=eq.${page}&thumbnail_url=not.is.null&collation_id=in.(${encodeURIComponent(list)})&order=id`,
-    );
-    for (const d of donors) withCopy.add(d.collation_id);
-  }
-  return blank.filter((r) => r.collation_id && withCopy.has(r.collation_id)).length;
+/** One row per active brand with ads (migration 0164): every count the alerts
+ *  need, in one read of competitor_ads. */
+interface ScrapeCounts {
+  page_id: string;
+  live: number;
+  no_media: number;
+  no_media_new: number;
+  no_media_with_copy: number;
 }
 
 export async function loadScrapeHealthAlerts(now = new Date()): Promise<UrgentAlert[]> {
-  const brands = await sbGet<BrandRow[]>(
-    "internal",
-    "competitor_brands?select=page_id,brand_name,page_name,last_scraped_at,last_scrape_error,last_scrape_error_at&active=is.true&order=page_id",
-  );
+  const [brands, counts] = await Promise.all([
+    sbGet<BrandRow[]>(
+      "internal",
+      "competitor_brands?select=page_id,brand_name,page_name,last_scraped_at,last_scrape_error,last_scrape_error_at&active=is.true&order=page_id",
+    ),
+    sbRpc<ScrapeCounts[]>("competitor_scrape_counts"),
+  ]);
+  const countsOf = new Map(counts.map((c) => [c.page_id, c]));
   const inputs = await Promise.all(
     brands.map(async (b): Promise<BrandScrapeInput> => {
-      const page = encodeURIComponent(b.page_id);
-      // "Came in with the latest scrape": first seen within 12h before it.
-      const newSince = b.last_scraped_at
-        ? new Date(Date.parse(b.last_scraped_at) - 12 * 3_600_000).toISOString()
-        : null;
-      const [live, noMedia, noMediaNew, daily, noMediaWithCopy] = await Promise.all([
-        sbCount("internal", `competitor_ads?select=id&page_id=eq.${page}&is_active=is.true`),
-        sbCount("internal", `competitor_ads?select=id&page_id=eq.${page}&${NO_MEDIA}`),
-        newSince
-          ? sbCount("internal", `competitor_ads?select=id&page_id=eq.${page}&${NO_MEDIA}&first_seen_at=gte.${newSince}`)
-          : Promise.resolve(0),
-        sbGet<{ day: string; active: number }[]>(
-          "internal",
-          `competitor_brand_daily?select=day,active&page_id=eq.${page}&complete=is.true&order=day.desc&limit=2`,
-        ),
-        // Best effort: the alert still stands without the split.
-        countWithCopy(page).catch(() => null),
-      ]);
+      const c = countsOf.get(b.page_id);
+      const daily = await sbGet<{ day: string; active: number }[]>(
+        "internal",
+        `competitor_brand_daily?select=day,active&page_id=eq.${encodeURIComponent(b.page_id)}&complete=is.true&order=day.desc&limit=2`,
+      );
       return {
         pageId: b.page_id,
         name: b.brand_name || b.page_name || b.page_id,
         lastScrapedAt: b.last_scraped_at,
         lastError: b.last_scrape_error,
         lastErrorAt: b.last_scrape_error_at,
-        live,
-        noMedia,
-        noMediaNew,
-        noMediaWithCopy,
+        live: c?.live ?? 0,
+        noMedia: c?.no_media ?? 0,
+        noMediaNew: c?.no_media_new ?? 0,
+        noMediaWithCopy: c?.no_media_with_copy ?? 0,
         daily,
       };
     }),
