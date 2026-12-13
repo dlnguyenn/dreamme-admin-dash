@@ -6,9 +6,11 @@ import { Sheet } from "./Sheet";
 import { NAV_ITEMS, visibleNavItems, type DashId, type NavItem } from "./Shell";
 import {
   groupNavItems,
+  groupSlug,
+  isGroupFolded,
   itemsToShow,
   UNGROUPED,
-  useNavCollapsed,
+  useNavOpenGroups,
 } from "@/lib/nav-groups";
 
 /**
@@ -259,7 +261,8 @@ export function MoreSheet({
   );
   // Same groups and the same saved fold state as the desktop sidebar.
   const groups = groupNavItems(secondary, NAV_ITEMS);
-  const { isCollapsed, toggle } = useNavCollapsed();
+  const { open: openGroups, toggle } = useNavOpenGroups();
+  const groupCount = groups.filter((g) => g.group !== UNGROUPED).length;
 
   return (
     <Sheet open={open} onClose={onClose} ariaLabel="More">
@@ -293,11 +296,11 @@ export function MoreSheet({
         }}
       >
         {groups.map(({ group, items }) => {
-          const folded = group !== UNGROUPED && isCollapsed(group);
-          const listId = `more-group-${group.toLowerCase() || "other"}`;
+          const folded = isGroupFolded(group, openGroups, groupCount);
+          const listId = `more-group-${groupSlug(group)}`;
           return (
             <React.Fragment key={group || "_"}>
-              {group !== UNGROUPED && (
+              {group !== UNGROUPED && groupCount > 1 && (
                 <button
                   type="button"
                   onClick={() => toggle(group)}
