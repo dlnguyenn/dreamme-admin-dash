@@ -14,7 +14,7 @@ vi.mock("@/lib/anthropic", () => ({
 }));
 
 import { aiTells, factTokens, HUMANIZER_GUIDE, keepsFacts, pickDrafts } from "@/lib/support/humanize";
-import { cleanDraft, dropExitQuestion, ensurePersonalLine, EXIT_QUESTION, EXIT_QUESTION_GUIDANCE, hasEnthusiasm, hasPersonalLine, PERSONAL_LINES, triageThread, VOICE_EXAMPLES } from "@/lib/support/triage";
+import { addReviewAsk, alreadyAskedForReview, cleanDraft, dropExitQuestion, ensurePersonalLine, EXIT_QUESTION, EXIT_QUESTION_GUIDANCE, hasEnthusiasm, hasPersonalLine, PERSONAL_LINES, REVIEW_LINKS, reviewPlatform, triageThread, VOICE_EXAMPLES } from "@/lib/support/triage";
 
 const SIGNOFF = "Dan, co-founder of DreamMe";
 
@@ -207,5 +207,48 @@ describe("exit question in refund replies", () => {
   it("keeps the phrase the answers are searched by", () => {
     expect(EXIT_QUESTION).toContain("one thing we could improve");
     expect(EXIT_QUESTION_GUIDANCE).toContain(EXIT_QUESTION);
+  });
+});
+
+describe("review ask on positive feedback", () => {
+  const reply = "Hi Jo! That made my day. If you have any other feedback, message me anytime, I read every email myself :)\n\nDan, co-founder of DreamMe";
+  const run = async (extra: object, more: object = {}) => {
+    model.answers = [{ classification: "feedback", summary: "s", praise_quote: "I love it", ask_review: true, drafts: [reply, reply], ...extra }, { drafts: [reply, reply] }];
+    return (await triageThread({ subject: "Hi", fromEmail: "jo@example.com", fromName: "Jo", source: "email", messages: [], userContext: null, ...more })).drafts;
+  };
+  const outbound = (body_text: string) => ({ messages: [{ direction: "outbound" as const, body_text, body_html: null, sent_at: "2026-12-01T00:00:00Z" }] });
+
+  it("adds the ask and the right link above the sign-off", async () => {
+    for (const d of await run({}, { platform: "ios" })) {
+      expect(d).toContain("One or two quick sentences is totally ok");
+      expect(d).toContain(`\n${REVIEW_LINKS.ios}\n\nDan, co-founder of DreamMe`);
+      expect(d).not.toContain(REVIEW_LINKS.android);
+      expect(aiTells(d)).toEqual([]);
+    }
+    for (const d of await run({})) expect(d).toContain(`iPhone: ${REVIEW_LINKS.ios}\nAndroid: ${REVIEW_LINKS.android}`);
+  });
+
+  it("is left out without praise, on a bug, refund or cancel, and when already asked", async () => {
+    const without = [
+      await run({ ask_review: false }),
+      await run({ praise_quote: "" }),
+      await run({ bug_report: true }),
+      await run({ classification: "refund_request" }),
+      await run({ classification: "cancel_trial" }),
+      await run({}, outbound(addReviewAsk(reply, "android"))),
+      await run({}, outbound("Would you mind leaving us a note? If so, please write a quick review!")),
+    ];
+    for (const d of without.flat()) expect(d).toBe(reply);
+  });
+
+  it("knows the store from the form first, then the subscription", () => {
+    const ctx = (...stores: string[]) => ({ subscriptions: stores.map((store) => ({ store })) }) as never;
+    expect(reviewPlatform(ctx("APP_STORE"), "android")).toBe("android");
+    expect(reviewPlatform(ctx("APP_STORE"))).toBe("ios");
+    expect(reviewPlatform(ctx("STRIPE", "PLAY_STORE"))).toBe("android");
+    expect(reviewPlatform(ctx("APP_STORE", "PLAY_STORE"))).toBeNull();
+    expect(reviewPlatform(ctx("STRIPE"))).toBeNull();
+    expect(reviewPlatform(null)).toBeNull();
+    expect(alreadyAskedForReview(["I'll review your account today."])).toBe(false);
   });
 });
