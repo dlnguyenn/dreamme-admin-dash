@@ -413,8 +413,8 @@ export async function fetchPaidDaily(deps: PaidDailyDeps, now = new Date()): Pro
   let revenueError: string | null = null;
   try {
     const [charges, refunds] = await Promise.all([
-      fetchCharges(revenueSince),
-      fetchRefunds(revenueSince),
+      fetchCharges(revenueSince, { fresh: true }),
+      fetchRefunds(revenueSince, { fresh: true }),
     ]);
     revenueByDay = revenueByEasternDay([...charges, ...refunds]);
   } catch (e) {

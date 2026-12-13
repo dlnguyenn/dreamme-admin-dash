@@ -122,11 +122,51 @@ export async function sourceStatus(): Promise<SourceStatus> {
 
 export function clearSourceStatusCache() {
   statusCache = null;
+  answers = null;
+}
+
+/** A sync writes for up to 5 minutes under one synced_at; wait it out before trusting what we read. */
+const SYNC_SETTLE_MS = 15 * 60_000;
+
+/**
+ * What user_sources has already answered. The table only changes when a sync
+ * runs, so an answer holds until sourceStatus() reports a newer sync. Without
+ * this, every panel asked for the same few thousand users every 10 minutes.
+ */
+let answers: {
+  version: string;
+  /** undefined = the user has no row. */
+  source: Map<string, string | null | undefined>;
+  onboardings: Map<string, Promise<{ all: number; tiktok: number }>>;
+} | null = null;
+
+/** The store for the current sync, or null when answers can't be kept (live consumer read, sync unknown or under way). */
+function keptAnswers(backend: SourceBackend) {
+  const s = statusCache?.value;
+  if (backend !== "user_sources" || !s?.lastSyncedAt) return null;
+  if (Date.now() - Date.parse(s.lastSyncedAt) < SYNC_SETTLE_MS) return null;
+  const version = `${s.rows}|${s.lastSyncedAt}`;
+  if (answers?.version !== version) answers = { version, source: new Map(), onboardings: new Map() };
+  return answers;
 }
 
 /** app_user_id -> referral_source (null = skipped the question). Users with no row are absent. */
 export async function loadSources(userIds: string[], backend: SourceBackend): Promise<Map<string, string | null>> {
   const ids = [...new Set(userIds.filter((id) => /^[0-9a-f-]{36}$/i.test(id)))];
+  const kept = keptAnswers(backend);
+  if (!kept) return readSources(ids, backend);
+  const missing = ids.filter((id) => !kept.source.has(id));
+  const read = await readSources(missing, backend);
+  for (const id of missing) kept.source.set(id, read.get(id));
+  const out = new Map<string, string | null>();
+  for (const id of ids) {
+    const v = kept.source.get(id);
+    if (v !== undefined) out.set(id, v);
+  }
+  return out;
+}
+
+async function readSources(ids: string[], backend: SourceBackend): Promise<Map<string, string | null>> {
   const chunks: string[][] = [];
   for (let i = 0; i < ids.length; i += ID_CHUNK) chunks.push(ids.slice(i, i + ID_CHUNK));
   const pages = await mapLimit(chunks, 6, (chunk) =>
@@ -144,7 +184,20 @@ export async function loadSources(userIds: string[], backend: SourceBackend): Pr
 }
 
 /** Onboardings completed in [fromIso, toIso), all and TikTok-sourced. */
-export async function countOnboardings(fromIso: string, toIso: string, backend: SourceBackend): Promise<{ all: number; tiktok: number }> {
+export function countOnboardings(fromIso: string, toIso: string, backend: SourceBackend): Promise<{ all: number; tiktok: number }> {
+  const kept = keptAnswers(backend);
+  const key = `${fromIso}|${toIso}`;
+  const hit = kept?.onboardings.get(key);
+  if (hit) return hit;
+  const value = readOnboardings(fromIso, toIso, backend);
+  if (kept) {
+    kept.onboardings.set(key, value);
+    value.catch(() => kept.onboardings.delete(key));
+  }
+  return value;
+}
+
+async function readOnboardings(fromIso: string, toIso: string, backend: SourceBackend): Promise<{ all: number; tiktok: number }> {
   const table = backend === "user_sources" ? "internal" : "consumer";
   const base = `${backend === "user_sources" ? "user_sources?select=user_id" : "users?select=id"}&onboarding_completed_at=gte.${fromIso}&onboarding_completed_at=lt.${toIso}`;
   const [all, tiktok] = await Promise.all([sbCount(table, base), sbCount(table, `${base}&referral_source=eq.tiktok`)]);

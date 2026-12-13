@@ -3,6 +3,7 @@
  * rc_events, plus each user's arm read out of the stored webhook payloads.
  * The rules live in experiments.ts.
  */
+import { coveringCache } from "./covering-cache";
 import { num, sbAll } from "./db";
 import { EXPERIMENTS, armsFromEvents, rcVariant, readExperiment, type ExperimentDef, type ExperimentRead } from "./experiments";
 import type { Charge } from "./value-per-trial";
@@ -11,7 +12,14 @@ import { fetchCharges, fetchTrialStarts } from "./value-per-trial-data";
 /** Event types that carry subscriber attributes after the trial starts. */
 export const ARM_EVENT_TYPES = "INITIAL_PURCHASE,RENEWAL,CANCELLATION,EXPIRATION,PRODUCT_CHANGE,BILLING_ISSUE,UNCANCELLATION";
 
-export async function fetchRefunds(sinceIso: string): Promise<Charge[]> {
+const sharedRefunds = coveringCache(readRefunds);
+
+/** Refunds since `sinceIso`, shared for 5 minutes; `fresh` always reads (see fetchCharges). */
+export function fetchRefunds(sinceIso: string, opts: { fresh?: boolean } = {}): Promise<Charge[]> {
+  return opts.fresh ? readRefunds(sinceIso) : sharedRefunds(sinceIso);
+}
+
+async function readRefunds(sinceIso: string): Promise<Charge[]> {
   const rows = await sbAll<{ app_user_id: string | null; original_transaction_id: string | null; event_at: string; price_usd: string | number | null }>(
     "internal",
     `rc_events?select=app_user_id,original_transaction_id,event_at,price_usd&type=eq.CANCELLATION&cancel_reason=eq.CUSTOMER_SUPPORT` +
@@ -52,16 +60,25 @@ export function loadExperiments(now = new Date()): Promise<ExperimentRead[]> {
   return value;
 }
 
-async function compute(now: Date): Promise<ExperimentRead[]> {
-  const started = EXPERIMENTS.filter((e) => e.status !== "draft" && e.start);
-  if (!started.length) return EXPERIMENTS.map((e) => readExperiment(e, [], new Map(), [], now));
+/**
+ * One test on its own, reading only what that test needs: nothing for a draft.
+ * The scorecard wants a single test, and reading them all costs a pass over
+ * every webhook payload since July.
+ */
+export async function loadExperiment(id: string, now = new Date()): Promise<ExperimentRead | null> {
+  return (await compute(now, EXPERIMENTS.filter((e) => e.id === id)))[0] ?? null;
+}
+
+async function compute(now: Date, defs: ExperimentDef[] = EXPERIMENTS): Promise<ExperimentRead[]> {
+  const started = defs.filter((e) => e.status !== "draft" && e.start);
+  if (!started.length) return defs.map((e) => readExperiment(e, [], new Map(), [], now));
   const since = new Date(Date.parse(`${started.map((e) => e.start!).sort()[0]}T00:00:00Z`)).toISOString();
   const [trials, charges, refunds] = await Promise.all([fetchTrialStarts(since), fetchCharges(since), fetchRefunds(since)]);
   const all = [...charges, ...refunds];
   // Experiments sharing an arm source share one read of it.
   const maps = new Map<string, Promise<Map<string, string>>>();
   const reads: ExperimentRead[] = [];
-  for (const e of EXPERIMENTS) {
+  for (const e of defs) {
     if (e.status === "draft" || !e.start) {
       reads.push(readExperiment(e, [], new Map(), [], now));
       continue;

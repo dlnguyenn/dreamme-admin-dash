@@ -6,9 +6,10 @@
  */
 import { POLICY, type CachePolicy } from "@/lib/dad-cache";
 import { buildOverview, fetchAttributionSeries } from "@/lib/overview";
-import { DEFAULT_WEEKS, loadValuePerTrial, metaBreakEven } from "@/lib/revenue-plan/value-per-trial-data";
+import { DEFAULT_WEEKS, fetchCharges, fetchTrialStarts, loadValuePerTrial, metaBreakEven, valuePerTrialSince } from "@/lib/revenue-plan/value-per-trial-data";
 import { loadClipperTracker } from "@/lib/revenue-plan/clipper-tracker-data";
-import { loadScorecard } from "@/lib/revenue-plan/scorecard-data";
+import { fetchRefunds } from "@/lib/revenue-plan/experiments-data";
+import { SCORECARD_SINCE, loadScorecard } from "@/lib/revenue-plan/scorecard-data";
 import { HOLDOUT_TESTS, defaultTest, summarize, type HoldoutTest } from "@/lib/revenue-plan/switchback";
 import { fetchSwitchbackRows } from "@/lib/revenue-plan/switchback-data";
 import { fetchChart } from "@/lib/vendors/revenuecat";
@@ -64,6 +65,15 @@ export async function loadMmpPayload() {
 
 export const valuePerTrialKey = (weeks: number) => `plan-value-per-trial:${weeks}`;
 export const switchbackKey = (id: string) => `switchback:${id}`;
+
+/**
+ * Read the RevenueCat events the April Plan jobs share, each from its earliest
+ * start, so those jobs reuse one read instead of making their own. Best
+ * effort: a job whose rows are missing here reads them itself.
+ */
+export async function primeSharedReads(): Promise<void> {
+  await Promise.allSettled([fetchTrialStarts(valuePerTrialSince()), fetchCharges(SCORECARD_SINCE), fetchRefunds(SCORECARD_SINCE)]);
+}
 
 /** What the warm job recomputes: the default view of each slow tab. */
 export function cacheJobs(): Record<string, CacheJob> {
