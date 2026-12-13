@@ -217,7 +217,7 @@ export function App() {
     if (!hydrated) return;
     localStorage.setItem("dreamme.tweaks", JSON.stringify(tweaks));
     document.documentElement.setAttribute("data-theme", tweaks.theme);
-    // Colour-scheme preview: ?palette=tide|ink|slate (globals.css). Temporary, until one is picked.
+    // Cobalt ("slate") is the default, set on <html> in layout.tsx. ?palette=tide|ink previews the others; ?palette=porcelain shows the old warm colours.
     const palette = new URLSearchParams(window.location.search).get("palette");
     if (palette) document.documentElement.setAttribute("data-palette", palette);
   }, [tweaks, hydrated]);
