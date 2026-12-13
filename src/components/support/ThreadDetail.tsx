@@ -23,6 +23,7 @@ import {
 import {
   claimThreadOfferCode,
   fetchThreadDetail,
+  fetchThreadRedemptions,
   patchThread,
   releaseThreadOfferCode,
   retriage,
@@ -50,6 +51,7 @@ import {
 } from "@/lib/support/offer-redemptions";
 import { messageText, splitQuotedText } from "@/lib/support/email-text";
 import { isAgentDraft } from "@/lib/support/agent-draft";
+import { LinkedText } from "./LinkedText";
 import { UserSidebar } from "./UserSidebar";
 
 export function ThreadDetail({
@@ -65,6 +67,7 @@ export function ThreadDetail({
   const isMobile = useIsMobile();
   const toast = useToast();
   const [detail, setDetail] = React.useState<ThreadDetailPayload | null>(null);
+  const [redemptions, setRedemptions] = React.useState<Record<string, OfferRedemption> | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [draftEdits, setDraftEdits] = React.useState<Record<string, string>>({});
   const [compose, setCompose] = React.useState("");
@@ -86,6 +89,12 @@ export function ThreadDetail({
       setError(null);
       const d = await fetchThreadDetail(threadId);
       setDetail(d);
+      // Best effort and after the fact: the code card shows no status until then.
+      if (d.offerCodes?.some((c) => c.offer_name === YEARLY_SPECIAL)) {
+        fetchThreadRedemptions(threadId)
+          .then((r) => setRedemptions(r.redemptions))
+          .catch(() => setRedemptions(null));
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     }
@@ -384,7 +393,7 @@ export function ThreadDetail({
             messages={detail.messages}
             draftBodies={activeDrafts.map((d) => d.body)}
             assigned={detail.offerCodes ?? []}
-            redemptions={detail.offerRedemptions ?? null}
+            redemptions={redemptions}
             discountAsked={askedForDiscount(thread, detail.messages)}
             feedbackLike={
               thread.category === "feedback" ||
@@ -544,7 +553,7 @@ export function ThreadDetail({
                   fontSize: 12,
                 }}
               >
-                {confirmSend.body}
+                <LinkedText text={confirmSend.body} />
               </div>
             </div>
           }
@@ -621,7 +630,7 @@ function OfferCodeCard({
   /** the AI drafts, which may know a first name the thread doesn't */
   draftBodies: string[];
   assigned: OfferCodeRow[];
-  /** redemption status by code; null when the lookup failed */
+  /** redemption status by code; null while loading or when the lookup failed */
   redemptions: Record<string, OfferRedemption> | null;
   discountAsked: boolean;
   feedbackLike: boolean;
@@ -1030,7 +1039,7 @@ function MessageBody({
           overflowWrap: "anywhere",
         }}
       >
-        {main || "(no text)"}
+        {main ? <LinkedText text={main} /> : "(no text)"}
       </div>
       {quoted && (
         <div style={{ marginTop: 8 }}>
@@ -1064,7 +1073,7 @@ function MessageBody({
                 overflowWrap: "anywhere",
               }}
             >
-              {quoted}
+              <LinkedText text={quoted} />
             </div>
           )}
         </div>

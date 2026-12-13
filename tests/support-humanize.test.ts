@@ -221,11 +221,11 @@ describe("review ask on positive feedback", () => {
   it("adds the ask and the right link above the sign-off", async () => {
     for (const d of await run({}, { platform: "ios" })) {
       expect(d).toContain("One or two quick sentences is totally ok");
-      expect(d).toContain(`\n${REVIEW_LINKS.ios}\n\nDan, co-founder of DreamMe`);
+      expect(d).toContain(`\n\n${REVIEW_LINKS.ios}\n\nDan, co-founder of DreamMe`);
       expect(d).not.toContain(REVIEW_LINKS.android);
       expect(aiTells(d)).toEqual([]);
     }
-    for (const d of await run({})) expect(d).toContain(`iPhone: ${REVIEW_LINKS.ios}\nAndroid: ${REVIEW_LINKS.android}`);
+    for (const d of await run({})) expect(d).toContain(`\n\niPhone: ${REVIEW_LINKS.ios}\n\nAndroid: ${REVIEW_LINKS.android}\n\n`);
   });
 
   it("is left out without praise, on a bug, refund or cancel, and when already asked", async () => {

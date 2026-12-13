@@ -397,8 +397,8 @@ export function reviewPlatform(ctx: UserContext | null, platform?: string | null
 export function addReviewAsk(text: string, platform: "ios" | "android" | null): string {
   const links = platform
     ? REVIEW_LINKS[platform]
-    : `iPhone: ${REVIEW_LINKS.ios}\nAndroid: ${REVIEW_LINKS.android}`;
-  const ask = `If you have a minute, would you leave us a review? It helps other GLP-1 users like yourself find the app! One or two quick sentences is totally ok, like how your journey is going :)\n${links}`;
+    : `iPhone: ${REVIEW_LINKS.ios}\n\nAndroid: ${REVIEW_LINKS.android}`;
+  const ask = `If you have a minute, would you leave us a review? It helps other GLP-1 users like yourself find the app! One or two quick sentences is totally ok, like how your journey is going :)\n\n${links}`;
   const idx = text.toLowerCase().lastIndexOf(SIGNOFF.toLowerCase());
   if (idx === -1) return `${text.trimEnd()}\n\n${ask}`;
   return `${text.slice(0, idx).trimEnd()}\n\n${ask}\n\n${text.slice(idx)}`;
