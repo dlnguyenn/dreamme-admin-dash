@@ -6,11 +6,8 @@ import { useIsMobile } from "@/lib/useIsMobile";
 import {
   groupNavItems,
   groupSlug,
-  isGroupFolded,
-  itemsToShow,
   searchNavItems,
   UNGROUPED,
-  useNavOpenGroups,
   waitingNavItems,
 } from "@/lib/nav-groups";
 
@@ -149,7 +146,7 @@ function CountPill({ n, onDark, title }: { n: number; onDark?: boolean; title?: 
   );
 }
 
-/** Quiet label above a block of the menu ("Waiting on you", "All tabs"). */
+/** Quiet label above a block of the menu ("Waiting on you"). */
 function NavCaption({ children }: { children: React.ReactNode }) {
   return (
     <div style={{ padding: "14px 10px 4px", font: "500 12px var(--font-ui)", color: "var(--ink-3)" }}>
@@ -159,64 +156,25 @@ function NavCaption({ children }: { children: React.ReactNode }) {
 }
 
 /**
- * Group heading in the sidebar: a button that folds its tabs away. A folded
- * group still shows the tab you're on (see itemsToShow in lib/nav-groups).
+ * Category heading in the sidebar. Every category is always open; the rule
+ * above it and the capitals set it apart from the tab rows underneath.
  */
-function NavGroupHeading({
-  label,
-  expanded,
-  controls,
-  hiddenBadges,
-  onToggle,
-}: {
-  label: string;
-  expanded: boolean;
-  controls: string;
-  /** count pills on tabs hidden by the fold, summed */
-  hiddenBadges: number;
-  /** null: the group can't fold (it is the only one visible), so a plain label */
-  onToggle: (() => void) | null;
-}) {
-  if (!onToggle) return <NavCaption>{label}</NavCaption>;
+function NavGroupHeading({ label, id, first }: { label: string; id: string; first: boolean }) {
   return (
-    <button
-      type="button"
-      onClick={onToggle}
-      aria-expanded={expanded}
-      aria-controls={controls}
-      title={expanded ? `Collapse ${label}` : `Expand ${label}`}
+    <div
+      id={id}
       style={{
-        display: "flex",
-        alignItems: "center",
-        gap: 8,
-        width: "100%",
-        minHeight: 32,
-        padding: "0 10px",
-        background: "transparent",
-        border: "none",
-        borderRadius: 10,
-        font: "600 13px var(--font-ui)",
-        color: "var(--ink-2)",
-        textAlign: "left",
-        transition: "background 140ms ease",
+        margin: first ? "6px 0 2px" : "12px 0 2px",
+        padding: first ? "6px 10px 4px" : "14px 10px 4px",
+        borderTop: first ? "none" : "1px solid var(--line)",
+        font: "700 12px var(--font-ui)",
+        letterSpacing: "0.07em",
+        textTransform: "uppercase",
+        color: "var(--ink)",
       }}
-      onMouseEnter={(e) => (e.currentTarget.style.background = "var(--neutral-soft)")}
-      onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
     >
-      <Icons.ChevronDown
-        size={12}
-        stroke="var(--ink-3)"
-        style={{
-          transform: expanded ? "none" : "rotate(-90deg)",
-          transition: "transform 160ms ease",
-          flexShrink: 0,
-        }}
-      />
-      <span style={{ flex: 1 }}>{label}</span>
-      {!expanded && hiddenBadges > 0 && (
-        <CountPill n={hiddenBadges} title={`${hiddenBadges} waiting in ${label}`} />
-      )}
-    </button>
+      {label}
+    </div>
   );
 }
 
@@ -341,7 +299,6 @@ export function Sidebar({
   const groups = groupNavItems(visible, NAV_ITEMS);
   const top = groups.find((g) => g.group === UNGROUPED)?.items ?? [];
   const named = groups.filter((g) => g.group !== UNGROUPED);
-  const { open, toggle } = useNavOpenGroups();
   const go = (id: DashId) => {
     setCurrent(id);
     setQuery("");
@@ -554,31 +511,17 @@ export function Sidebar({
                 <div style={column}>{waiting.map(renderItem)}</div>
               </>
             )}
-            {named.length > 0 && (top.length > 0 || waiting.length > 0) && (
-              <NavCaption>All tabs</NavCaption>
-            )}
-            {named.map(({ group, items }) => {
-              const folded = isGroupFolded(group, open, named.length);
-              const shown = itemsToShow(items, folded, current);
-              const hiddenBadges = folded
-                ? items
-                    .filter((i) => i.id !== current)
-                    .reduce((n, i) => n + (badges?.[i.id] ?? 0), 0)
-                : 0;
-              const listId = `nav-group-${groupSlug(group)}`;
+            {named.map(({ group, items }, gi) => {
+              const headId = `nav-group-${groupSlug(group)}`;
               return (
-                <React.Fragment key={group}>
+                <div key={group} role="group" aria-labelledby={headId} style={column}>
                   <NavGroupHeading
                     label={group}
-                    expanded={!folded}
-                    controls={listId}
-                    hiddenBadges={hiddenBadges}
-                    onToggle={named.length > 1 ? () => toggle(group) : null}
+                    id={headId}
+                    first={gi === 0 && top.length === 0 && waiting.length === 0}
                   />
-                  <div id={listId} style={column}>
-                    {shown.map(renderItem)}
-                  </div>
-                </React.Fragment>
+                  {items.map(renderItem)}
+                </div>
               );
             })}
           </>
