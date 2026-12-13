@@ -1,3 +1,7 @@
+"use client";
+
+import * as React from "react";
+
 /**
  * Sidebar groups (Money and ads / Creators / Content / Product / Support),
  * plus the pure parts of the menu: tab search and the "Waiting on you" list.
@@ -59,9 +63,90 @@ export function groupNavItems<T extends GroupableItem>(
   return out;
 }
 
+/**
+ * What a group shows: everything when expanded; when collapsed, only the
+ * current tab (so the page you're on never disappears from the nav).
+ */
+export function itemsToShow<T extends GroupableItem>(
+  items: readonly T[],
+  collapsed: boolean,
+  currentId: string,
+): T[] {
+  return collapsed ? items.filter((i) => i.id === currentId) : [...items];
+}
+
 /** A group label as an id-safe slug ("Money and ads" -> "money-and-ads"). */
 export function groupSlug(group: string): string {
   return group.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "other";
+}
+
+/**
+ * Open group labels. A new key (the old "dreamme.navCollapsed" held collapsed
+ * labels under the old group names), so old values don't apply.
+ */
+export const NAV_OPEN_KEY = "dreamme.navOpen";
+
+/** What a new browser shows open; every other group starts folded. */
+export const DEFAULT_OPEN_GROUPS: readonly string[] = ["Money and ads"];
+
+/** Parse the stored value; missing or malformed reads as the default. */
+export function parseOpenGroups(raw: string | null): string[] {
+  if (!raw) return [...DEFAULT_OPEN_GROUPS];
+  try {
+    const v: unknown = JSON.parse(raw);
+    return Array.isArray(v)
+      ? v.filter((x): x is string => typeof x === "string")
+      : [...DEFAULT_OPEN_GROUPS];
+  } catch {
+    return [...DEFAULT_OPEN_GROUPS];
+  }
+}
+
+/**
+ * Whether a group is folded. Ungrouped items never fold, and neither does a
+ * group when it is the only one visible (a viewer sees just Content, and a
+ * folded menu with nothing else in it helps nobody).
+ */
+export function isGroupFolded(group: string, open: readonly string[], visibleGroupCount: number): boolean {
+  if (group === UNGROUPED || visibleGroupCount <= 1) return false;
+  return !open.includes(group);
+}
+
+/**
+ * Open group labels, persisted to localStorage["dreamme.navOpen"]. Read after
+ * mount (like the other dreamme.* keys in App.tsx) so server and first client
+ * render match. Shared by the desktop Sidebar and the mobile More sheet, so a
+ * group folded on one stays folded on the other.
+ */
+export function useNavOpenGroups(): {
+  open: string[];
+  toggle: (group: string) => void;
+} {
+  const [open, setOpen] = React.useState<string[]>(() => [...DEFAULT_OPEN_GROUPS]);
+
+  React.useEffect(() => {
+    try {
+      setOpen(parseOpenGroups(localStorage.getItem(NAV_OPEN_KEY)));
+    } catch {
+      /* storage blocked: keep the default */
+    }
+  }, []);
+
+  const toggle = React.useCallback((group: string) => {
+    setOpen((prev) => {
+      const next = prev.includes(group)
+        ? prev.filter((g) => g !== group)
+        : [...prev, group];
+      try {
+        localStorage.setItem(NAV_OPEN_KEY, JSON.stringify(next));
+      } catch {
+        /* storage blocked: state still works for this visit */
+      }
+      return next;
+    });
+  }, []);
+
+  return { open, toggle };
 }
 
 export interface SearchableItem {
