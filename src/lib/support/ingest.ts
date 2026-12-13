@@ -30,6 +30,7 @@ import { checkIngestHealth } from "./health";
 import { isFromChase } from "@/lib/finance/chase-alerts";
 import {
   consumerDbConfigured,
+  fetchFeedbackById,
   fetchFeedbackSince,
   type ConsumerFeedbackRow,
 } from "./consumer-db";
@@ -564,6 +565,11 @@ export async function triageOneThread(thread: SupportThreadRow): Promise<void> {
     thread.resolved_app_user_id,
   ).catch(() => null);
 
+  // Only picks the store link in a review ask, so a failed read is fine.
+  const platform = thread.feedback_id
+    ? ((await fetchFeedbackById(thread.feedback_id).catch(() => null))?.platform ?? null)
+    : null;
+
   const { triage, drafts } = await triageThread({
     subject: thread.subject,
     fromEmail,
@@ -571,6 +577,7 @@ export async function triageOneThread(thread: SupportThreadRow): Promise<void> {
     source: thread.source,
     messages,
     userContext,
+    platform,
   });
 
   if (drafts.length) {

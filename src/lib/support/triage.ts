@@ -368,6 +368,48 @@ Exceptions, where "ask_exit_question" is false and both drafts use the normal cl
 If they are answering the question, thank them briefly and specifically: no pitch, no defending, no promised fix.`;
 
 /**
+ * The review ask (Dan, 2026-12-12): someone who sends positive feedback is asked
+ * for a store review, with the link, and told one or two quick sentences is fine.
+ * The model only decides ("ask_review"); code writes the line, so the links are
+ * always right and the humanizer can't touch them. The same rule is in the Discord
+ * support agent's brief (agent-departments/departments/support.md); change both.
+ */
+export const REVIEW_LINKS = {
+  ios: "https://apps.apple.com/app/id6755569693?action=write-review",
+  // Play has no direct write-a-review link.
+  android: "https://play.google.com/store/apps/details?id=com.dreamme.app",
+};
+
+export const REVIEW_GUIDANCE = `REVIEW ASK: "praise_quote" is the user's own words, from their latest message, saying something positive about DreamMe (they love it, it is helping them, a feature they enjoy), or "" if there are none. A polite "thanks", "hi" or "great, that worked" is not praise of DreamMe.
+"ask_review" is true only when there is such praise and none of these applies: they are reporting a problem or still have one that is not solved; they ask for a refund or cancellation; they are upset, or mention something going badly with their health; they already left a review or were already asked for one in this conversation. Praise together with an idea or a question is still true.
+Never write the review ask yourself, and never mention reviews, ratings or the app stores for this: it is added below your draft automatically.`;
+
+/** Which store a review should go to; null when nothing says. Pure, unit-tested. */
+export function reviewPlatform(ctx: UserContext | null, platform?: string | null): "ios" | "android" | null {
+  const p = platform?.toLowerCase();
+  if (p === "ios" || p === "android") return p;
+  const stores = new Set((ctx?.subscriptions ?? []).map((s) => s.store));
+  if (stores.has("APP_STORE") === stores.has("PLAY_STORE")) return null;
+  return stores.has("APP_STORE") ? "ios" : "android";
+}
+
+/** Put the review ask just above the sign-off. Pure, unit-tested. */
+export function addReviewAsk(text: string, platform: "ios" | "android" | null): string {
+  const links = platform
+    ? REVIEW_LINKS[platform]
+    : `iPhone: ${REVIEW_LINKS.ios}\nAndroid: ${REVIEW_LINKS.android}`;
+  const ask = `If you have a minute, would you leave us a review? It helps other GLP-1 users like yourself find the app! One or two quick sentences is totally ok, like how your journey is going :)\n${links}`;
+  const idx = text.toLowerCase().lastIndexOf(SIGNOFF.toLowerCase());
+  if (idx === -1) return `${text.trimEnd()}\n\n${ask}`;
+  return `${text.slice(0, idx).trimEnd()}\n\n${ask}\n\n${text.slice(idx)}`;
+}
+
+/** A reply from Dan in this thread already asked. Pure, unit-tested. */
+export function alreadyAskedForReview(bodies: string[]): boolean {
+  return bodies.some((b) => b.includes("action=write-review") || b.includes(REVIEW_LINKS.android) || /\b(leave|write|drop)\b[^.!?\n]{0,30}\breview\b/i.test(b));
+}
+
+/**
  * 2026-12-07: a draft told someone a missing food "is getting added to the list
  * right now". Nothing it was given said so. The Discord support agent's brief
  * (agent-departments/departments/support.md) has the same rule; change both.
@@ -386,6 +428,8 @@ export async function triageThread(params: {
     "direction" | "body_text" | "body_html" | "sent_at"
   >[];
   userContext: UserContext | null;
+  /** "ios" | "android" as the in-app form reported it, when it did */
+  platform?: string | null;
 }): Promise<{ triage: TriageResult; drafts: string[] }> {
   const internal = isInternalSender(params.fromEmail);
   const feedbackCategory = feedbackCategoryOf(params.source, params.subject);
@@ -441,13 +485,15 @@ ${UNCONFIRMED_WORK_GUIDANCE}
 
 ${EXIT_QUESTION_GUIDANCE}
 
+${REVIEW_GUIDANCE}
+
 ${FREE_VERSION_GUIDANCE}
 
 Voice examples. Copy the tone and length only: the names and facts in them are made up, never reuse them.
 ${VOICE_EXAMPLES}
 
 Output STRICTLY JSON:
-{"is_spam": boolean, "classification": "refund_request"|"cancel_trial"|"question"|"feedback"|"other", "urgency": "low"|"normal"|"high", "feature_request": boolean, "discount_request": boolean, "bug_report": boolean, "summary": string, "exit_reason_given": string, "ask_exit_question": boolean, "drafts": [string, string]}
+{"is_spam": boolean, "classification": "refund_request"|"cancel_trial"|"question"|"feedback"|"other", "urgency": "low"|"normal"|"high", "feature_request": boolean, "discount_request": boolean, "bug_report": boolean, "summary": string, "exit_reason_given": string, "ask_exit_question": boolean, "praise_quote": string, "ask_review": boolean, "drafts": [string, string]}
 "summary" is one line for Dan's queue. If is_spam is true (vendor pitch, newsletter, automated notification, obvious bot), set drafts to [].
 "exit_reason_given" quotes the words where the user says why they want out or what they disliked, or is "" if they gave no reason.
 "feature_request" is true when the user asks for, or their problem clearly points to, something DreamMe could build or change in the app: a new feature, setting, option, integration or piece of content (e.g. "let me edit my shot day", "add a dark mode", "support my medication"). It is false for pure billing, cancel or refund asks, bug reports about something that should already work, and how-to questions where nothing is missing. It can be true alongside any classification.
@@ -481,6 +527,8 @@ Classify and draft two replies now.`;
     summary?: unknown;
     ask_exit_question?: unknown;
     exit_reason_given?: unknown;
+    praise_quote?: unknown;
+    ask_review?: unknown;
     drafts?: unknown;
   };
   const ask = async (extra?: string): Promise<TriageJson> => {
@@ -529,9 +577,23 @@ Classify and draft two replies now.`;
   const askExit =
     parsed.ask_exit_question === true &&
     !(typeof parsed.exit_reason_given === "string" && parsed.exit_reason_given.trim());
-  const drafts = humanized.map((d, i) =>
-    cleanDraft(ensurePersonalLine(askExit ? d : dropExitQuestion(d), i), i),
-  );
+  const askReview =
+    parsed.ask_review === true &&
+    typeof parsed.praise_quote === "string" &&
+    !!parsed.praise_quote.trim() &&
+    !bugReport &&
+    !internal &&
+    classification !== "refund_request" &&
+    classification !== "cancel_trial" &&
+    !alreadyAskedForReview(
+      params.messages
+        .filter((m) => m.direction === "outbound")
+        .map((m) => messageText(m.body_text, m.body_html)),
+    );
+  const drafts = humanized.map((d, i) => {
+    const draft = cleanDraft(ensurePersonalLine(askExit ? d : dropExitQuestion(d), i), i);
+    return askReview ? addReviewAsk(draft, reviewPlatform(params.userContext, params.platform)) : draft;
+  });
 
   return {
     triage: {
