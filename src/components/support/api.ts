@@ -56,6 +56,17 @@ export async function fetchThreadDetail(
   );
 }
 
+/** Redemption status of the thread's offer codes; slow, so never awaited by the thread. */
+export async function fetchThreadRedemptions(
+  id: string,
+): Promise<{ redemptions: Record<string, OfferRedemption> }> {
+  return json(
+    await fetch(`/api/support/threads/${encodeURIComponent(id)}/redemptions`, {
+      cache: "no-store",
+    }),
+  );
+}
+
 export async function patchThread(
   id: string,
   patch: {

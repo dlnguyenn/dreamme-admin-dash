@@ -7,10 +7,13 @@
  * help@dreamme.life only works after that one-time setup. Reply-To is always
  * help@ so user replies land on the support alias either way.
  *
- * Plain text only. Gmail auto-saves sent mail to the Sent folder, keeping the
- * mailbox itself a complete record of every conversation.
+ * Customer replies carry the plain text plus an HTML part made from it (links
+ * as words, real paragraphs); notices to the team stay plain text. Gmail
+ * auto-saves sent mail to the Sent folder, keeping the mailbox itself a
+ * complete record of every conversation.
  */
 import nodemailer from "nodemailer";
+import { replyHtml } from "./links";
 
 const SMTP_USER = process.env.SUPPORT_IMAP_USER ?? "dan@dreamme.life";
 const SMTP_PASS = process.env.DREAMME_SMTP_PASS ?? "";
@@ -60,6 +63,7 @@ export async function sendSupportReply(
     to: params.to,
     subject: params.subject,
     text: params.bodyText,
+    html: replyHtml(params.bodyText),
     inReplyTo: params.inReplyTo ?? undefined,
     references: references.length ? references : undefined,
   });
