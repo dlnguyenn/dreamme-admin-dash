@@ -14,7 +14,7 @@ vi.mock("@/lib/anthropic", () => ({
 }));
 
 import { aiTells, factTokens, HUMANIZER_GUIDE, keepsFacts, pickDrafts } from "@/lib/support/humanize";
-import { addPriceOffer, addReviewAsk, alreadyAskedForReview, cleanDraft, dropExitQuestion, ensurePersonalLine, EXIT_QUESTION, EXIT_QUESTION_GUIDANCE, hasEnthusiasm, hasPersonalLine, PERSONAL_LINES, priceOfferFit, REVIEW_LINKS, reviewPlatform, triageThread, VOICE_EXAMPLES } from "@/lib/support/triage";
+import { addPriceOffer, addReviewAsk, alreadyAskedForReview, cleanDraft, dropExitQuestion, dropPersonalLine, ensurePersonalLine, EXIT_QUESTION, EXIT_QUESTION_GUIDANCE, FOLLOW_UP_GUIDANCE, hasEnthusiasm, hasPersonalLine, PERSONAL_LINES, priceOfferFit, REVIEW_LINKS, reviewPlatform, triageThread, VOICE_EXAMPLES } from "@/lib/support/triage";
 
 const SIGNOFF = "Dan, co-founder of DreamMe";
 
@@ -238,7 +238,7 @@ describe("review ask on positive feedback", () => {
       await run({}, outbound(addReviewAsk(reply, "android"))),
       await run({}, outbound("Would you mind leaving us a note? If so, please write a quick review!")),
     ];
-    for (const d of without.flat()) expect(d).toBe(reply);
+    for (const d of without.flat()) expect(d).not.toContain("would you leave us a review");
   });
 
   it("knows the store from the form first, then the subscription", () => {
@@ -293,5 +293,44 @@ describe("price offer on refund requests", () => {
     expect(fit(sub({ productId: "DreamMeLifeSubscriptionYearlySpecial" }))).toBe("no");
     expect(fit(null)).toBe("maybe");
     expect(fit(null, "x1@privaterelay.appleid.com")).toBe("yes");
+  });
+});
+
+describe("follow-ups after Dan has replied", () => {
+  const personal = "Hi Jo! Glad it's sorted. Message me anytime, I read every email myself :)\n\n" + SIGNOFF;
+  const sent = (body_text: string) => [
+    { direction: "outbound" as const, body_text, body_html: null, sent_at: "2026-12-01T00:00:00Z" },
+    { direction: "inbound" as const, body_text: "Thanks, all done. Sent from my iPhone", body_html: null, sent_at: "2026-12-02T00:00:00Z" },
+  ];
+  const run = async (messages: object[], draft: string, extra: object = {}) => {
+    model.answers = [{ classification: "other", summary: "s", drafts: [draft, draft], ...extra }, { drafts: [draft, draft] }];
+    return (await triageThread({ subject: "Hi", fromEmail: "jo@example.com", fromName: "Jo", source: "email", messages: messages as never, userContext: null })).drafts;
+  };
+
+  it("doesn't say again that Dan reads every email, and adds no closing line", async () => {
+    for (const d of await run(sent("Hi Jo, done. I read every reply myself :)"), personal)) expect(d).toBe(`Hi Jo! Glad it's sorted.\n\n${SIGNOFF}`);
+    for (const d of await run(sent("Hi Jo, done."), `Hi Jo! Glad it's sorted.\n\n${SIGNOFF}`)) expect(hasPersonalLine(d)).toBe(false);
+    expect(dropPersonalLine(personal)).toBe(`Hi Jo! Glad it's sorted.\n\n${SIGNOFF}`);
+  });
+
+  it("doesn't ask the exit question twice", async () => {
+    const d = await run(sent(`Hi Jo. ${EXIT_QUESTION}`), `Hi Jo! Done.\n\n${EXIT_QUESTION}\n\n${SIGNOFF}`, { classification: "refund_request", ask_exit_question: true });
+    expect(d[0]).toBe(`Hi Jo! Done.\n\n${SIGNOFF}`);
+  });
+
+  it("gives only the offer, without the questions from the first reply", async () => {
+    const [d] = await run(sent("Hi Jo, here are the steps."), personal, { classification: "cancel_trial", price_quote: "can't afford it", offer_lower_price: true });
+    expect(d).toContain("$39.99 instead of $69.99");
+    expect(d).not.toContain("right fit");
+    expect(hasPersonalLine(d)).toBe(false);
+  });
+
+  it("puts the rule in the prompt only when Dan has replied", async () => {
+    await run(sent("Hi Jo, done."), personal);
+    expect(model.prompts[0].system).toContain(FOLLOW_UP_GUIDANCE);
+    model.prompts = [];
+    const [d] = await run([], personal);
+    expect(model.prompts[0].system).not.toContain("FOLLOW-UP:");
+    expect(hasPersonalLine(d)).toBe(true);
   });
 });

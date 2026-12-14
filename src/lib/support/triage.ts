@@ -171,6 +171,19 @@ export function ensurePersonalLine(text: string, variant = 0): string {
   return `${text.slice(0, idx).replace(/\s+$/, "")}\n\n${line}\n\n${text.slice(idx)}`;
 }
 
+/**
+ * Take out the "message me anytime, I read every email" sentence. Once Dan has
+ * said it in a conversation it isn't said again. Pure — unit-tested.
+ */
+export function dropPersonalLine(text: string): string {
+  return text
+    .split("\n")
+    .map((line) => (hasPersonalLine(line) ? line.split(/(?<=[.!?]|:\))\s+/).filter((x) => !hasPersonalLine(x) && x !== ":)").join(" ") : line))
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
 export function cleanDraft(raw: string, variant = 0): string {
   let text = raw.trim();
   // No em/en dashes in Dan-voice email. Spaced dash reads as a pause →
@@ -425,7 +438,7 @@ export function alreadyAskedForReview(bodies: string[]): boolean {
  * change both.
  */
 export const PRICE_OFFER_GUIDANCE = `PRICE OFFER: "price_quote" is the user's own words saying the price or money is a reason they want their money back ("can't really afford it", "too expensive", "I don't have the extra money", "I meant to get the monthly plan"), or "" if there are none. Naming the amount they were charged, or being upset that a charge happened at all, is not a price reason. Buying the yearly plan by accident when they wanted the cheaper monthly one IS a price reason.
-"offer_lower_price" is true only when they ask for a refund, there is such a quote, and none of these applies: they say they never authorized the charge, had already cancelled before it, or were charged twice; they are angry or distressed, or mention a health reason; or a lower price was already offered earlier in the conversation.
+"offer_lower_price" is true only when they ask for a refund (in this message or earlier in the conversation), there is such a quote, and none of these applies: they say they never authorized the charge, had already cancelled before it, or were charged twice; they are angry or distressed, or mention a health reason; or a lower price was already offered earlier in the conversation.
 Never write the offer yourself, and never mention a discount, a code or a lower price: it is added below your draft automatically. Always give the full refund steps, and never try to talk them out of the refund.`;
 
 /**
@@ -445,18 +458,22 @@ export function priceOfferFit(ctx: UserContext | null, fromEmail: string | null,
 
 const usd = (n: number) => `$${n.toFixed(2)}`;
 
-/** Put the offer just above the sign-off, in place of the "I read every email" line. Pure, unit-tested. */
-export function addPriceOffer(text: string, fit: "yes" | "maybe"): string {
-  const offer = `If price is the main thing and you'd still like to use DreamMe${fit === "maybe" ? " on your iPhone" : ""}, I can give you your first year for ${YEARLY_SPECIAL_PRICE} instead of ${YEARLY_REGULAR_PRICE}. Once Apple confirms your refund, just reply here and I'll send you a code :)
+/**
+ * Put the offer just above the sign-off, in place of the "I read every email"
+ * line. A follow-up gets only the offer: by then Dan has asked what they were
+ * hoping for and said he reads every reply. Pure, unit-tested.
+ */
+export function addPriceOffer(text: string, fit: "yes" | "maybe", followUp = false): string {
+  const deal = `I can give you your first year for ${YEARLY_SPECIAL_PRICE} instead of ${YEARLY_REGULAR_PRICE}`;
+  const code = `Once Apple confirms your refund, just reply here and I'll send you a code :)`;
+  const onIphone = fit === "maybe" ? " on your iPhone" : "";
+  const offer = followUp
+    ? `Whenever you're ready to use DreamMe${onIphone} again, ${deal}. ${code}`
+    : `If price is the main thing and you'd still like to use DreamMe${onIphone}, ${deal}. ${code}
 
 And if it's just not the right fit, no worries at all! What were you hoping DreamMe would do? I read every reply myself.`;
   const idx = text.toLowerCase().lastIndexOf(SIGNOFF.toLowerCase());
-  const body = (idx === -1 ? text : text.slice(0, idx))
-    .split("\n")
-    .map((line) => (hasPersonalLine(line) ? line.split(/(?<=[.!?]|:\))\s+/).filter((x) => !hasPersonalLine(x) && x !== ":)").join(" ") : line))
-    .join("\n")
-    .replace(/\n{3,}/g, "\n\n")
-    .trim();
+  const body = dropPersonalLine(idx === -1 ? text : text.slice(0, idx));
   return `${body}\n\n${offer}\n\n${idx === -1 ? SIGNOFF : text.slice(idx)}`;
 }
 
@@ -464,6 +481,23 @@ And if it's just not the right fit, no worries at all! What were you hoping Drea
 export function alreadyOfferedPrice(bodies: string[]): boolean {
   return bodies.some((b) => b.includes(YEARLY_SPECIAL_PRICE));
 }
+
+/**
+ * Follow-ups (Dan, 2026-12-14): a second reply to Rachel said again that we
+ * couldn't find an account, repeated the cancel and refund steps, and closed with
+ * "I read every reply myself" a second time. Once Dan has replied, a draft only
+ * answers what is new. Used only when the thread has a reply from Dan, and code
+ * also drops a repeated personal line. The same rule is in the Discord support
+ * agent's brief (agent-departments/departments/support.md); change both.
+ */
+export const FOLLOW_UP_GUIDANCE = `FOLLOW-UP: Dan has already replied in this conversation and they are writing back. This overrides every rule above and the platform guidance below about what a reply must include.
+- Reply to their latest message only, the way you'd answer a text from someone you're already talking to. Usually 1 to 3 short sentences.
+- Read Dan's earlier messages and repeat nothing in them: not that no account was found, not the cancel or refund steps or links, not an apology, not a question he already asked, not that he reads every email or that they can message him anytime. Repeat something only if they ask for it again or say it didn't work.
+- Take their word for what they say they did ("I already canceled"): don't tell them to double-check it unless they ask or our records show otherwise.
+- If they answered a question, react to what they actually said. If they said something kind or shared how it's going, answer that like a person would.
+- Never say something has been cancelled, refunded or looked up unless the account context below shows that account. If they just gave you another email, say Dan will look it up and take care of it.
+- Don't add tips or features they didn't ask about. No closing line is needed: end when you've answered.
+- PRICE OFFER in a follow-up: if they asked for a refund earlier and now say money is why, quote that in "price_quote" and set "offer_lower_price" to true, even when the latest message doesn't ask for the refund again, they already cancelled, or they plan to come back later. The other exceptions still apply.`;
 
 /**
  * 2026-12-07: a draft told someone a missing food "is getting added to the list
@@ -519,6 +553,11 @@ export async function triageThread(params: {
     .join("\n\n---\n\n")
     .slice(0, 20_000);
 
+  const sentBodies = params.messages
+    .filter((m) => m.direction === "outbound")
+    .map((m) => messageText(m.body_text, m.body_html).replace(/\s+/g, " "));
+  const followUp = sentBodies.length > 0;
+
   const system = `You triage customer support for DreamMe, a GLP-1 weight-loss companion iOS/Android app with a subscription (7-day free trial). You classify the conversation and write TWO alternative reply drafts in the voice of Dan, the co-founder.
 
 The drafts must read as if a real person typed them, not a support desk and not an AI assistant. Friendly and quick. If a sentence sounds like customer service or a chatbot, cut it.
@@ -549,7 +588,7 @@ ${FREE_VERSION_GUIDANCE}
 
 Voice examples. Copy the tone and length only: the names and facts in them are made up, never reuse them.
 ${VOICE_EXAMPLES}
-
+${followUp ? `\n${FOLLOW_UP_GUIDANCE}\n` : ""}
 Output STRICTLY JSON:
 {"is_spam": boolean, "classification": "refund_request"|"cancel_trial"|"question"|"feedback"|"other", "urgency": "low"|"normal"|"high", "feature_request": boolean, "discount_request": boolean, "bug_report": boolean, "summary": string, "exit_reason_given": string, "ask_exit_question": boolean, "praise_quote": string, "ask_review": boolean, "price_quote": string, "offer_lower_price": boolean, "drafts": [string, string]}
 "summary" is one line for Dan's queue. If is_spam is true (vendor pitch, newsletter, automated notification, obvious bot), set drafts to [].
@@ -573,7 +612,7 @@ ${storeGuidance(params.userContext)}
 CONVERSATION (oldest first):
 ${history || "(no body)"}
 
-Classify and draft two replies now.`;
+Classify and draft two replies now.${followUp ? " This is a follow-up: keep it brief and repeat nothing Dan already said." : ""}`;
 
   type TriageJson = {
     is_spam?: unknown;
@@ -635,18 +674,17 @@ Classify and draft two replies now.`;
       })
     : [];
   const askExit =
+    classification === "refund_request" &&
     parsed.ask_exit_question === true &&
     !(typeof parsed.exit_reason_given === "string" && parsed.exit_reason_given.trim());
-  const sentBodies = params.messages
-    .filter((m) => m.direction === "outbound")
-    .map((m) => messageText(m.body_text, m.body_html));
   const offerFit =
     parsed.offer_lower_price === true &&
     typeof parsed.price_quote === "string" &&
     !!parsed.price_quote.trim() &&
     !bugReport &&
     !internal &&
-    classification === "refund_request" &&
+    // "I can't afford it right now", sent after a refund ask, can read as a cancel.
+    (classification === "refund_request" || followUp) &&
     !alreadyOfferedPrice(sentBodies)
       ? priceOfferFit(params.userContext, params.fromEmail, params.messages)
       : "no";
@@ -661,8 +699,9 @@ Classify and draft two replies now.`;
     !alreadyAskedForReview(sentBodies);
   const drafts = humanized.map((d, i) => {
     // The offer ends with its own question, so it replaces the exit question.
-    if (offerFit !== "no") return addPriceOffer(cleanDraft(dropExitQuestion(d), i), offerFit);
-    const draft = cleanDraft(ensurePersonalLine(askExit ? d : dropExitQuestion(d), i), i);
+    if (offerFit !== "no") return addPriceOffer(cleanDraft(dropExitQuestion(d), i), offerFit, followUp);
+    const body = askExit && !sentBodies.some((b) => b.includes("one thing we could improve")) ? d : dropExitQuestion(d);
+    const draft = cleanDraft(sentBodies.some(hasPersonalLine) ? dropPersonalLine(body) : followUp ? body : ensurePersonalLine(body, i), i);
     return askReview ? addReviewAsk(draft, reviewPlatform(params.userContext, params.platform)) : draft;
   });
 
