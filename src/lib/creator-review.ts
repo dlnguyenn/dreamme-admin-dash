@@ -53,8 +53,8 @@ export const DECIDED_LABEL: Record<Decision, string> = { approve: "Approved", re
 export const SOURCE_DECISIONS: Record<TeamSource, Decision[]> = {
   sideshift: ["approve", "revise", "reject"],
   trybe: ["approve", "revise", "reject"],
-  // Kora's review has approve and request changes only.
-  kora: ["approve", "revise"],
+  // Kora calls a reject "deny" (review_send.py maps it). Needs migration 0165.
+  kora: ["approve", "revise", "reject"],
 };
 export const NOTE_MAX = 2000;
 
@@ -74,7 +74,7 @@ export function checkDecision(s: Pick<Submission, "source" | "status" | "sent_at
   if (s.sent_at) return "Already sent to the platform, so it can't be changed here.";
   if (s.status !== "pending") return "This video was already reviewed on the platform.";
   if (decision == null) return null; // undo
-  if (!SOURCE_DECISIONS[s.source].includes(decision)) return "Kora has no reject. Request changes instead.";
+  if (!SOURCE_DECISIONS[s.source].includes(decision)) return "This platform has no reject. Request changes instead.";
   if (decision === "revise" && !note?.trim()) return "Write what to change: the creator sees this note.";
   if ((note ?? "").length > NOTE_MAX) return `Keep the note under ${NOTE_MAX} characters.`;
   return null;
