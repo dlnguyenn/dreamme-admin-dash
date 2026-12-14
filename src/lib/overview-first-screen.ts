@@ -18,7 +18,7 @@ export type ActionWord = "Fix" | "Reply" | "Review" | "Decide" | "Check";
  */
 export function actionWord(a: Pick<UrgentAlert, "id" | "level">): ActionWord {
   const id = a.id;
-  if (id.startsWith("support:") || id.startsWith("reviews:") || id === "count:support" || id === "count:creator-inbox") {
+  if (id.startsWith("support:") || id.startsWith("reviews:") || id === "count:support") {
     return "Reply";
   }
   if (id === "count:creator-review" || id.startsWith("competitor-format:") || id === "creator-views") return "Review";
@@ -33,8 +33,6 @@ export interface NeedsYouCounts {
   supportAttention?: number | null;
   /** Creator videos waiting for a review. */
   creatorReview?: number | null;
-  /** Creators waiting on a reply in the creator inbox. */
-  creatorWaiting?: number | null;
   /** Experiments that need a decision (experiment check). */
   experimentsNeedYou?: number | null;
 }
@@ -76,18 +74,6 @@ export function countRows(counts: NeedsYouCounts, alerts: readonly UrgentAlert[]
       title: `${plural(review, "creator video")} to review`,
       detail: "Sent by creators and not reviewed yet.",
       link: { tab: "creators", label: "Creators" },
-    });
-  }
-
-  const inbox = pos(counts.creatorWaiting);
-  if (inbox > 0) {
-    out.push({
-      id: "count:creator-inbox",
-      fingerprint: String(inbox),
-      level: "warning",
-      title: `${plural(inbox, "creator")} waiting on a reply`,
-      detail: "In the Creator Pipeline inbox.",
-      link: { tab: "creator-pipeline", label: "Creator Pipeline" },
     });
   }
 

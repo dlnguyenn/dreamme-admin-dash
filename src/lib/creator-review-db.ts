@@ -1,5 +1,5 @@
 /** creator_submissions (migration 0150). Server only. The page writes Dan's decision columns and nothing else. */
-import { checkDecision, checkTable, TABLE_HOURS, type Decision, type Submission } from "./creator-review";
+import { checkDecision, checkTable, isToReview, TABLE_HOURS, type Decision, type Submission } from "./creator-review";
 
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
 const SERVICE_ROLE =
@@ -18,6 +18,12 @@ export async function listSubmissions(now = Date.now()): Promise<Submission[]> {
   const since = new Date(now - 30 * 86_400_000).toISOString();
   const open = `or=(status.eq.pending,decided_at.gte.${since},submitted_at.gte.${since})`;
   return (await sb(`creator_submissions?select=*&${open}&order=submitted_at.asc&limit=500`)) as Submission[];
+}
+
+/** How many videos wait on a review. Only the columns that decide it: the sidebar asks every minute. */
+export async function countToReview(now = Date.now()): Promise<number> {
+  const rows = (await sb("creator_submissions?select=status,decision,sent_at,send_error,tabled_until&status=eq.pending&limit=500")) as Submission[];
+  return rows.filter((s) => isToReview(s, now)).length;
 }
 
 const key = (source: string, id: string) => `source=eq.${encodeURIComponent(source)}&submission_id=eq.${encodeURIComponent(id)}`;
