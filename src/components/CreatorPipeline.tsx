@@ -142,7 +142,7 @@ function CreatorRow({
   );
 }
 
-export function CreatorPipeline({ onInboxCount, initialView }: { onInboxCount?: (n: number) => void; initialView?: PipelineView | null }) {
+export function CreatorPipeline({ initialView }: { initialView?: PipelineView | null }) {
   const phone = useIsMobile();
   // Five view tabs need about 620px; the sidebar eats part of the window, so measure the page itself.
   const [rootRef, rootWidth] = useElementWidth<HTMLDivElement>();
@@ -176,7 +176,6 @@ export function CreatorPipeline({ onInboxCount, initialView }: { onInboxCount?: 
     return () => clearInterval(t);
   }, [loadInbox]);
   const waiting = inbox ? waitingCount(inbox.threads) : null;
-  React.useEffect(() => { if (waiting != null) onInboxCount?.(waiting); }, [waiting, onInboxCount]);
 
   const markDone = async (t: InboxThread, done: boolean) => {
     const apply = (done_at: string | null) =>

@@ -103,8 +103,7 @@ export function App() {
   const [supportUnread, setSupportUnread] = React.useState(0);
   // Threads unanswered >24h: red "!" on Support Inbox, first in "Waiting on you".
   const [supportAttention, setSupportAttention] = React.useState(0);
-  // Creators waiting on a reply (Creator Pipeline, Inbox view).
-  const [creatorWaiting, setCreatorWaiting] = React.useState(0);
+  // Creator videos waiting on a review (Creators, To review).
   const [creatorReview, setCreatorReview] = React.useState(0);
 
   // Hydrate from storage after mount to avoid SSR/CSR mismatch
@@ -255,7 +254,7 @@ export function App() {
     };
   }, [authed, refresh]);
 
-  // Poll the support unread and creator inbox counts for the sidebar badges (admin only).
+  // Poll the support unread and creator video counts for the sidebar badges (admin only).
   React.useEffect(() => {
     if (!authed || role !== "admin") return;
     let cancelled = false;
@@ -275,9 +274,9 @@ export function App() {
         }
       } catch {}
       try {
-        const res = await fetch("/api/creator-inbox?countOnly=1", { cache: "no-store" });
-        const body = (await res.json().catch(() => null)) as { ok?: boolean; waiting?: number } | null;
-        if (!cancelled && body?.ok && typeof body.waiting === "number") setCreatorWaiting(body.waiting);
+        const res = await fetch("/api/creator-submissions?countOnly=1", { cache: "no-store" });
+        const body = (await res.json().catch(() => null)) as { ok?: boolean; toReview?: number } | null;
+        if (!cancelled && body?.ok && typeof body.toReview === "number") setCreatorReview(body.toReview);
       } catch {}
     };
     poll();
@@ -356,7 +355,7 @@ export function App() {
     // Defense-in-depth: nav hides it for non-admins, but the dash id persists
     // in localStorage so re-check the role at render time.
     screen = role === "admin"
-      ? <Overview onNavigate={setCurrent} counts={{ supportUnread, supportAttention, creatorWaiting, creatorReview }} />
+      ? <Overview onNavigate={setCurrent} counts={{ supportUnread, supportAttention, creatorReview }} />
       : <ComingSoon item={currentItem} />;
   } else if (current === "content") {
     screen = (
@@ -465,7 +464,7 @@ export function App() {
       : <ComingSoon item={currentItem} />;
   } else if (current === "creator-pipeline") {
     screen = role === "admin"
-      ? <CreatorPipeline onInboxCount={setCreatorWaiting} initialView={viewFor("creator-pipeline") as PipelineView | null} />
+      ? <CreatorPipeline initialView={viewFor("creator-pipeline") as PipelineView | null} />
       : <ComingSoon item={currentItem} />;
   } else if (current === "organic-pipeline") {
     screen = role === "admin" ? <OrganicPipeline /> : <ComingSoon item={currentItem} />;
@@ -498,7 +497,7 @@ export function App() {
         setViewAs={setViewAs}
         mobilePipelineMode={mobilePipelineMode}
         setMobilePipelineMode={setMobilePipelineMode}
-        badges={{ support: supportUnread, "creator-pipeline": creatorWaiting, creators: creatorReview }}
+        badges={{ support: supportUnread, creators: creatorReview }}
         alerts={supportAttention > 0 ? { support: true } : undefined}
       >
         {screen}

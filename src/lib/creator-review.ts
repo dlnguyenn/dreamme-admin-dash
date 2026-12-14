@@ -94,6 +94,11 @@ export function checkTable(s: Pick<Submission, "status" | "sent_at" | "decision"
   return null;
 }
 
+/** Waits on a review now: no decision yet and not tabled. The sidebar count and the To review list both use this. */
+export function isToReview(s: Submission, now: number): boolean {
+  return reviewState(s) === "to_review" && !isTabled(s, now);
+}
+
 export interface ReviewQueue {
   to_review: Submission[];
   /** Waiting on Dan but tabled: back in to_review once tabled_until passes. Soonest back first. */
@@ -111,7 +116,7 @@ export function reviewQueue(subs: Submission[], now: number, recentDays = 14): R
   const since = now - recentDays * 86_400_000;
   for (const s of subs) {
     const st = reviewState(s);
-    if (st === "to_review") (isTabled(s, now) ? out.tabled : out.to_review).push(s);
+    if (st === "to_review") (isToReview(s, now) ? out.to_review : out.tabled).push(s);
     else if (st === "to_send") out.to_send.push(s);
     else if (st === "send_failed") out.send_failed.push(s);
     else if (at(s.sent_at ?? s.decided_at ?? s.submitted_at, 0) >= since) out.done.push(s);

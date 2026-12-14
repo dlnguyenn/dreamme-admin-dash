@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkDecision, checkTable, isTabled, noCopyText, reviewQueue, reviewState, versionLabel, withDecisions, type Submission } from "@/lib/creator-review";
+import { checkDecision, checkTable, isTabled, isToReview, noCopyText, reviewQueue, reviewState, versionLabel, withDecisions, type Submission } from "@/lib/creator-review";
 import { resolveTabLink } from "@/lib/creator-tabs";
 import { teamGroup, type TeamMember } from "@/lib/creator-team";
 
@@ -130,6 +130,13 @@ describe("tabling", () => {
     const back = reviewQueue([s], Date.parse(later) + 1);
     expect(back.tabled).toHaveLength(0);
     expect(back.to_review).toHaveLength(1);
+  });
+  it("counts for the sidebar only what waits on a review now", () => {
+    expect(isToReview(sub({}), NOW)).toBe(true);
+    expect(isToReview(sub({ tabled_until: later }), NOW)).toBe(false);
+    expect(isToReview(sub({ decision: "approve" }), NOW)).toBe(false);
+    expect(isToReview(sub({ decision: "approve", send_error: "x" }), NOW)).toBe(false);
+    expect(isToReview(sub({ status: "approved" }), NOW)).toBe(false);
   });
   it("reads a row from before the migration as not tabled", () => {
     const s = sub({});

@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { checkAdminAuth } from "@/lib/auth-ingest";
 import { creativePipelineDbConfigured } from "@/lib/creative-pipeline";
-import { waitingCount } from "@/lib/creator-inbox";
 import { listInboxChecks, listInboxThreads, setInboxDone } from "@/lib/creator-inbox-db";
 
 export const runtime = "nodejs";
@@ -18,14 +17,10 @@ function guard(req: Request): NextResponse | null {
 const fail = (e: unknown) =>
   NextResponse.json({ ok: false, error: e instanceof Error ? e.message : String(e) }, { status: 500 });
 
-/** `?countOnly=1` is the sidebar badge. */
 export async function GET(req: Request) {
   const bad = guard(req);
   if (bad) return bad;
   try {
-    if (new URL(req.url).searchParams.get("countOnly")) {
-      return NextResponse.json({ ok: true, waiting: waitingCount(await listInboxThreads()) });
-    }
     const [threads, checks] = await Promise.all([listInboxThreads(), listInboxChecks()]);
     return NextResponse.json({ ok: true, threads, checks });
   } catch (e) {

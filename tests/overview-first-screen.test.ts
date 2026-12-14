@@ -22,7 +22,6 @@ describe("action words", () => {
     expect(actionWord(alert("support:urgent"))).toBe("Reply");
     expect(actionWord(alert("reviews:urgent"))).toBe("Reply");
     expect(actionWord(alert("count:support"))).toBe("Reply");
-    expect(actionWord(alert("count:creator-inbox"))).toBe("Reply");
     expect(actionWord(alert("count:creator-review"))).toBe("Review");
     expect(actionWord(alert("competitor-format:1:ugc"))).toBe("Review");
     expect(actionWord(alert("creator-views"))).toBe("Review");
@@ -37,11 +36,10 @@ describe("action words", () => {
 
 describe("count rows", () => {
   it("adds a row per count above zero, with the count as fingerprint", () => {
-    const rows = countRows({ supportUnread: 3, creatorReview: 5, creatorWaiting: 1, experimentsNeedYou: 2 }, []);
+    const rows = countRows({ supportUnread: 3, creatorReview: 5, experimentsNeedYou: 2 }, []);
     expect(rows.map((r) => [r.id, r.fingerprint, r.title])).toEqual([
       ["count:support", "3:0", "3 unread support messages"],
       ["count:creator-review", "5", "5 creator videos to review"],
-      ["count:creator-inbox", "1", "1 creator waiting on a reply"],
       ["count:experiments", "2", "2 tests need a decision"],
     ]);
     expect(rows.every((r) => r.link && "tab" in r.link)).toBe(true);
@@ -83,12 +81,12 @@ describe("merged list", () => {
   });
 
   it("unread support with nothing overdue goes with the other counts", () => {
-    const list = mergeNeedsYou([alert("w1")], { supportUnread: 1, creatorWaiting: 1 });
-    expect(list.map((a) => a.id)).toEqual(["w1", "count:support", "count:creator-inbox"]);
+    const list = mergeNeedsYou([alert("w1")], { supportUnread: 1, creatorReview: 1 });
+    expect(list.map((a) => a.id)).toEqual(["w1", "count:support", "count:creator-review"]);
   });
 
   it("still lists counts when the alerts failed to load", () => {
-    expect(mergeNeedsYou(null, { creatorWaiting: 2 }).map((a) => a.id)).toEqual(["count:creator-inbox"]);
+    expect(mergeNeedsYou(null, { creatorReview: 2 }).map((a) => a.id)).toEqual(["count:creator-review"]);
   });
 });
 
