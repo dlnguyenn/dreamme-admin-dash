@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkDecision, checkTable, isTabled, noCopyText, reviewQueue, reviewState, versionLabel, withDecisions, type Submission } from "@/lib/creator-review";
+import { SOURCE_DECISIONS, checkDecision, checkTable, isTabled, noCopyText, reviewQueue, reviewState, versionLabel, withDecisions, type Submission } from "@/lib/creator-review";
 import { resolveTabLink } from "@/lib/creator-tabs";
 import { teamGroup, type TeamMember } from "@/lib/creator-team";
 
@@ -36,9 +36,11 @@ describe("checkDecision", () => {
     expect(checkDecision(sub({}), "revise", "Say the app name in the first line")).toBeNull();
     expect(checkDecision(sub({}), "approve", null)).toBeNull();
   });
-  it("refuses reject on Kora instead of mapping it to something else", () => {
-    expect(checkDecision(sub({ source: "kora" }), "reject", null)).toMatch(/Kora has no reject/);
-    expect(checkDecision(sub({ source: "kora" }), "revise", "Shorter please")).toBeNull();
+  it("allows reject on every platform, Kora included", () => {
+    for (const source of ["sideshift", "trybe", "kora"] as const) {
+      expect(SOURCE_DECISIONS[source]).toContain("reject");
+      expect(checkDecision(sub({ source }), "reject", null)).toBeNull();
+    }
   });
   it("can't change or undo once sent, or once the platform moved on", () => {
     expect(checkDecision(sub({ sent_at: "2026-01-10T10:00:00Z" }), null, null)).toMatch(/Already sent/);
