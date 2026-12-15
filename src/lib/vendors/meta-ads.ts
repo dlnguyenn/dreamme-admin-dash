@@ -9,6 +9,20 @@
 // before loadEnvConfig runs in CLI scripts (ESM imports hoist).
 const RETRYABLE_STATUSES = new Set([408, 429, 500, 502, 503, 504]);
 
+// Meta sends some temporary failures as HTTP 400, so the status alone misses
+// them. Code 2 is "Service temporarily unavailable" (it stopped the 2026-12-14
+// insights sync on the first try).
+const RETRYABLE_META_CODES = new Set([2]);
+
+// "Please reduce the amount of data you're asking for" (HTTP 500, code 1).
+// Asking for the same page again fails the same way; a smaller page works.
+const TOO_MUCH_DATA = /reduce the amount of data/i;
+
+const PAGE_LIMIT = 100;
+const MIN_PAGE_LIMIT = 10;
+// Days per insights request when the caller wants one row per day.
+const INSIGHTS_WINDOW_DAYS = 7;
+
 function getToken(): string {
   return process.env.META_ACCESS_TOKEN ?? "";
 }
@@ -110,6 +124,7 @@ async function metaFetchJson<T>(
   url: string,
   maxRetries: number,
   token?: string,
+  opts: { failFastOnTooMuchData?: boolean } = {},
 ): Promise<T> {
   const TOKEN = token ?? getToken();
   if (!TOKEN) throw new Error("META_ACCESS_TOKEN not set");
@@ -120,11 +135,13 @@ async function metaFetchJson<T>(
     if (res.ok) return (await res.json()) as T;
     const text = await res.text();
     let err = text;
+    let retryable = RETRYABLE_STATUSES.has(res.status);
     try {
       const j = JSON.parse(text) as {
-        error?: { message?: string; code?: number; type?: string };
+        error?: { message?: string; code?: number; type?: string; is_transient?: boolean };
       };
       if (j.error) {
+        if (j.error.is_transient || RETRYABLE_META_CODES.has(j.error.code ?? -1)) retryable = true;
         if (j.error.code === 190) {
           err = `Token expired or invalid (code 190): ${j.error.message ?? ""}. Generate a new long-lived token.`;
         } else {
@@ -134,7 +151,8 @@ async function metaFetchJson<T>(
     } catch {
       // not JSON — fall through with raw text
     }
-    if (!RETRYABLE_STATUSES.has(res.status) || attempt >= maxRetries) {
+    if (opts.failFastOnTooMuchData && TOO_MUCH_DATA.test(err)) retryable = false;
+    if (!retryable || attempt >= maxRetries) {
       throw new Error(`Meta API error: ${res.status} ${err}`);
     }
     const retryAfter = res.headers.get("retry-after");
@@ -145,6 +163,58 @@ async function metaFetchJson<T>(
     await sleep(retryMs || backoff + Math.floor(Math.random() * 250));
     attempt++;
   }
+}
+
+/**
+ * Read every page of a Graph list. When Meta says the request is too big, ask
+ * for the same page again at half the size, down to MIN_PAGE_LIMIT. The smaller
+ * size carries over to the pages after it.
+ */
+async function metaFetchAllPages<T>(
+  firstUrl: string,
+  maxRetries: number,
+  token?: string,
+): Promise<T[]> {
+  const out: T[] = [];
+  let limit = PAGE_LIMIT;
+  let next: string | undefined = firstUrl;
+  while (next) {
+    const url = new URL(next);
+    url.searchParams.set("limit", String(limit));
+    let body: { data?: T[]; paging?: { next?: string } };
+    try {
+      body = await metaFetchJson(url.toString(), maxRetries, token, {
+        // At the smallest page there is nothing left to shrink, so let the
+        // normal retries have a go.
+        failFastOnTooMuchData: limit > MIN_PAGE_LIMIT,
+      });
+    } catch (e) {
+      if (limit > MIN_PAGE_LIMIT && TOO_MUCH_DATA.test((e as Error).message)) {
+        limit = Math.max(MIN_PAGE_LIMIT, Math.floor(limit / 2));
+        continue;
+      }
+      throw e;
+    }
+    for (const row of body.data ?? []) out.push(row);
+    next = body.paging?.next;
+  }
+  return out;
+}
+
+/** Split an inclusive YYYY-MM-DD range into back-to-back windows of at most `days`. */
+export function splitDateRange(
+  since: string,
+  until: string,
+  days: number,
+): { since: string; until: string }[] {
+  const DAY = 24 * 60 * 60 * 1000;
+  const end = Date.parse(`${until}T00:00:00Z`);
+  const iso = (t: number) => new Date(t).toISOString().slice(0, 10);
+  const out: { since: string; until: string }[] = [];
+  for (let t = Date.parse(`${since}T00:00:00Z`); t <= end; t += days * DAY) {
+    out.push({ since: iso(t), until: iso(Math.min(t + (days - 1) * DAY, end)) });
+  }
+  return out;
 }
 
 export async function fetchAdInsights(params: {
@@ -292,11 +362,6 @@ interface AdMetaRow {
   };
 }
 
-interface AdsResponse {
-  data?: AdMetaRow[];
-  paging?: { next?: string };
-}
-
 interface InsightsDailyRow {
   ad_id?: string;
   ad_name?: string;
@@ -357,13 +422,12 @@ export async function fetchAdInsightsWithCreative(params: {
     "date_stop",
   ].join(",");
 
-  const insightsQs = new URLSearchParams({
-    level: "ad",
-    fields: insightFields,
-    time_range: JSON.stringify({ since: params.since, until: params.until }),
-    time_increment: String(timeIncrement),
-    limit: "500",
-  });
+  // Daily rows can be read a week at a time. Any other increment has to stay one
+  // request, or a total over the range would come back in pieces.
+  const windows =
+    timeIncrement === 1
+      ? splitDateRange(params.since, params.until, INSIGHTS_WINDOW_DAYS)
+      : [{ since: params.since, until: params.until }];
 
   const adFields = [
     "id",
@@ -372,28 +436,33 @@ export async function fetchAdInsightsWithCreative(params: {
     "effective_status",
     "creative{id,name,thumbnail_url,image_url,video_id,object_story_spec}",
   ].join(",");
-  const adsQs = new URLSearchParams({ fields: adFields, limit: "500" });
+  const adsQs = new URLSearchParams({ fields: adFields });
 
   const adMetaMap = new Map<string, AdMetaRow>();
-  let adsUrl = `https://graph.facebook.com/${API_VERSION}/${params.accountId}/ads?${adsQs.toString()}`;
-  while (true) {
-    const body = await metaFetchJson<AdsResponse>(adsUrl, maxRetries, params.accessToken);
-    for (const ad of body.data ?? []) {
-      if (ad.id) adMetaMap.set(ad.id, ad);
-    }
-    if (!body.paging?.next) break;
-    adsUrl = body.paging.next;
+  const ads = await metaFetchAllPages<AdMetaRow>(
+    `https://graph.facebook.com/${API_VERSION}/${params.accountId}/ads?${adsQs.toString()}`,
+    maxRetries,
+    params.accessToken,
+  );
+  for (const ad of ads) {
+    if (ad.id) adMetaMap.set(ad.id, ad);
   }
 
   const out: AdInsightRowWithCreative[] = [];
-  let insightsUrl = `https://graph.facebook.com/${API_VERSION}/${params.accountId}/insights?${insightsQs.toString()}`;
-  while (true) {
-    const body = await metaFetchJson<{
-      data?: InsightsDailyRow[];
-      paging?: { next?: string };
-    }>(insightsUrl, maxRetries, params.accessToken);
+  for (const window of windows) {
+    const insightsQs = new URLSearchParams({
+      level: "ad",
+      fields: insightFields,
+      time_range: JSON.stringify(window),
+      time_increment: String(timeIncrement),
+    });
+    const rows = await metaFetchAllPages<InsightsDailyRow>(
+      `https://graph.facebook.com/${API_VERSION}/${params.accountId}/insights?${insightsQs.toString()}`,
+      maxRetries,
+      params.accessToken,
+    );
 
-    for (const row of body.data ?? []) {
+    for (const row of rows) {
       const adId = String(row.ad_id ?? "");
       if (!adId) continue;
       const actions = row.actions ?? [];
@@ -452,9 +521,6 @@ export async function fetchAdInsightsWithCreative(params: {
         ),
       });
     }
-
-    if (!body.paging?.next) break;
-    insightsUrl = body.paging.next;
   }
 
   return out;
