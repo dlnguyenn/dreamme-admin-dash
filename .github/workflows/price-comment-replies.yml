@@ -13,7 +13,7 @@
 # This repo is public, so anyone can read these run logs. Print the status code
 # and counts only, never the response body: it can carry comment text, ad names
 # or error details. What each run decided is in the ad_comment_replies table;
-# 5xx failures are in the dash's Errors tab.
+# 5xx failures are in the dash's Errors tab, other errors in the Vercel log.
 #
 # Requires the CRON_SECRET repository secret (same value as the Vercel env).
 
