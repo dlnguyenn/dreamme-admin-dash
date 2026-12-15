@@ -49,6 +49,7 @@ const CreatorsTab = dynamic(() => import("./CreatorsTab").then((m) => m.Creators
 const OrganicPipeline = dynamic(() => import("./OrganicPipeline").then((m) => m.OrganicPipeline), { ssr: false, loading: TabLoading });
 const CreatorPerformance = dynamic(() => import("./CreatorPerformance").then((m) => m.CreatorPerformance), { ssr: false, loading: TabLoading });
 const CreatorPipeline = dynamic(() => import("./CreatorPipeline").then((m) => m.CreatorPipeline), { ssr: false, loading: TabLoading });
+const AdComments = dynamic(() => import("./AdComments").then((m) => m.AdComments), { ssr: false, loading: TabLoading });
 const StoreReviews = dynamic(() => import("./StoreReviews").then((m) => m.StoreReviews), { ssr: false, loading: TabLoading });
 const CreativeAnalytics = dynamic(() => import("./CreativeAnalytics").then((m) => m.CreativeAnalytics), { ssr: false, loading: TabLoading });
 const FeatureRequestsDashboard = dynamic(() => import("./FeatureRequestsDashboard").then((m) => m.FeatureRequestsDashboard), { ssr: false, loading: TabLoading });
@@ -105,6 +106,8 @@ export function App() {
   const [supportAttention, setSupportAttention] = React.useState(0);
   // Creator videos waiting on a review (Creators, To review).
   const [creatorReview, setCreatorReview] = React.useState(0);
+  const [adComments, setAdComments] = React.useState(0);
+  const [adCommentsStale, setAdCommentsStale] = React.useState(false);
 
   // Hydrate from storage after mount to avoid SSR/CSR mismatch
   React.useEffect(() => {
@@ -254,7 +257,7 @@ export function App() {
     };
   }, [authed, refresh]);
 
-  // Poll the support unread and creator video counts for the sidebar badges (admin only).
+  // Poll the support unread, creator video and ad comment counts for the sidebar badges (admin only).
   React.useEffect(() => {
     if (!authed || role !== "admin") return;
     let cancelled = false;
@@ -277,6 +280,14 @@ export function App() {
         const res = await fetch("/api/creator-submissions?countOnly=1", { cache: "no-store" });
         const body = (await res.json().catch(() => null)) as { ok?: boolean; toReview?: number } | null;
         if (!cancelled && body?.ok && typeof body.toReview === "number") setCreatorReview(body.toReview);
+      } catch {}
+      try {
+        const res = await fetch("/api/ad-comments?countOnly=1", { cache: "no-store" });
+        const body = (await res.json().catch(() => null)) as { ok?: boolean; needsYou?: number; stale?: boolean } | null;
+        if (!cancelled && body?.ok && typeof body.needsYou === "number") {
+          setAdComments(body.needsYou);
+          setAdCommentsStale(!!body.stale);
+        }
       } catch {}
     };
     poll();
@@ -355,7 +366,7 @@ export function App() {
     // Defense-in-depth: nav hides it for non-admins, but the dash id persists
     // in localStorage so re-check the role at render time.
     screen = role === "admin"
-      ? <Overview onNavigate={setCurrent} counts={{ supportUnread, supportAttention, creatorReview }} />
+      ? <Overview onNavigate={setCurrent} counts={{ supportUnread, supportAttention, creatorReview, adComments, adCommentsStale }} />
       : <ComingSoon item={currentItem} />;
   } else if (current === "content") {
     screen = (
@@ -470,6 +481,10 @@ export function App() {
     screen = role === "admin" ? <OrganicPipeline /> : <ComingSoon item={currentItem} />;
   } else if (current === "creator-performance") {
     screen = role === "admin" ? <CreatorPerformance onNavigate={setCurrent} /> : <ComingSoon item={currentItem} />;
+  } else if (current === "comments") {
+    screen = role === "admin"
+      ? <AdComments onCount={setAdComments} onStale={setAdCommentsStale} onNavigate={setCurrent} />
+      : <ComingSoon item={currentItem} />;
   } else if (current === "reviews") {
     screen = role === "admin" ? <StoreReviews isAdmin /> : <ComingSoon item={currentItem} />;
   } else if (current === "support") {
@@ -497,8 +512,8 @@ export function App() {
         setViewAs={setViewAs}
         mobilePipelineMode={mobilePipelineMode}
         setMobilePipelineMode={setMobilePipelineMode}
-        badges={{ support: supportUnread, creators: creatorReview }}
-        alerts={supportAttention > 0 ? { support: true } : undefined}
+        badges={{ support: supportUnread, creators: creatorReview, comments: adComments }}
+        alerts={supportAttention > 0 || adCommentsStale ? { support: supportAttention > 0, comments: adCommentsStale } : undefined}
       >
         {screen}
       </AppShell>

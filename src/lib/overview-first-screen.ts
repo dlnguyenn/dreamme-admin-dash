@@ -21,7 +21,7 @@ export function actionWord(a: Pick<UrgentAlert, "id" | "level">): ActionWord {
   if (id.startsWith("support:") || id.startsWith("reviews:") || id === "count:support") {
     return "Reply";
   }
-  if (id === "count:creator-review" || id.startsWith("competitor-format:") || id === "creator-views") return "Review";
+  if (id === "count:creator-review" || id === "count:ad-comments" || id.startsWith("competitor-format:") || id === "creator-views") return "Review";
   if (id.startsWith("experiment-") || id === "count:experiments") return "Decide";
   return a.level === "critical" ? "Fix" : "Check";
 }
@@ -33,6 +33,10 @@ export interface NeedsYouCounts {
   supportAttention?: number | null;
   /** Creator videos waiting for a review. */
   creatorReview?: number | null;
+  /** Comments on our Meta ads that need a reply or hiding. */
+  adComments?: number | null;
+  /** The daily ad comment check failed or is over 36 hours old. */
+  adCommentsStale?: boolean | null;
   /** Experiments that need a decision (experiment check). */
   experimentsNeedYou?: number | null;
 }
@@ -74,6 +78,21 @@ export function countRows(counts: NeedsYouCounts, alerts: readonly UrgentAlert[]
       title: `${plural(review, "creator video")} to review`,
       detail: "Sent by creators and not reviewed yet.",
       link: { tab: "creators", label: "Creators" },
+    });
+  }
+
+  const comments = pos(counts.adComments);
+  const stale = !!counts.adCommentsStale;
+  if (comments > 0 || stale) {
+    out.push({
+      id: comments > 0 ? "count:ad-comments" : "ad-comments-check",
+      fingerprint: comments > 0 ? `${comments}${stale ? ":stale" : ""}` : "stale",
+      level: "warning",
+      title: comments > 0 ? `${plural(comments, "ad comment needs", "ad comments need")} you` : "Ad comments weren't checked",
+      detail: comments > 0
+        ? stale ? "The last check failed or is old, so there may be more." : "Reply or hide them on Facebook and Instagram."
+        : "The last daily check failed or is over 36 hours old.",
+      link: { tab: "comments", label: "Ad comments" },
     });
   }
 

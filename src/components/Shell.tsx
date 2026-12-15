@@ -103,7 +103,6 @@ export const NAV_ITEMS: NavItem[] = [
   { id: "our-slideshows", label: "Our Slideshows", icon: "Layers", status: "live", desc: "Text-card decks we generate daily", adminOnly: true },
   { id: "hooks", label: "Hook Analytics", icon: "Music", status: "live", desc: "What's stopping the scroll" },
   { id: "resources", label: "Resources", icon: "Bookmark", status: "live", desc: "Creator toolkit & references" },
-  { id: "comments", label: "Comment Monitoring", icon: "ChatLines", status: "soon", desc: "Replies across personas", adminOnly: true },
   { id: "roadmap", label: "Roadmap", icon: "Grid", status: "live", desc: "What we're building now, next and later", adminOnly: true, group: "Product" },
   { id: "requests", label: "Feature Requests", icon: "Flag", status: "live", desc: "User-submitted product asks", adminOnly: true },
   { id: "experiments", label: "Experiments", icon: "Flask", status: "live", desc: "Every test and shipped change: hypothesis, result, decision", adminOnly: true },
@@ -117,6 +116,8 @@ export const NAV_ITEMS: NavItem[] = [
   { id: "integrations", label: "Integrations", icon: "Grid", status: "live", desc: "Connect Meta (Login with Facebook) for the Ads MCP", adminOnly: true },
   { id: "support", label: "Support Inbox", icon: "Inbox", status: "live", desc: "help@ email + in-app feedback triage", adminOnly: true, group: "Support" },
   { id: "reviews", label: "Store Reviews", icon: "Star", status: "live", desc: "App Store + Google Play reviews that need a reply", adminOnly: true },
+  // adminOnly: ad names and spend.
+  { id: "comments", label: "Ad comments", icon: "ChatLines", status: "live", desc: "Comments on our Meta ads that need a reply or hiding", adminOnly: true },
 ];
 
 export function visibleNavItems(viewAs: "admin" | "user"): NavItem[] {
@@ -406,7 +407,7 @@ export function Sidebar({
               {alerts?.[item.id] && (
                 <span
                   aria-label="Needs attention"
-                  title="A thread has gone more than 24h without a reply"
+                  title={item.id === "comments" ? "The last daily check failed or is over 36 hours old" : "A thread has gone more than 24h without a reply"}
                   style={{
                     width: 18,
                     height: 18,
