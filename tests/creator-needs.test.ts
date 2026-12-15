@@ -72,8 +72,16 @@ describe("creatorNeeds", () => {
       expect(one({ threads: [chat({ contract_step: "us", brief_at: d(1) })] })).toMatchObject({ status: "do", contract: "waiting_on_us" });
       expect(one({ threads: [chat({ contract_step: "us" })] }).status).toBe("their_turn"); // every applicant has one
       const yes = member({ signed_at: null, on_team: false, pipeline_stage: "yes" });
-      expect(one({ threads: [chat({ contract_step: "us" })], members: [yes] }).reasons[0].text).toContain("call was 9 days ago");
+      expect(one({ threads: [chat({ contract_step: "us" })], members: [yes] }).reasons[0].text).toContain("Call was set for 9 days ago. If it happened");
       expect(one({ threads: [chat({ contract_step: "us" })], members: [{ ...yes, waiting_on: "them" }] }).status).toBe("their_turn");
+    });
+    it("a call they never wrote after is not a job for us, only a nudge later", () => {
+      const yes = (n: number) => member({ call_at: d(n), signed_at: null, on_team: false, pipeline_stage: "yes" });
+      const quiet = (n: number) => chat({ contract_step: "us", creator_at: d(9), us_at: d(n), last_at: d(n), last_text: "I'm on the call now!" });
+      expect(one({ threads: [quiet(1)], members: [yes(1)] }).status).toBe("their_turn");
+      const later = one({ threads: [quiet(3)], members: [yes(3)] });
+      expect(later.status).toBe("nudge");
+      expect(later.reasons[0].text).toContain("haven't written since");
     });
     it("a hand-set mark, a review that didn't go out", () => {
       const marked = one({ members: [member({ waiting_on: "you" })], marks: [{ source: "sideshift", member_id: "m1", rating: null, note: "owes a script", updated_at: d(0) }] });
@@ -83,7 +91,7 @@ describe("creatorNeeds", () => {
       expect(one({ subs: [sub({ decision: "approve", decided_at: d(1), send_error: "Handled in chat. Don't send." })] }).status).toBe("their_turn");
     });
     it("a brief missing after the call, unless marked as waiting on them", () => {
-      expect(one({ threads: [chat()], members: [member()] }).reasons[0].text).toContain("no brief link");
+      expect(one({ threads: [chat()], members: [member()] }).reasons[0].text).toContain("they need a brief");
       expect(one({ threads: [chat()], members: [member({ waiting_on: "them" })] }).status).toBe("their_turn");
     });
     it("a new message still means reply when marked as waiting on them", () => {

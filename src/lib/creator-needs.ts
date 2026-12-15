@@ -185,9 +185,20 @@ function judge(p: Person, now: number): NeedRow {
     signed || step === "active" ? "active" : step === "us" ? "waiting_on_us" : step === "signature" ? "they_sign" : step ? "they_connect" : null;
   if (!hand && !gone) {
     // Everyone who applied has a contract waiting on us, so it only counts once we've moved them forward.
-    const moved = offerAt ?? briefAt ?? (stage === "yes" && called ? callAt : null);
-    if (contract === "waiting_on_us" && moved) add("do", `Their contract waits for your approval${moved === callAt ? ` (call was${ago(callAt, now)})` : ""}`, moved);
-    else if (signed && called && chat && !briefAt && !uploads && live.some((m) => m.team === "paid")) add("do", `Their call was${ago(callAt, now)} and there is no brief link in the chat`, callAt);
+    // A past call time doesn't prove the call happened (no-shows, moved calls), so the text says so and, unless they
+    // have written since, it is only a nudge.
+    const moved = offerAt ?? briefAt;
+    const owed =
+      contract === "waiting_on_us" && stage === "yes" ? "their contract waits for your approval"
+      : signed && !uploads && live.some((m) => m.team === "paid") ? "they need a brief, there is no link in the chat"
+      : null;
+    if (contract === "waiting_on_us" && moved) add("do", "Their contract waits for your approval", moved);
+    else if (owed && called && chat && !briefAt) {
+      const text = `Call was set for${ago(callAt, now)}. If it happened, ${owed}`;
+      const since = latest(callAt, usAt);
+      if (ms(creatorAt) > ms(callAt)) add("do", text, callAt);
+      else if (quietFor(since, NUDGE.message)) add("nudge", `${text}. They haven't written since`, since);
+    }
   }
 
   // Nudge: they owe us something and it has been too long since either of us moved it.
