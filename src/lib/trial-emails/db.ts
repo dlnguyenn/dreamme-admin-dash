@@ -160,8 +160,8 @@ export async function isAwaitingReply(userId: string, email: string): Promise<bo
   return rows.length > 0;
 }
 
-export async function suppress(email: string, appUserId: string | null, reason = "unsubscribe") {
-  await spPost("email_suppressions", [{ email: email.toLowerCase(), reason, source: EXPERIMENT, app_user_id: appUserId }], {
+export async function suppress(email: string, appUserId: string | null, reason = "unsubscribe", source: string = EXPERIMENT) {
+  await spPost("email_suppressions", [{ email: email.toLowerCase(), reason, source, app_user_id: appUserId }], {
     onConflict: "email",
     resolution: "ignore",
   });

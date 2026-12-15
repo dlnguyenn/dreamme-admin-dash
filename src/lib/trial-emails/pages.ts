@@ -50,13 +50,13 @@ export function goPage(token: string, mood: string | null = null): Response {
   );
 }
 
-export function unsubscribeConfirmPage(token: string): Response {
+export function unsubscribeConfirmPage(token: string, action = "/api/trial-emails/unsubscribe"): Response {
   return page(
     "Unsubscribe",
     `<img src="/email/sushi-heart.png" alt="">
 <h1>Stop these emails?</h1>
 <p>You won't get any more emails like this from DreamMe. Your account and everything you've logged stay just as they are.</p>
-<form method="post" action="/api/trial-emails/unsubscribe?t=${encodeURIComponent(token)}">
+<form method="post" action="${action}?t=${encodeURIComponent(token)}">
 <button class="btn" type="submit">Unsubscribe</button>
 </form>`,
   );
