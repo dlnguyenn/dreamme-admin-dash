@@ -2,8 +2,9 @@
  * Direct (no-trial) buys → Meta Conversions API StartTrial.
  *
  * Every 15 min (pg_cron, migration 0124): find production first purchases
- * with no free trial of DreamMeLifeSubscriptionMonthlyNoTrial (the no-trial
- * monthly test, RevenueCat exp2dac310194) and send Meta a StartTrial for each,
+ * with no free trial of the DIRECT_BUY_PRODUCTS (the no-trial monthly test,
+ * RevenueCat exp2dac310194, and the no-trial yearly test, app_config
+ * paid_ua_notrial) and send Meta a StartTrial for each,
  * so the iOS campaigns, which bid on StartTrial, learn from these buyers too.
  * Built on the capi-trial-engaged pattern: hashed-email match, one log row
  * per original_transaction_id, send_failed retried by the next tick.
