@@ -2,8 +2,8 @@
  * Ad comments: the pure rules. What each comment is, whether it needs Dan, what order
  * he sees them in, the suggested reply, and when an email goes out.
  *
- * Nothing here (or in ad-comments-collect.ts) writes to Meta. Dan replies and hides
- * on Facebook or Instagram himself; the next check notices and closes the row.
+ * Nothing here (or in the daily check) writes to Meta. Dan hides and replies with the tab's
+ * buttons (ad-comments-act.ts), or on Facebook or Instagram, where the next check notices.
  *
  * The repo is public: every example below is invented. Never paste a real comment.
  */
@@ -353,6 +353,6 @@ export function buildAlert(
     for (const u of unread) lines.push(`${u.ad_name}${u.link ? `: ${u.link}` : ""}`);
     lines.push("");
   }
-  lines.push(`See them all: ${dashUrl}`, "", "Nothing was replied to or hidden. You do that on Facebook or Instagram, then press Done on the dashboard.");
+  lines.push(`See them all: ${dashUrl}`, "", "Nothing was replied to or hidden. You can do both from the dashboard.");
   return { subject, bodyText: lines.join("\n") };
 }

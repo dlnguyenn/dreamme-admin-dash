@@ -1,5 +1,5 @@
 /** ad_comments and ad_comment_checks (migration 0168). Server only. */
-import type { AdCommentRow, UnreadableAd } from "./ad-comments";
+import type { AdCommentRow, State, UnreadableAd } from "./ad-comments";
 
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
 const SERVICE_ROLE =
@@ -47,9 +47,11 @@ export const upsertRows = async (rows: readonly AdCommentRow[]): Promise<void> =
   }
 };
 
-/** Ids Dan has closed, read right before writing. */
-export const doneIds = async (): Promise<Set<string>> =>
-  new Set((await sbAll<{ comment_id: string }>("ad_comments?select=comment_id&state=eq.done&order=comment_id.asc")).map((r) => r.comment_id));
+/** Ids Dan marked done, plus any he hid or answered since `since`. Read right before writing. */
+export const doneIds = async (since: string): Promise<Set<string>> =>
+  new Set((await sbAll<{ comment_id: string }>(
+    `ad_comments?select=comment_id&or=(state.eq.done,done_at.gte."${since}")&order=comment_id.asc`,
+  )).map((r) => r.comment_id));
 
 const inList = (ids: readonly string[]) => `in.(${ids.map((i) => `"${i.replace(/["\\]/g, "")}"`).join(",")})`;
 
@@ -66,10 +68,10 @@ export const countNeeding = async (): Promise<number> =>
 
 export const needing = () => sbAll<AdCommentRow>("ad_comments?select=*&needs_you=is.true&state=eq.open&order=comment_id.asc");
 
-/** Handled in the last 14 days, newest first. */
+/** Done, hidden or answered from the dashboard in the last 14 days, newest first. */
 export const recentlyHandled = (now = Date.now()) =>
   sb<AdCommentRow[]>(
-    `ad_comments?select=*&state=eq.done&done_at=gte.${new Date(now - 14 * 86_400_000).toISOString()}&order=done_at.desc&limit=30`,
+    `ad_comments?select=*&state=in.(done,hidden,answered)&done_at=gte.${new Date(now - 14 * 86_400_000).toISOString()}&order=done_at.desc&limit=30`,
   );
 
 /** Live comments that need nothing, newest first. */
@@ -82,14 +84,17 @@ export const lastCheck = async (okOnly = false): Promise<CheckRow | null> =>
 export const saveCheck = (row: CheckRow) =>
   sb("ad_comment_checks", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify(row) });
 
-/** Dan's "Done" on one comment, or taking it back. Only open and done rows move. */
-export async function setDone(commentId: string, done: boolean, now = new Date().toISOString()): Promise<AdCommentRow | null> {
-  const rows = await sb<AdCommentRow[]>(
-    `ad_comments?comment_id=eq.${encodeURIComponent(commentId)}&state=eq.${done ? "open" : "done"}`,
-    {
-      method: "PATCH", headers: { Prefer: "return=representation" },
-      body: JSON.stringify(done ? { state: "done", done_at: now } : { state: "open", done_at: null, needs_you: true }),
-    },
-  );
+export const getRow = async (commentId: string): Promise<AdCommentRow | null> =>
+  (await sb<AdCommentRow[]>(`ad_comments?select=*&comment_id=eq.${encodeURIComponent(commentId)}`))[0] ?? null;
+
+/**
+ * Moves one comment between open and a closed state because Dan pressed something. Null when
+ * it wasn't in `from`. A closed state with a done_at means he did it here.
+ */
+export async function moveState(commentId: string, from: State, to: State, now = new Date().toISOString()): Promise<AdCommentRow | null> {
+  const rows = await sb<AdCommentRow[]>(`ad_comments?comment_id=eq.${encodeURIComponent(commentId)}&state=eq.${from}`, {
+    method: "PATCH", headers: { Prefer: "return=representation" },
+    body: JSON.stringify(to === "open" ? { state: to, done_at: null, needs_you: true } : { state: to, done_at: now }),
+  });
   return rows?.[0] ?? null;
 }

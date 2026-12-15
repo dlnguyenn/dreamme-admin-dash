@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { checkAdminAuth } from "@/lib/auth-ingest";
 import { checkIsStale, sortForDan } from "@/lib/ad-comments";
-import { adCommentsDbConfigured, countNeeding, lastCheck, needing, quiet, recentlyHandled, setDone } from "@/lib/ad-comments-db";
+import { adCommentsDbConfigured, countNeeding, lastCheck, moveState, needing, quiet, recentlyHandled } from "@/lib/ad-comments-db";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -24,14 +24,14 @@ export async function GET(req: Request) {
   }
 }
 
-/** Marks a comment done (or not) on the dashboard. Nothing is sent to Meta. */
+/** Marks a comment done (or not) on the dashboard. Nothing is sent to Meta; that is act/route.ts. */
 export async function PATCH(req: Request) {
   if (!checkAdminAuth(req)) return fail("unauthorized", 401);
   if (!adCommentsDbConfigured()) return fail("Supabase service role not configured", 500);
   try {
     const b = (await req.json().catch(() => ({}))) as { comment_id?: unknown; done?: unknown };
     if (typeof b.comment_id !== "string" || !b.comment_id || typeof b.done !== "boolean") return fail("comment_id and done required", 400);
-    const row = await setDone(b.comment_id, b.done);
+    const row = await (b.done ? moveState(b.comment_id, "open", "done") : moveState(b.comment_id, "done", "open"));
     return row ? NextResponse.json({ ok: true, comment: row }) : fail("That comment changed a moment ago. Reload to see it.", 409);
   } catch (e) {
     return fail(e instanceof Error ? e.message : String(e), 500);
