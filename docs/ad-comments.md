@@ -29,4 +29,7 @@ itself never expires. The check emails a reminder 7 days before.
 `/api/cron/price-comment-replies` is older and does write: it answers price questions and
 hides comments naming a rival app. It gets a day to do so before either shows up here.
 
+No author name or id is stored. A name typed inside a comment (Facebook puts one at the start of
+a reply) stays in its text.
+
 The repo is public: no real comments, names or ad names in code, tests, fixtures or PRs.

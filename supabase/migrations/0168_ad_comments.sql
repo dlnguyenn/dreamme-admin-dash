@@ -1,7 +1,7 @@
 -- "Ad comments" tab: comments on our live Meta ads, sorted, with the few that need Dan on top.
 -- Filled once a day by /api/cron/ad-comments, which only READS Meta: it never replies, hides or deletes.
--- (0167 is taken by another open branch.) Separate from ad_comment_replies, the price auto-replier's log.
--- No commenter names are stored. Service role only.
+-- Separate from ad_comment_replies, the price auto-replier's log.
+-- No author name or id is stored; a name typed inside a comment stays in its text. Service role only.
 create table if not exists public.ad_comments (
   comment_id    text primary key,
   platform      text not null check (platform in ('fb', 'ig')),
