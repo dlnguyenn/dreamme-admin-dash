@@ -34,7 +34,7 @@ export interface ReadComment {
   link: string | null;
 }
 
-/** A post and the active ads running it. */
+/** A post and the ads running it (active, or ran in the last 14 days). */
 export interface AdPost {
   objectId: string;
   platform: Platform;
@@ -74,7 +74,7 @@ export interface AdCommentRow {
   checked_at: string;
 }
 
-/** An active ad with comments on a surface this Meta login can't open. */
+/** An ad with comments on a surface this Meta login can't open. */
 export interface UnreadableAd {
   ad_id: string;
   ad_name: string;
@@ -82,6 +82,8 @@ export interface UnreadableAd {
   spend_7d: number;
   /** Meta's own lifetime comment count there. */
   comments: number;
+  /** The same, last 14 days only. */
+  recent?: number;
   link: string | null;
 }
 
@@ -307,11 +309,17 @@ export function checkIsStale(check: { ran_at: string; ok: boolean } | null, now 
   return !!check && (!check.ok || now - Date.parse(check.ran_at) > STALE_HOURS * 3_600_000);
 }
 
-/** Unreadable ads whose comment count went up since the last good check (all quiet on the first). */
+/**
+ * Unreadable ads with comments since the last good check (all quiet on the first). An ad
+ * that check didn't cover counts only its last 14 days, not everything since it started.
+ */
 export function newUnreadable(now: readonly UnreadableAd[], before: readonly UnreadableAd[] | null): UnreadableAd[] {
   if (!before) return [];
   const was = new Map(before.map((u) => [`${u.ad_id}:${u.where}`, u.comments]));
-  return now.filter((u) => u.where !== "read_failed" && u.comments > (was.get(`${u.ad_id}:${u.where}`) ?? 0));
+  return now.filter((u) => {
+    const prev = was.get(`${u.ad_id}:${u.where}`);
+    return u.where !== "read_failed" && (prev == null ? (u.recent ?? u.comments) > 0 : u.comments > prev);
+  });
 }
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;

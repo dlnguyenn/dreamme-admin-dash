@@ -125,6 +125,11 @@ describe("mergeRows", () => {
     expect(by(run([], first, {}))).toMatchObject({ state: "gone", needs_you: false });
     expect(by(run([], first, {}, [post({ objectId: "other" })]))).toMatchObject({ state: "ad_off", needs_you: false });
   });
+  it("lists old comments on a newly covered ad without an email, and emails recent ones", () => {
+    const rows = run([comment({ id: "old", objectId: "p2", createdAt: ago(60) }), comment({ id: "new", objectId: "p2", createdAt: ago(2) })], first,
+      { old: sorted("misleading"), new: sorted("misleading") }, [post(), post({ objectId: "p2" })], ["p2"]);
+    expect(rows.map((r) => [r.comment_id, r.needs_you, !!r.alerted_at])).toEqual([["old", true, true], ["new", true, false]]);
+  });
   it("leaves comments alone when their post could not be read", () => {
     expect(run([], first, {}, [post()], [])).toEqual([]);
   });
@@ -205,6 +210,9 @@ describe("alerts", () => {
     expect(newUnreadable([ad()], [ad()])).toEqual([]);
     expect(newUnreadable([ad({ comments: 3 })], [ad()])).toHaveLength(1);
     expect(newUnreadable([ad({ where: "read_failed", comments: 9 })], [])).toEqual([]);
+    // Not covered last time: only its recent comments count as new.
+    expect(newUnreadable([ad({ comments: 40, recent: 0 })], [])).toEqual([]);
+    expect(newUnreadable([ad({ comments: 40, recent: 1 })], [])).toHaveLength(1);
   });
 });
 

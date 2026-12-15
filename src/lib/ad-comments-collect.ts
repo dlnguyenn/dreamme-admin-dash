@@ -1,5 +1,6 @@
 /**
- * Reads comments on our active Meta ads. GET requests only: this file has no way to
+ * Reads comments on our Meta ads: the active ones, and any that ran in the last 14 days,
+ * so a comment isn't missed because its ad was paused before the next check. GET requests only: this file has no way to
  * reply, hide or delete (the test checks that). Server only.
  *
  * Where comments live:
@@ -81,6 +82,7 @@ export function planReads(
   spend: ReadonlyMap<string, number>,
   counts: ReadonlyMap<string, number>,
   pageId = PAGE_ID,
+  recent: ReadonlyMap<string, number> = new Map(),
 ): { posts: AdPost[]; unreadable: UnreadableAd[] } {
   const posts = new Map<string, AdPost>();
   const unreadable: UnreadableAd[] = [];
@@ -102,13 +104,14 @@ export function planReads(
       unreadable.push({
         ad_id: ad.id, ad_name: ad.name, where: "creator_post", spend_7d: s,
         comments: counts.get(`${ad.id}:facebook`) ?? 0,
+        recent: recent.get(`${ad.id}:facebook`) ?? 0,
         link: ad.preview_shareable_link ?? (story ? `https://www.facebook.com/${story}` : null),
       });
     }
     if (media) add(media, "ig");
     const threads = counts.get(`${ad.id}:threads`) ?? 0;
     if (threads > 0) {
-      unreadable.push({ ad_id: ad.id, ad_name: ad.name, where: "threads", spend_7d: s, comments: threads, link: ad.preview_shareable_link ?? null });
+      unreadable.push({ ad_id: ad.id, ad_name: ad.name, where: "threads", spend_7d: s, comments: threads, recent: recent.get(`${ad.id}:threads`) ?? 0, link: ad.preview_shareable_link ?? null });
     }
   }
   return { posts: [...posts.values()], unreadable };
@@ -162,12 +165,19 @@ export function fromIg(c: IgComment, objectId: string, ourName: string, link: st
 
 export interface Collected {
   activeAds: number;
+  /** Not active now, but ran in the last 14 days. */
+  pausedAds: number;
   posts: AdPost[];
   comments: ReadComment[];
   /** Posts read in full, so a comment missing from them is really gone. */
   readObjects: Set<string>;
   unreadable: UnreadableAd[];
 }
+
+/** Ids go in the URL, so a few at a time. */
+const chunks = <T>(list: readonly T[], size = 50): T[][] =>
+  Array.from({ length: Math.ceil(list.length / size) }, (_, i) => list.slice(i * size, (i + 1) * size));
+const idFilter = (field: string, ids: readonly string[]) => JSON.stringify([{ field, operator: "IN", value: ids }]);
 
 export async function collectAdComments(meta: { token: string; account: string }): Promise<Collected> {
   const page = await graph<{ access_token?: string }>(PAGE_ID, meta.token, { fields: "access_token" });
@@ -176,22 +186,29 @@ export async function collectAdComments(meta: { token: string; account: string }
   const ourName = (await graph<{ username?: string }>(IG_USER_ID, pageToken, { fields: "username" })).username;
   if (!ourName) throw new GraphError("Meta gave no access to the DreamMe Instagram account");
 
-  const filtering = JSON.stringify([{ field: "ad.effective_status", operator: "IN", value: ["ACTIVE"] }]);
-  const [ads, spendRows, countRows] = await Promise.all([
-    graphAll<AdRow>(`${meta.account}/ads`, meta.token, {
-      effective_status: JSON.stringify(["ACTIVE"]),
-      fields: "id,name,preview_shareable_link,creative{effective_object_story_id,effective_instagram_media_id,instagram_permalink_url}",
-      limit: "100",
-    }, 1000),
-    graphAll<InsightRow>(`${meta.account}/insights`, meta.token, {
-      level: "ad", date_preset: "last_7d", fields: "ad_id,spend", filtering, limit: "200",
-    }, 2000),
-    graphAll<InsightRow>(`${meta.account}/insights`, meta.token, {
-      level: "ad", date_preset: "maximum", fields: "ad_id,actions", breakdowns: "publisher_platform", filtering, limit: "200",
-    }, 5000),
+  // Today included: last_14d stops at yesterday.
+  const day = (ago: number) => new Date(Date.now() - ago * 86_400_000).toISOString().slice(0, 10);
+  const insights = (params: Params) =>
+    graphAll<InsightRow>(`${meta.account}/insights`, meta.token, { level: "ad", limit: "200", ...params }, 5000);
+  const fields = "id,name,preview_shareable_link,creative{effective_object_story_id,effective_instagram_media_id,instagram_permalink_url}";
+  const [active, spendRows, recentRows] = await Promise.all([
+    graphAll<AdRow>(`${meta.account}/ads`, meta.token, { effective_status: JSON.stringify(["ACTIVE"]), fields, limit: "100" }, 1000),
+    insights({ date_preset: "last_7d", fields: "ad_id,spend" }),
+    // Every ad that ran lately, whatever its status: Meta doesn't say when an ad was paused.
+    insights({ time_range: JSON.stringify({ since: day(14), until: day(0) }), fields: "ad_id,actions", breakdowns: "publisher_platform" }),
   ]);
+  const ads = [...active];
+  const activeIds = new Set(active.map((a) => a.id));
+  const stopped = [...new Set(recentRows.map((r) => r.ad_id))].filter((id) => !activeIds.has(id));
+  for (const ids of chunks(stopped)) {
+    ads.push(...await graphAll<AdRow>(`${meta.account}/ads`, meta.token, { filtering: idFilter("id", ids), fields, limit: "100" }, 1000));
+  }
+  const countRows: InsightRow[] = [];
+  for (const ids of chunks(ads.map((a) => a.id))) {
+    countRows.push(...await insights({ date_preset: "maximum", fields: "ad_id,actions", breakdowns: "publisher_platform", filtering: idFilter("ad.id", ids) }));
+  }
   const spend = new Map(spendRows.map((r) => [r.ad_id, Number(r.spend ?? 0)]));
-  const { posts, unreadable } = planReads(ads, spend, commentCounts(countRows));
+  const { posts, unreadable } = planReads(ads, spend, commentCounts(countRows), PAGE_ID, commentCounts(recentRows));
   const igLinks = new Map(ads.map((a) => [a.creative?.effective_instagram_media_id, a.creative?.instagram_permalink_url ?? null]));
 
   const comments: ReadComment[] = [];
@@ -222,7 +239,7 @@ export async function collectAdComments(meta: { token: string; account: string }
       unreadable.push({ ad_id: p.adId, ad_name: p.adName, where: "read_failed", spend_7d: p.spend7d, comments: 0, link: null });
     }
   }
-  return { activeAds: ads.length, posts, comments, readObjects, unreadable };
+  return { activeAds: active.length, pausedAds: ads.length - active.length, posts, comments, readObjects, unreadable };
 }
 
 /** When Meta stops answering for this login (its 90-day data access), or null if it won't say. */

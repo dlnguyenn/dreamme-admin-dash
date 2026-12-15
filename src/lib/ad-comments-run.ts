@@ -39,8 +39,9 @@ export function mergeRows(
   const posts = new Map(got.posts.map((p) => [p.objectId, p]));
   const answered = answeredIds(got.comments);
   const live = new Set(got.comments.map((c) => c.id));
-  // The first check finds months of comments: show them, don't email them.
+  // The first check, or an ad that just came back, brings old comments: show them, don't email them.
   const firstRun = prior.length === 0;
+  const old = (iso: string) => now - Date.parse(iso) > 14 * 86_400_000;
   const out: AdCommentRow[] = [];
   for (const c of got.comments) {
     const post = posts.get(c.objectId);
@@ -56,7 +57,7 @@ export function mergeRows(
       ad_id: post.adId, ad_name: post.adName, ad_count: post.adCount, spend_7d: post.spend7d,
       comment_text: c.text.slice(0, 2000), commented_at: c.createdAt, link: c.link,
       ...s, state, needs_you: needs,
-      alerted_at: was?.alerted_at ?? (firstRun && needs ? nowIso : null),
+      alerted_at: was?.alerted_at ?? (needs && (firstRun || (!was && old(c.createdAt))) ? nowIso : null),
       done_at: was?.done_at ?? null, first_seen_at: was?.first_seen_at ?? nowIso, checked_at: nowIso,
     });
   }
@@ -119,7 +120,7 @@ export async function runAdCommentCheck(opts: { dry: boolean }): Promise<RunResu
     const failedPosts = got.unreadable.filter((u) => u.where === "read_failed").length;
     const knownIds = new Set(rows.map((r) => r.comment_id));
     stats = {
-      active_ads: got.activeAds, posts: got.posts.length, posts_failed: failedPosts,
+      active_ads: got.activeAds, paused_ads: got.pausedAds, posts: got.posts.length, posts_failed: failedPosts,
       comments: got.comments.length, sorted_now: fresh.length,
       unsorted: got.comments.filter((c) => !c.ours && !c.hidden && !knownIds.has(c.id)).length,
       needs_you: needs.length, new_needs_you: newOnes.length, unreadable_new: newHidden.length,

@@ -1,7 +1,7 @@
 # Ad comments
 
-Once a day `/api/cron/ad-comments` reads the Facebook and Instagram comments on our active
-Meta ads, sorts them with Claude, and emails Dan only when a new one needs him. The Ad
+Once a day `/api/cron/ad-comments` reads the Facebook and Instagram comments on our Meta
+ads (active, or ran in the last 14 days, so a paused ad's last comments aren't missed), sorts them with Claude, and emails Dan only when a new one needs him. The Ad
 comments tab shows the list. It reads Meta and never writes: Dan replies and hides on
 Facebook or Instagram, and the next check closes the row.
 
