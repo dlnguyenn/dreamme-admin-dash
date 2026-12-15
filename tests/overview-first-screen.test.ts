@@ -57,6 +57,15 @@ describe("count rows", () => {
     expect(r.detail).toBe("");
   });
 
+  it("lists ad comments, and says when they weren't checked", () => {
+    const row = (adComments: number, adCommentsStale: boolean) => countRows({ adComments, adCommentsStale }, [])[0];
+    expect(row(3, false)).toMatchObject({ id: "count:ad-comments", fingerprint: "3", title: "3 ad comments need you" });
+    expect(row(1, true)).toMatchObject({ fingerprint: "1:stale", title: "1 ad comment needs you", detail: expect.stringContaining("may be more") });
+    expect(row(0, true)).toMatchObject({ id: "ad-comments-check", title: "Ad comments weren't checked" });
+    expect(row(0, false)).toBeUndefined();
+    expect([actionWord(row(3, false)), actionWord(row(0, true))]).toEqual(["Review", "Check"]);
+  });
+
   it("lists nothing for zeros and unknowns", () => {
     expect(countRows({ supportUnread: 0, creatorReview: null }, null)).toEqual([]);
   });

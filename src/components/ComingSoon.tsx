@@ -224,12 +224,6 @@ const BULLETS: Record<string, string[]> = {
     "Best-performing posting times",
     "Weekly rollup email summary",
   ],
-  comments: [
-    "Unified inbox across Andrea, Emma, Olivia",
-    "Flag high-intent replies (DM requests, product questions)",
-    "Reply templates per persona voice",
-    "Sentiment trend over time",
-  ],
   hooks: [
     "First 3 seconds: retention breakdown",
     "Compare hook formats (question, stat, scene)",
@@ -246,7 +240,6 @@ const BULLETS: Record<string, string[]> = {
 
 const TINTS: Record<string, string> = {
   analytics: "var(--p-emma)",
-  comments: "var(--p-olivia)",
   hooks: "var(--p-andrea)",
   poster: "var(--accent)",
 };
