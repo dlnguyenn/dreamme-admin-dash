@@ -127,7 +127,7 @@ export async function runAdCommentCheck(opts: { dry: boolean }): Promise<RunResu
     };
     for (const r of rows) if (r.state === "open" || r.state === "answered") stats[`is_${r.category}`] = (stats[`is_${r.category}`] ?? 0) + 1;
     if (!opts.dry) {
-      const done = await doneIds(); // he may have pressed Done while this ran
+      const done = await doneIds(nowIso); // he may have pressed a button while this ran
       await upsertRows(rows.filter((r) => r.state === "done" || !done.has(r.comment_id)));
       const mail = buildAlert(newOnes, newHidden, DASH_URL);
       if (mail) {

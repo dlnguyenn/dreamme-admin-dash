@@ -2,8 +2,8 @@
 
 /**
  * Ad comments: the few comments on our Meta ads that need Dan, from the daily check
- * (src/lib/ad-comments-run.ts). He replies or hides on Facebook or Instagram; nothing
- * here writes to Meta, so no control is called Reply, Hide or Send.
+ * (src/lib/ad-comments-run.ts). Hide and Send reply act on Facebook or Instagram at once,
+ * as DreamMe (src/lib/ad-comments-act.ts). Done only takes a comment off the list.
  */
 
 import * as React from "react";
@@ -16,7 +16,10 @@ import { useIsMobile } from "@/lib/useIsMobile";
 import { Icons } from "./Icons";
 import { Card, CategoryTag, ErrorBanner, fam, type Family } from "./porcelain";
 import { PageHeader, type DashId } from "./Shell";
-import { Button, useCopy, useToast } from "./ui";
+import { Button, useToast } from "./ui";
+
+/** What a button does. "done" and "undone" stay on the dashboard; the rest change Meta. */
+type Press = "done" | "undone" | "hide" | "unhide" | "reply";
 
 interface Data {
   needsYou: AdCommentRow[];
@@ -102,13 +105,13 @@ export function AdComments({
   const toast = useToast();
   const [data, setData] = React.useState<Data | null>(null);
   const [loadError, setLoadError] = React.useState<string | null>(null);
-  const [opened, setOpened] = React.useState<ReadonlySet<string>>(new Set());
-  const [justDone, setJustDone] = React.useState<ReadonlySet<string>>(new Set());
+  const [justDone, setJustDone] = React.useState<ReadonlyMap<string, AdCommentRow>>(new Map());
   const [busy, setBusy] = React.useState<ReadonlySet<string>>(new Set());
-  const [rowError, setRowError] = React.useState<ReadonlyMap<string, "changed" | "failed">>(new Map());
+  const [rowError, setRowError] = React.useState<ReadonlyMap<string, RowError>>(new Map());
   const [live, setLive] = React.useState("");
   const [now, setNow] = React.useState(() => Date.now());
   const focusNext = React.useRef<string | null>(null);
+  const inFlight = React.useRef(new Set<string>());
 
   const load = React.useCallback(async () => {
     try {
@@ -116,7 +119,7 @@ export function AdComments({
       const b = (await res.json().catch(() => null)) as (Data & { ok?: boolean; error?: string }) | null;
       if (!b?.ok) throw new Error(b?.error ?? `The server answered ${res.status}.`);
       setData({ needsYou: b.needsYou, handled: b.handled, quiet: b.quiet, check: b.check });
-      setJustDone(new Set());
+      setJustDone(new Map());
       setRowError(new Map());
       setLoadError(null);
       setNow(Date.now());
@@ -148,56 +151,62 @@ export function AdComments({
     focusNext.current = null;
   });
 
-  const save = async (row: AdCommentRow, done: boolean) => {
+  const press = async (row: AdCommentRow, what: Press, text?: string) => {
     const id = row.comment_id;
-    if (busy.has(id)) return;
+    if (inFlight.current.has(id)) return; // state is a render late for a fast double press
+    inFlight.current.add(id);
+    const closing = what !== "undone" && what !== "unhide";
     setBusy((s) => new Set(s).add(id));
-    let failure: "changed" | "failed" | null = null;
+    setRowError((m) => {
+      const next = new Map(m);
+      next.delete(id);
+      return next;
+    });
+    let failure: RowError | null = null;
     try {
-      const res = await fetch("/api/ad-comments", {
-        method: "PATCH",
+      const local = what === "done" || what === "undone";
+      const res = await fetch(local ? "/api/ad-comments" : "/api/ad-comments/act", {
+        method: local ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ comment_id: id, done }),
+        body: JSON.stringify({ comment_id: id, ...(local ? { done: closing } : { action: what, text }) }),
       });
-      const b = (await res.json().catch(() => null)) as { ok?: boolean; comment?: AdCommentRow } | null;
-      if (!b?.ok || !b.comment) failure = res.status === 409 ? "changed" : "failed";
-      else {
+      const b = (await res.json().catch(() => null)) as { ok?: boolean; comment?: AdCommentRow; error?: string } | null;
+      if (!b?.ok || !b.comment) {
+        failure = res.status === 409 ? { changed: true, text: "This comment changed a moment ago." }
+          : { text: local ? "Couldn't save that. Try again." : b?.error ?? noAnswer(what) };
+      } else {
         const saved = b.comment;
         setData((d) => {
           if (!d) return d;
           const handled = d.handled.filter((r) => r.comment_id !== id);
           const listed = d.needsYou.some((r) => r.comment_id === id);
-          return done
+          return closing
             ? { ...d, handled: [saved, ...handled] }
             : { ...d, handled, needsYou: listed ? d.needsYou : sortForDan([...d.needsYou, saved]) };
         });
-        setJustDone((s) => {
-          const next = new Set(s);
-          if (done) next.add(id);
+        setJustDone((m) => {
+          const next = new Map(m);
+          if (closing) next.set(id, saved);
           else next.delete(id);
           return next;
         });
-        focusNext.current = done ? `adc-undo-${id}` : `adc-main-${id}`;
-        setLive(done ? "Marked done. Undo is next." : "Back on the list.");
+        focusNext.current = closing ? `adc-line-${id}` : `adc-main-${id}`;
+        setLive(what === "hide" ? `Hidden on ${platformName(row.platform)}.` : what === "reply" ? "Reply sent." : what === "done" ? "Marked done."
+          : what === "unhide" ? `Showing again on ${platformName(row.platform)}.` : "Back on the list.");
       }
     } catch {
-      failure = "failed";
+      failure = { text: what === "done" || what === "undone" ? "Couldn't save that. Try again." : noAnswer(what) };
     }
+    inFlight.current.delete(id);
     setBusy((s) => {
       const next = new Set(s);
       next.delete(id);
       return next;
     });
-    if (!done && failure) toast(failure === "changed" ? "That comment changed. Reload to see it." : "Couldn't undo that. Try again.");
-    if (done) {
-      setRowError((m) => {
-        const next = new Map(m);
-        if (failure) next.set(id, failure);
-        else next.delete(id);
-        return next;
-      });
-    }
+    if (failure && closing) setRowError((m) => new Map(m).set(id, failure));
+    else if (failure) toast(failure.changed ? "That comment changed. Reload to see it." : failure.text);
   };
+  const undo = (r: AdCommentRow) => void press(r, r.state === "hidden" ? "unhide" : "undone");
 
   const failedToLoad = loadError && (
     <div style={{ marginBottom: 16, display: "grid", gap: 8, justifyItems: "start" }}>
@@ -210,7 +219,7 @@ export function AdComments({
     <div style={{ maxWidth: 760 }}>
       <PageHeader
         title="Ad comments"
-        subtitle="Comments on our Facebook and Instagram ads that need you. You reply or hide there. Nothing is sent from here."
+        subtitle="Comments on our Facebook and Instagram ads that need you. Hide or reply right here."
       />
       {failedToLoad}
       {!data && !loadError && <div aria-busy="true" style={meta}>Loading ad comments</div>}
@@ -229,17 +238,15 @@ export function AdComments({
                 {data.needsYou.map((r) => (
                   <li key={r.comment_id} style={{ minWidth: 0 }}>
                     {justDone.has(r.comment_id) ? (
-                      <DoneLine row={r} isMobile={isMobile} onUndo={() => void save(r, false)} />
+                      <DoneLine row={justDone.get(r.comment_id)!} isMobile={isMobile} busy={busy.has(r.comment_id)} onUndo={undo} />
                     ) : (
                       <Item
                         row={r}
                         now={now}
                         isMobile={isMobile}
-                        opened={opened.has(r.comment_id)}
                         busy={busy.has(r.comment_id)}
                         error={rowError.get(r.comment_id) ?? null}
-                        onOpened={() => setOpened((s) => new Set(s).add(r.comment_id))}
-                        onDone={() => void save(r, true)}
+                        onPress={(what, text) => void press(r, what, text)}
                         onReload={() => void load()}
                       />
                     )}
@@ -247,13 +254,13 @@ export function AdComments({
                 ))}
               </ol>
               <p style={{ ...meta, margin: "12px 0 0" }}>
-                Nothing here is sent to Facebook or Instagram. A comment you reply to or hide leaves this list at the next daily check, or press Done.
+                Hide takes a comment off the ad for everyone except its writer and, on Facebook, their friends. A reply is public and comes from DreamMe. Done only takes it off this list.
               </p>
             </>
           )}
           <div style={{ marginTop: 32 }}>
             <Unreadable check={check} isMobile={isMobile} />
-            <Handled rows={data.handled} now={now} isMobile={isMobile} onUndo={(r) => void save(r, false)} />
+            <Handled rows={data.handled} now={now} isMobile={isMobile} busy={busy} onUndo={undo} />
             <Quiet rows={data.quiet} now={now} isMobile={isMobile} />
           </div>
         </>
@@ -267,87 +274,38 @@ export function AdComments({
 
 // ---- one comment ----
 
-/** A real link with Button's md look: the browser opens it, so no pop-up blocker gets in the way. */
-function LinkButton({ id, href, label, primary, onClick }: { id: string; href: string; label: string; primary: boolean; onClick: () => void }) {
-  const [hover, setHover] = React.useState(false);
-  return (
-    <a
-      id={id}
-      className="btn"
-      href={href}
-      target="_blank"
-      rel="noreferrer"
-      aria-label={`${label}, opens in a new tab`}
-      onClick={onClick}
-      onMouseEnter={() => setHover(true)}
-      onMouseLeave={() => setHover(false)}
-      style={{
-        display: "inline-flex",
-        alignItems: "center",
-        justifyContent: "center",
-        padding: "9px 14px",
-        font: "600 13px var(--font-ui)",
-        background: primary ? (hover ? "var(--accent-2)" : "var(--accent)") : hover ? "var(--surface-2)" : "var(--surface)",
-        color: primary ? "var(--on-accent)" : "var(--ink)",
-        border: `1px solid ${primary ? "var(--accent)" : "var(--line-2)"}`,
-        boxShadow: primary ? undefined : "var(--shadow-xs)",
-        borderRadius: 10,
-        textDecoration: "none",
-        whiteSpace: "nowrap",
-        transition: "background 160ms ease, border-color 160ms ease",
-      }}
-    >
-      {label}
-    </a>
-  );
+interface RowError {
+  text: string;
+  /** Someone or something else moved it: offer a reload. */
+  changed?: boolean;
 }
 
-function helperLine(r: AdCommentRow, opened: boolean): string | null {
-  const reply = suggestedAction(r.category) === "reply";
-  if (opened && r.draft && r.link) {
-    return r.platform === "fb"
-      ? "Reply copied. Paste it under the comment, then press Done."
-      : "Reply copied. Instagram opens the post, so find the comment there, paste, then press Done.";
-  }
-  if (opened && r.link) return reply ? "Reply there, then press Done." : "Hide it there, then press Done.";
-  if (!r.link) return "Meta gave no link for this one. Open the ad's post and find the comment by its first words.";
-  return r.platform === "ig" ? "Instagram opens the post, not the comment. Find it by its first words." : null;
-}
+const noAnswer = (what: Press) =>
+  what === "reply" ? "No answer, so the reply may have gone out. Open the comment and look before you send it again." : "No answer. Reload to see where it stands.";
+
+const MAX_REPLY = 1000;
 
 function Item({
-  row: r, now, isMobile, opened, busy, error, onOpened, onDone, onReload,
+  row: r, now, isMobile, busy, error, onPress, onReload,
 }: {
   row: AdCommentRow;
   now: number;
   isMobile: boolean;
-  opened: boolean;
   busy: boolean;
-  error: "changed" | "failed" | null;
-  onOpened: () => void;
-  onDone: () => void;
+  error: RowError | null;
+  onPress: (what: Press, text?: string) => void;
   onReload: () => void;
 }) {
-  const { copied, copy } = useCopy();
-  const toast = useToast();
+  const [text, setText] = React.useState(r.draft ?? "");
   const name = platformName(r.platform);
-  const mainId = `adc-main-${r.comment_id}`;
-  const hasMain = !!r.link || !!r.draft;
-  const mainFirst = hasMain && !opened;
-  const use = () => {
-    if (r.draft) void copy(r.draft); // not awaited: the link opens in the same click
-    onOpened();
-  };
-  const copyOnly = () => {
-    if (r.draft) void copy(r.draft);
-    toast("Reply copied");
-  };
-  const helper = helperLine(r, opened);
+  const reply = suggestedAction(r.category) === "reply";
   return (
     <Card pad={isMobile ? "14px 14px 16px" : "18px 20px"}>
-      <article aria-labelledby={`adc-c-${r.comment_id}`}>
+      <article id={`adc-main-${r.comment_id}`} tabIndex={-1} aria-labelledby={`adc-c-${r.comment_id}`} aria-busy={busy} style={{ outline: "none" }}>
         <div style={{ ...meta, marginBottom: 8 }}>
           <CategoryTag family={FAMILY[r.category]} size={13}>{CATEGORY_LABEL[r.category]}</CategoryTag>
           {" · "}{name}{" · "}<When iso={r.commented_at} now={now} />
+          <OpenLink href={r.link} label={r.platform === "ig" ? "Open the post on Instagram" : "Open on Facebook"} />
         </div>
         {/* Plain text on purpose: a link inside a spam comment must not be clickable. */}
         <div
@@ -363,71 +321,71 @@ function Item({
           Ad: {r.ad_name}{moreAds(r.ad_count)} · {spendWord(r.spend_7d)}
         </div>
 
-        {suggestedAction(r.category) === "reply" && r.draft ? (
-          <div style={{ background: "var(--surface-2)", borderRadius: 12, padding: "12px 14px", maxWidth: "68ch", marginBottom: 16 }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
-              <span style={{ font: "600 12.5px var(--font-ui)", color: "var(--ink-3)" }}>Suggested reply</span>
-              <Button variant="ghost" size="sm" icon={<Icons.Copy aria-hidden="true" />} onClick={copyOnly}>
-                {copied ? "Copied" : "Copy"}
-              </Button>
-            </div>
-            <div style={{ font: "400 14.5px/1.5 var(--font-ui)", color: "var(--ink)", whiteSpace: "pre-wrap" }}>{r.draft}</div>
+        {reply ? (
+          <div style={{ maxWidth: "68ch", marginBottom: 12 }}>
+            <label htmlFor={`adc-reply-${r.comment_id}`} style={{ display: "block", font: "600 12.5px var(--font-ui)", color: "var(--ink-3)", marginBottom: 4 }}>
+              {r.draft ? "Suggested reply, change it if you like" : "Your reply"}
+            </label>
+            <textarea
+              id={`adc-reply-${r.comment_id}`}
+              value={text}
+              maxLength={MAX_REPLY}
+              rows={isMobile ? 4 : 3}
+              readOnly={busy}
+              onChange={(e) => setText(e.target.value)}
+              style={{
+                display: "block", width: "100%", boxSizing: "border-box", resize: "vertical", padding: "10px 12px", borderRadius: 10,
+                border: "1px solid var(--line-2)", background: "var(--surface)", color: "var(--ink)",
+                font: `400 ${isMobile ? 16 : 14.5}px/1.5 var(--font-ui)`, // under 16 px an iPhone zooms in
+              }}
+            />
           </div>
         ) : (
           <div style={{ ...body, marginBottom: 16 }}>
-            <span style={{ fontWeight: 600 }}>Suggested:</span>{" "}
-            {suggestedAction(r.category) === "hide" ? "hide it." : "reply in your own words."}
-            <span style={{ color: "var(--ink-3)" }}>
-              {r.category === "misleading"
-                ? " No reply, because a reply shows the claim to more people."
-                : suggestedAction(r.category) === "reply" ? " There's no draft for this one." : ""}
-            </span>
+            <span style={{ fontWeight: 600 }}>Suggested:</span> hide it.
+            {r.category === "misleading" && (
+              <span style={{ color: "var(--ink-3)" }}> No reply, because a reply shows the claim to more people.</span>
+            )}
           </div>
         )}
 
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", ...(isMobile ? { flexDirection: "column", alignItems: "stretch" } : { alignItems: "center" }) }}>
-          {r.link ? (
-            <LinkButton
-              id={mainId}
-              href={r.link}
-              label={r.draft ? `Copy reply and open on ${name}` : `Open on ${name}`}
-              primary={mainFirst}
-              onClick={use}
-            />
-          ) : r.draft ? (
-            <Button variant={mainFirst ? "primary" : "secondary"} onClick={() => { copyOnly(); onOpened(); }}>Copy reply</Button>
-          ) : null}
-          <Button
-            variant={mainFirst ? "secondary" : "primary"}
-            disabled={busy}
-            title="Takes it off this list. Nothing is sent to Facebook or Instagram."
-            onClick={onDone}
-          >
+          {reply && (
+            <Button variant="primary" disabled={busy || !text.trim()} title={`Posts publicly on ${name} as DreamMe.`} onClick={() => onPress("reply", text.trim())}>
+              Send reply
+            </Button>
+          )}
+          <Button variant={reply ? "secondary" : "primary"} disabled={busy} title={`Hides it on ${name}. You can undo it.`} onClick={() => onPress("hide")}>
+            Hide
+          </Button>
+          <Button disabled={busy} title={`Takes it off this list. Nothing changes on ${name}.`} onClick={() => onPress("done")}>
             Done
           </Button>
         </div>
 
-        {error ? (
-          <div role="alert" style={{ ...meta, color: "var(--danger-text)", marginTop: 8 }}>
-            {error === "changed" ? (
-              <>This comment changed a moment ago. <button type="button" style={textButton} onClick={onReload}>Reload</button></>
-            ) : "Couldn't save that. Try again."}
+        {error && (
+          <div role="alert" style={{ ...meta, color: "var(--danger-text)", marginTop: 8, maxWidth: "68ch", ...anywhere }}>
+            {error.text}
+            {error.changed && <> <button type="button" style={textButton} onClick={onReload}>Reload</button></>}
           </div>
-        ) : helper ? (
-          <div style={{ ...meta, marginTop: 8, maxWidth: "68ch" }}>{helper}</div>
-        ) : null}
+        )}
       </article>
     </Card>
   );
 }
 
-function UndoButton({ row, id, onUndo, style }: { row: AdCommentRow; id?: string; onUndo: () => void; style?: React.CSSProperties }) {
+const handledWord = (r: AdCommentRow) =>
+  r.state === "hidden" ? `Hidden on ${platformName(r.platform)}` : r.state === "answered" ? "Reply sent" : "Done";
+
+/** Puts a done comment back, or shows a hidden one again. A sent reply can only be deleted on Meta. */
+function UndoButton({ row, busy, onUndo, style }: { row: AdCommentRow; busy: boolean; onUndo: (r: AdCommentRow) => void; style?: React.CSSProperties }) {
+  if (row.state === "answered") return null;
   return (
     <button
       type="button"
-      id={id}
-      onClick={onUndo}
-      aria-label={`Undo done: ${clip(row.comment_text, 40)}`}
+      disabled={busy}
+      onClick={() => onUndo(row)}
+      aria-label={`${row.state === "hidden" ? "Undo hide" : "Undo done"}: ${clip(row.comment_text, 40)}`}
       style={{ flex: "none", background: "transparent", border: "none", borderRadius: 10, padding: "6px 12px", font: "600 12px var(--font-ui)", color: "var(--ink-2)", cursor: "pointer", ...style }}
     >
       Undo
@@ -435,14 +393,14 @@ function UndoButton({ row, id, onUndo, style }: { row: AdCommentRow; id?: string
   );
 }
 
-/** What a card becomes after Done, until the next load. */
-function DoneLine({ row, isMobile, onUndo }: { row: AdCommentRow; isMobile: boolean; onUndo: () => void }) {
+/** What a card becomes after a button worked, until the next load. */
+function DoneLine({ row, isMobile, busy, onUndo }: { row: AdCommentRow; isMobile: boolean; busy: boolean; onUndo: (r: AdCommentRow) => void }) {
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: 12, padding: isMobile ? "10px 14px" : "10px 20px" }}>
+    <div id={`adc-line-${row.comment_id}`} tabIndex={-1} style={{ outline: "none", display: "flex", alignItems: "center", gap: 12, padding: isMobile ? "10px 14px" : "10px 20px" }}>
       <span style={{ ...body, color: "var(--ink-3)", flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-        Done · {clip(row.comment_text, 80)}
+        {handledWord(row)} · {clip(row.comment_text, 80)}
       </span>
-      <UndoButton row={row} id={`adc-undo-${row.comment_id}`} onUndo={onUndo} />
+      <UndoButton row={row} busy={busy} onUndo={onUndo} />
     </div>
   );
 }
@@ -618,17 +576,17 @@ function Unreadable({ check, isMobile }: { check: CheckRow | null; isMobile: boo
   );
 }
 
-const OpenLink = ({ href }: { href: string | null }) =>
-  href ? <> · <a href={href} target="_blank" rel="noreferrer" style={textLink}>Open</a></> : null;
+const OpenLink = ({ href, label = "Open" }: { href: string | null; label?: string }) =>
+  href ? <> · <a href={href} target="_blank" rel="noreferrer" style={textLink}>{label}</a></> : null;
 
-function Handled({ rows, now, isMobile, onUndo }: { rows: AdCommentRow[]; now: number; isMobile: boolean; onUndo: (r: AdCommentRow) => void }) {
+function Handled({ rows, now, isMobile, busy, onUndo }: { rows: AdCommentRow[]; now: number; isMobile: boolean; busy: ReadonlySet<string>; onUndo: (r: AdCommentRow) => void }) {
   if (!rows.length) return null;
   return (
     <Fold
       id="adc-done"
-      label="Done in the last 14 days"
+      label="Handled in the last 14 days"
       count={rows.length >= 30 ? "latest 30" : rows.length}
-      intro="Comments you pressed Done on. Ones you replied to or hid leave by themselves and aren't listed."
+      intro="Comments you hid, answered or marked done here. Undo on a hidden one shows it again. To take back a reply, open it and delete it there."
       isMobile={isMobile}
     >
       <ul style={list}>
@@ -640,11 +598,11 @@ function Handled({ rows, now, isMobile, onUndo }: { rows: AdCommentRow[]; now: n
               </div>
               <div style={meta}>
                 {CATEGORY_LABEL[r.category]} · {platformName(r.platform)} · Ad: {r.ad_name}
-                {r.done_at ? ` · done ${dateWord(r.done_at, now)}` : ""}
+                {r.done_at ? ` · ${handledWord(r).toLowerCase().replace(/facebook|instagram/, platformName(r.platform))} ${dateWord(r.done_at, now)}` : ""}
                 <OpenLink href={r.link} />
               </div>
             </div>
-            <UndoButton row={r} onUndo={() => onUndo(r)} style={isMobile ? { padding: 0 } : undefined} />
+            <UndoButton row={r} busy={busy.has(r.comment_id)} onUndo={onUndo} style={isMobile ? { padding: 0 } : undefined} />
           </li>
         ))}
       </ul>

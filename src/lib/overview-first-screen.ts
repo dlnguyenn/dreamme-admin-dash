@@ -90,7 +90,7 @@ export function countRows(counts: NeedsYouCounts, alerts: readonly UrgentAlert[]
       level: "warning",
       title: comments > 0 ? `${plural(comments, "ad comment needs", "ad comments need")} you` : "Ad comments weren't checked",
       detail: comments > 0
-        ? stale ? "The last check failed or is old, so there may be more." : "Reply or hide them on Facebook and Instagram."
+        ? stale ? "The last check failed or is old, so there may be more." : "Hide or reply from the list."
         : "The last daily check failed or is over 36 hours old.",
       link: { tab: "comments", label: "Ad comments" },
     });

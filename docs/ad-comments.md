@@ -2,11 +2,15 @@
 
 Once a day `/api/cron/ad-comments` reads the Facebook and Instagram comments on our Meta
 ads (active, or ran in the last 14 days, so a paused ad's last comments aren't missed), sorts them with Claude, and emails Dan only when a new one needs him. The Ad
-comments tab shows the list. It reads Meta and never writes: Dan replies and hides on
-Facebook or Instagram, and the next check closes the row.
+comments tab shows the list. The check
+reads Meta and never writes. Dan hides or replies with the tab's buttons, or on Facebook or
+Instagram, where the next check notices and closes the row.
 
 - Rules, suggested replies, email: `src/lib/ad-comments.ts` (pure, `tests/ad-comments.test.ts`)
 - Meta reads (GET only): `src/lib/ad-comments-collect.ts`
+- Hide, unhide, reply: `src/lib/ad-comments-act.ts`, called only by `/api/ad-comments/act`, which
+  only answers an admin signed in with Google (no tokens, Claude sessions or local dev). Needs
+  `pages_manage_engagement` and `instagram_manage_comments`. The row moves first, so a reply can't go out twice
 - One run: `src/lib/ad-comments-run.ts`. Tables: `ad_comments`, `ad_comment_checks` (migration 0168)
 - `?dry=1` on the cron reads and sorts, saves and sends nothing. It returns counts, never text.
 
