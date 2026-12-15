@@ -56,7 +56,7 @@ export const SOON = {
  * support inbox, RevenueCat sync, and the public link and install pages.
  * A failure anywhere else is the dashboard's own bookkeeping.
  */
-export const CRITICAL_SERVER_ROUTES = /^\/api\/cron\/(trial-emails|trial-pings|capi-|attr-|support-poll|sync-revenuecat|drain-tiktok-events)|^\/api\/(attr|support)\/|^\/(l|i)(\/|$)/;
+export const CRITICAL_SERVER_ROUTES = /^\/api\/cron\/(trial-emails|cancel-emails|trial-pings|capi-|attr-|support-poll|sync-revenuecat|drain-tiktok-events)|^\/api\/(attr|support)\/|^\/(l|i)(\/|$)/;
 
 const HOUR = 3_600_000;
 const n = (v: number) => v.toLocaleString("en-US");
