@@ -75,12 +75,12 @@ export function CreatorsTab({ initialView, onReviewCount }: { initialView?: Crea
       if (run === needsRun.current) setNeedsError(message(e));
     }
   }, []);
-  // On opening the tab (for the count), each time the view opens, and every 5 minutes while it is open.
+  // On opening the tab (for the count), each time the view opens, and every minute while it is open (a chat read can land after Check now ends).
   const onNeeds = view === "needs";
   React.useEffect(() => {
     loadNeeds();
     if (!onNeeds) return;
-    const t = setInterval(() => { if (!document.hidden) loadNeeds(); }, 5 * 60_000);
+    const t = setInterval(() => { if (!document.hidden) loadNeeds(); }, 60_000);
     return () => clearInterval(t);
   }, [onNeeds, loadNeeds]);
 

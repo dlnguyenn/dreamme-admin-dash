@@ -126,7 +126,7 @@ function Row({ r, now, first, current, dense, stale, menu, onMenu, onClear, onRe
     <div style={{ position: "relative", display: "flex", gap: 6, justifyContent: "flex-end", alignItems: "center", ...(phone ? { gridColumn: "1 / -1" } : {}) }}>
       {r.chat_url
         ? <span style={cell}><Button style={big} onClick={() => window.open(r.chat_url!, "_blank", "noopener")}>Open chat</Button></span>
-        : <span style={{ font: small, color: "var(--ink-3)", padding: "0 6px", ...cell }}>No chat link</span>}
+        : <span style={{ font: small, color: "var(--ink-3)", padding: "0 6px", ...cell }}>No chat on record</span>}
       {r.status === "review" && r.pending_videos.length > 0 && <span style={cell}><Button style={big} onClick={onReview}>Go to To review</Button></span>}
       {canClear(r) && <span style={cell}><Button style={big} onClick={() => onClear(r, { done: true })}>Done</Button></span>}
       {canSnooze(r) && (
@@ -326,9 +326,9 @@ export function CreatorNeeds({ data, error, now, onClear, onReview }: { data: Ne
         <section key={`${g.s}${g.short}`} style={{ marginTop: g.short ? 18 : 22 }}>
           <div style={{ display: "flex", alignItems: "baseline", gap: "4px 12px", flexWrap: "wrap", marginBottom: 10 }}>
             <h2 style={{ margin: 0, font: `650 ${g.short ? 14 : 16}px var(--font-ui)` }}>
-              {g.short ? "Short replies" : NEED_LABEL[g.s]} <span style={{ color: "var(--ink-3)" }}>{g.rows.length}</span>
+              {g.short ? "Short ones" : NEED_LABEL[g.s]} <span style={{ color: "var(--ink-3)" }}>{g.rows.length}</span>
             </h2>
-            <p style={{ margin: 0, font: "400 13px var(--font-ui)", color: "var(--ink-3)" }}>{g.short ? "Five words or fewer and no question. Read it, press Done." : HINT[g.s]}</p>
+            <p style={{ margin: 0, font: "400 13px var(--font-ui)", color: "var(--ink-3)" }}>{g.short ? "Five words or fewer, with no question, link or number. Read it, press Done." : HINT[g.s]}</p>
           </div>
           <ul style={list}>
             {g.rows.map((r, i) => (
