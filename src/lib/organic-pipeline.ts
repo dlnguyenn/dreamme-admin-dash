@@ -28,6 +28,12 @@ export interface OrganicPost {
   thumbnail_url: string | null;
   status: OrganicStatus;
   caption: string | null;
+  /** All of the on-screen text (migration 0169). */
+  full_text?: string | null;
+  /** What is left to do before it goes out. */
+  notes?: string | null;
+  /** Set = do not post, and why. */
+  hold_reason?: string | null;
   post_url: string | null;
   posted_at: string | null;
   created_at: string;
@@ -236,7 +242,7 @@ export function buildView(posts: OrganicPost[], stats: OrganicStat[], now: numbe
 
 const POST_KEYS = [
   "source", "platform", "account_id", "account_name", "story", "story_label", "video", "repost_of", "first_line",
-  "clip", "media_url", "thumbnail_url", "status", "caption", "post_url", "posted_at",
+  "clip", "media_url", "thumbnail_url", "status", "caption", "full_text", "notes", "hold_reason", "post_url", "posted_at",
 ] as const;
 
 const str = (v: unknown, max = 2000) => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : null);

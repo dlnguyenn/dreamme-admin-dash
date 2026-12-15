@@ -120,7 +120,7 @@ export function OrganicPipeline() {
           </section>
 
           <p style={{ ...small, margin: "18px 2px 0", maxWidth: "78ch", lineHeight: 1.6 }}>
-            Posts are made in HumanPost; this page shows each one and the account it is meant for.
+            Most posts are made in HumanPost; this page shows each one and the account it is meant for.
             {data.lastRead ? ` Numbers were last read ${day(`${data.lastRead}T12:00:00`)}.` : " No numbers have been read yet."}
           </p>
         </>
@@ -182,7 +182,7 @@ function PostRow({ p, onPlay }: { p: OrganicPost; onPlay: (p: OrganicPost) => vo
       </button>
       <div style={{ minWidth: 0, flex: 1, display: "grid", gap: 5, alignContent: "start" }}>
         <div style={{ display: "flex", gap: "6px 12px", flexWrap: "wrap", alignItems: "center" }}>
-          <StatusPill kind={stage.kind}>{stage.text}</StatusPill>
+          {p.hold_reason ? <StatusPill kind="danger">Don&apos;t post</StatusPill> : <StatusPill kind={stage.kind}>{stage.text}</StatusPill>}
           {p.repost_of && <span style={{ ...small, fontSize: 12 }}>Repost, new clip</span>}
         </div>
         <div style={{ font: "500 13px/1.4 var(--font-ui)", color: "var(--ink)", ...clamp2 }} title={p.first_line ?? undefined}>
@@ -191,6 +191,9 @@ function PostRow({ p, onPlay }: { p: OrganicPost; onPlay: (p: OrganicPost) => vo
         <div style={{ ...small, fontSize: 12, ...ellipsis }} title={p.clip ?? undefined}>
           {[clip, p.caption ? null : "no caption yet", p.posted_at ? day(p.posted_at) : null].filter(Boolean).join(" · ")}
         </div>
+        {(p.hold_reason || p.notes) && (
+          <div style={{ ...small, fontSize: 12, color: p.hold_reason ? "var(--danger-text)" : "var(--ink-3)" }}>{p.hold_reason ?? p.notes}</div>
+        )}
         {p.post_url && (
           <a href={p.post_url} target="_blank" rel="noreferrer" style={{ font: "600 12.5px var(--font-ui)", color: "var(--accent-text)" }}>Open post</a>
         )}
@@ -225,6 +228,9 @@ function Player({ post, onClose }: { post: OrganicPost; onClose: () => void }) {
         <div style={{ font: "500 13px var(--font-ui)", color: "#fff", textAlign: "center", maxWidth: 420 }}>
           {[post.account_name, post.video].filter(Boolean).join(" · ")}
         </div>
+        {post.hold_reason && (
+          <div style={{ font: "650 14px/1.45 var(--font-ui)", color: "#fff", textAlign: "center", maxWidth: 420 }}>Don&apos;t post: {post.hold_reason}</div>
+        )}
         <button
           type="button"
           onClick={onClose}

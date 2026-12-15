@@ -23,6 +23,13 @@ describe("DAD MCP tools", () => {
     vi.unstubAllEnvs();
   });
 
+  it("keeps the organic pipeline from viewer keys", async () => {
+    const tool = DAD_TOOLS.find((t) => t.name === "organic_pipeline_videos")!;
+    vi.stubEnv("DAD_CLAUDE_ROLE", "user");
+    await expect(tool.run({})).rejects.toThrow("admin keys only");
+    vi.unstubAllEnvs();
+  });
+
   it("still finds every analyst tool it names", () => {
     const names = DAD_TOOLS.map((t) => t.name);
     for (const n of GROWTH_READ_TOOLS) expect(names).toContain(n);
