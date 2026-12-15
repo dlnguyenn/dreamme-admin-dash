@@ -15,6 +15,16 @@ describe("eligibleDirectBuys", () => {
     expect(eligibleDirectBuys([row()], new Set())).toHaveLength(1);
   });
 
+  it("keeps both no-trial yearly buys, but not the yearly plans with a trial", () => {
+    const rows = [
+      row({ original_transaction_id: "1", product_id: "DreamMeLifeSubscriptionYearlyNoTrial" }),
+      row({ original_transaction_id: "2", product_id: "DreamMeLifeSubscriptionYearlySpecialNoTrial" }),
+      row({ original_transaction_id: "3", product_id: "DreamMeLifeSubscriptionYearly" }),
+      row({ original_transaction_id: "4", product_id: "DreamMeLifeSubscriptionYearlySpecial" }),
+    ];
+    expect(eligibleDirectBuys(rows, new Set()).map((r) => r.original_transaction_id)).toEqual(["1", "2"]);
+  });
+
   it("drops buys before go-live, other products, other stores, and decided ones", () => {
     const rows = [
       row({ original_transaction_id: "1", event_at: "2026-11-30T23:59:00Z" }),

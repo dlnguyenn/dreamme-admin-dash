@@ -5,7 +5,13 @@
 import { createHash } from "node:crypto";
 
 /** Products whose first purchase counts as a trial start for Meta. */
-export const DIRECT_BUY_PRODUCTS = ["DreamMeLifeSubscriptionMonthlyNoTrial"] as const;
+export const DIRECT_BUY_PRODUCTS = [
+  // RevenueCat exp2dac310194 (no-trial monthly).
+  "DreamMeLifeSubscriptionMonthlyNoTrial",
+  // app_config.paid_ua_notrial (no-trial yearly for Facebook/Instagram answers).
+  "DreamMeLifeSubscriptionYearlyNoTrial",
+  "DreamMeLifeSubscriptionYearlySpecialNoTrial",
+] as const;
 
 /**
  * Nothing bought before this is sent (Dan's go, 2026-12-01). Earlier buyers
