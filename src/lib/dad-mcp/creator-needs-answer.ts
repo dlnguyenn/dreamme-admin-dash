@@ -1,5 +1,5 @@
 /** What the creators_needs_me tool returns: the "Who needs me" list, filtered and trimmed to what an answer needs. */
-import { NEED_ORDER, type NeedRow, type NeedStatus } from "@/lib/creator-needs";
+import { inProgram, NEED_ORDER, type NeedRow, type NeedStatus } from "@/lib/creator-needs";
 import type { NeedsPayload } from "@/lib/creator-needs-db";
 import { daysSince } from "@/lib/creator-team";
 
@@ -26,7 +26,7 @@ export function creatorsNeedsMeAnswer(p: NeedsPayload, f: NeedsFilter) {
   const scope = p.rows.filter(
     (r) =>
       (f.platform === "all" || r.source === f.platform) &&
-      (f.program === "all" || !r.programs.length || r.programs.includes(f.program)) &&
+      inProgram(r, f.program) &&
       (!q || r.name.toLowerCase().includes(q)),
   );
   const found = scope.filter((r) => {

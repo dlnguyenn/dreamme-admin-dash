@@ -93,6 +93,8 @@ export interface NeedRow {
   note: string | null;
   thread_id: string | null;
   chat_url: string | null;
+  /** Someone pressed Done on the last message. */
+  done: boolean;
   snoozed_until: string | null;
 }
 
@@ -255,6 +257,7 @@ function judge(p: Person, now: number): NeedRow {
     note: p.note,
     thread_id: chat?.thread_id ?? null,
     chat_url: chat?.url ?? null,
+    done: !!chat?.done_at && ms(chat.done_at) >= ms(chat.last_at),
     snoozed_until: snoozed?.snoozed_until ?? null,
   };
 }
@@ -270,6 +273,34 @@ export function creatorNeeds(input: NeedInput, now: number): NeedRow[] {
         (a.status === "reply" || a.status === "their_turn" ? at(b) - at(a) : at(a) - at(b)) ||
         a.name.localeCompare(b.name),
     );
+}
+
+/** A creator on no list yet counts for both programs, so nobody disappears behind a filter. */
+export const inProgram = (r: Pick<NeedRow, "programs">, program: "all" | Team) => program === "all" || !r.programs.length || r.programs.includes(program);
+
+/** "Thank you!", "Ok": nothing to answer. Never a question, a link, a handle or a number, and never when something else is open. */
+export function isShortReply(r: Pick<NeedRow, "status" | "reasons" | "last_message">): boolean {
+  const text = r.last_message?.text?.trim();
+  return r.status === "reply" && r.reasons.length === 1 && !!text && text.split(/\s+/).length <= 5 && !/[?@\d]|https?:|www\./i.test(text);
+}
+
+/**
+ * The row as it will read once Done or Snooze is saved, so the page changes at once. The next load has the final say.
+ * null when only a fresh read can tell (putting someone back on the list).
+ */
+export function afterClear(r: NeedRow, how: { done: boolean } | { snooze: string | null }): NeedRow | null {
+  if ("done" in how ? !how.done : !how.snooze) return null;
+  const reasons =
+    "snooze" in how
+      ? r.reasons.filter((x) => x.status === "review")
+      : r.reasons.filter((x) => x.status !== (r.last_message?.from === "creator" ? "reply" : "nudge"));
+  return {
+    ...r,
+    reasons,
+    status: reasons[0]?.status ?? "their_turn",
+    since: reasons[0]?.since ?? r.last_message?.at ?? null,
+    ...("snooze" in how ? { snoozed_until: how.snooze } : { done: true }),
+  };
 }
 
 export interface SourceFreshness {

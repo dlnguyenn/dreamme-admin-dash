@@ -26,10 +26,16 @@ export async function listInboxChecks(): Promise<InboxCheck[]> {
 }
 
 /** `doneAt` is the last_at the person was looking at, so a message that arrived since stays waiting. */
-export async function setInboxDone(source: string, threadId: string, doneAt: string | null): Promise<void> {
+export const setInboxDone = (source: string, threadId: string, doneAt: string | null) => patchThread(source, threadId, { done_at: doneAt });
+
+/** Off the "Needs you" list until then, or until they write again. null wakes them. */
+export const setInboxSnooze = (source: string, threadId: string, until: string | null) =>
+  patchThread(source, threadId, { snoozed_until: until, snoozed_at: until && new Date().toISOString() });
+
+async function patchThread(source: string, threadId: string, body: Record<string, string | null>): Promise<void> {
   await sb(`creator_inbox_threads?source=eq.${encodeURIComponent(source)}&thread_id=eq.${encodeURIComponent(threadId)}`, {
     method: "PATCH",
     headers: { Prefer: "return=minimal" },
-    body: JSON.stringify({ done_at: doneAt }),
+    body: JSON.stringify(body),
   });
 }

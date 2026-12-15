@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { checkAdminAuth } from "@/lib/auth-ingest";
 import { creativePipelineDbConfigured } from "@/lib/creative-pipeline";
-import { listInboxChecks, listInboxThreads, setInboxDone } from "@/lib/creator-inbox-db";
+import { listInboxChecks, listInboxThreads, setInboxDone, setInboxSnooze } from "@/lib/creator-inbox-db";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -32,7 +32,15 @@ export async function PATCH(req: Request) {
   const bad = guard(req);
   if (bad) return bad;
   try {
-    const b = (await req.json()) as { source?: string; thread_id?: string; done_at?: string | null };
+    const b = (await req.json()) as { source?: string; thread_id?: string; done_at?: string | null; snoozed_until?: string | null };
+    if (b.source && b.thread_id && b.snoozed_until !== undefined) {
+      const left = b.snoozed_until === null ? null : Date.parse(b.snoozed_until) - Date.now();
+      if (left !== null && !(left > 0 && left <= 60 * 86_400_000)) {
+        return NextResponse.json({ ok: false, error: "snoozed_until must be in the next 60 days" }, { status: 400 });
+      }
+      await setInboxSnooze(b.source, b.thread_id, b.snoozed_until);
+      return NextResponse.json({ ok: true });
+    }
     if (!b.source || !b.thread_id || b.done_at === undefined) {
       return NextResponse.json({ ok: false, error: "source, thread_id and done_at required" }, { status: 400 });
     }

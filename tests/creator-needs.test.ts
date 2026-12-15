@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { InboxCheck } from "@/lib/creator-inbox";
-import { creatorNeeds, needsFreshness, type NeedInput, type NeedRow, type NeedThread } from "@/lib/creator-needs";
+import { afterClear, creatorNeeds, isShortReply, needsFreshness, type NeedInput, type NeedRow, type NeedThread } from "@/lib/creator-needs";
 import type { Submission } from "@/lib/creator-review";
 import type { TeamMember } from "@/lib/creator-team";
 import { age, creatorsNeedsMeAnswer, type NeedsFilter } from "@/lib/dad-mcp/creator-needs-answer";
@@ -147,6 +147,26 @@ describe("creatorNeeds", () => {
     expect(one({ threads: [theirs(d(0.1), zzz)] }).status).toBe("reply");
     expect(one({ threads: [theirs(d(1), zzz)], subs: [sub()] }).status).toBe("review");
     expect(one({ threads: [theirs(d(1), { ...zzz, snoozed_until: d(0.1) })] }).status).toBe("reply");
+  });
+});
+
+describe("the Needs you view", () => {
+  it("only folds away messages with nothing to answer", () => {
+    const short = (text: string | null, p: Partial<NeedInput> = {}) => isShortReply(one({ threads: [theirs(d(1), { last_text: text })], ...p }));
+    expect(["Thank you!", "Ok", "Sounds good 👍"].map((t) => short(t))).toEqual([true, true, true]);
+    expect(["When?", "https://example.com/me", "@ana.testa", "555 0100", "I can film three more next week", null].map((t) => short(t))).toEqual([false, false, false, false, false, false]);
+    expect(short("Ok", { subs: [sub()] })).toBe(false);
+  });
+  it("shows at once what Done and Snooze will leave", () => {
+    const at = d(3.5);
+    const briefed = { brief_at: d(4), us_at: d(4) };
+    const r = one({ threads: [theirs(at, briefed)], members: [member()] });
+    expect(kinds(r)).toEqual(["reply", "nudge"]);
+    const saved = one({ threads: [theirs(at, { ...briefed, done_at: at })], members: [member()] });
+    expect(afterClear(r, { done: true })).toEqual(saved);
+    expect(saved).toMatchObject({ status: "nudge", done: true });
+    expect(afterClear(r, { snooze: d(-1) })).toMatchObject({ status: "their_turn", reasons: [], snoozed_until: d(-1) });
+    expect(afterClear(r, { done: false })).toBeNull();
   });
 });
 
