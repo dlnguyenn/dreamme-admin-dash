@@ -1,13 +1,13 @@
 /**
  * Where the creator tabs live after the Dec 10, 2026 swap:
- *   sidebar "Creators" (id `creators`): To review + Team.
+ *   sidebar "Creators" (id `creators`): To review, Needs you, Team.
  *   sidebar "Creator Pipeline" (id `creator-pipeline`): Calls, Inbox, Applicants, All creators, and the
  *   Instagram + TikTok database that used to be the sidebar Creators tab (view `database`).
  * Old links keep working: `?tab=creator-leads` opens the database inside the Pipeline, and
  * `?tab=creator-pipeline&view=team` opens Team in its new home. Pure, so it is tested.
  */
 
-export const CREATORS_VIEWS = ["review", "team"] as const;
+export const CREATORS_VIEWS = ["review", "needs", "team"] as const;
 export type CreatorsView = (typeof CREATORS_VIEWS)[number];
 export const PIPELINE_VIEWS = ["today", "inbox", "applicants", "all", "database"] as const;
 export type PipelineView = (typeof PIPELINE_VIEWS)[number];

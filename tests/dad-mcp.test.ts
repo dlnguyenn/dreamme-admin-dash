@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { DAD_TOOLS, GROWTH_READ_TOOLS, shapeOf } from "@/lib/dad-mcp/tools";
 
@@ -14,6 +14,13 @@ describe("DAD MCP tools", () => {
     const names = DAD_TOOLS.map((t) => t.name);
     expect(names).toContain("knowledge_search");
     expect(names).toContain("knowledge_page");
+  });
+
+  it("keeps creators' private messages from viewer keys", async () => {
+    const tool = DAD_TOOLS.find((t) => t.name === "creators_needs_me")!;
+    vi.stubEnv("DAD_CLAUDE_ROLE", "user");
+    await expect(tool.run({})).rejects.toThrow("admin keys only");
+    vi.unstubAllEnvs();
   });
 
   it("still finds every analyst tool it names", () => {

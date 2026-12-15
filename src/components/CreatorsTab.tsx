@@ -3,6 +3,7 @@
 /**
  * Sidebar Creators tab (since Dec 10, 2026): the people making videos for us right now.
  *   To review: every video creators sent on Sideshift, Trybe and Kora, with Approve / Request changes / Reject.
+ *   Needs you: everyone waiting on us, for any reason, with their last message (CreatorNeeds).
  *   Team: who signed for paid ads or UGC, what they sent and who is waiting (moved here from the Creator Pipeline).
  * The Instagram + TikTok database that used to live here is now a view of the Creator Pipeline tab.
  */
@@ -12,6 +13,7 @@ import { PageHeader } from "./Shell";
 import { useToast } from "./ui";
 import { Segmented } from "./porcelain";
 import { CreatorCheckNow } from "./CreatorCheckNow";
+import { CreatorNeeds, type ClearFn } from "./CreatorNeeds";
 import { CreatorReview, type DecideFn, type TableFn } from "./CreatorReview";
 import { CreatorTeam } from "./CreatorTeam";
 import { Viewer } from "./CreatorViewer";
@@ -19,6 +21,8 @@ import { reviewQueue, withDecisions, type Submission } from "@/lib/creator-revie
 import { markKey, type CreatorMark } from "@/lib/creator-ratings";
 import { rawsFor, type DriveFolder } from "@/lib/creator-raws";
 import type { MarkFor, SaveMark } from "./CreatorMark";
+import { afterClear } from "@/lib/creator-needs";
+import type { NeedsPayload } from "@/lib/creator-needs-db";
 import type { CreatorsView } from "@/lib/creator-tabs";
 import type { PipelineCreator } from "@/lib/creative-pipeline";
 import type { TeamCheck, TeamMember } from "@/lib/creator-team";
@@ -43,6 +47,8 @@ export function CreatorsTab({ initialView, onReviewCount }: { initialView?: Crea
   const [marks, setMarks] = React.useState<Map<string, CreatorMark>>(() => new Map());
   // Raw-clip folders in Drive. null until loaded, or when the load fails: the cards then say "not checked".
   const [raws, setRaws] = React.useState<{ folders: DriveFolder[]; checked_at: string | null } | null>(null);
+  const [needs, setNeeds] = React.useState<NeedsPayload | null>(null);
+  const [needsError, setNeedsError] = React.useState<string | null>(null);
   const [viewer, setViewer] = React.useState<{ id: string; index: number; applicant?: boolean } | null>(null);
   const toast = useToast();
 
@@ -54,6 +60,54 @@ export function CreatorsTab({ initialView, onReviewCount }: { initialView?: Crea
       setSubsError(message(e));
     }
   }, []);
+
+  // Saves and loads can overlap. Only the newest load counts, and none while a save is on its way.
+  const needsRun = React.useRef(0);
+  const saving = React.useRef(0);
+  const loadNeeds = React.useCallback(async () => {
+    const run = ++needsRun.current;
+    try {
+      const j = await getJson("/api/creators-needs-me", (x) => x as unknown as NeedsPayload);
+      if (run !== needsRun.current || saving.current) return;
+      setNeeds(j);
+      setNeedsError(null);
+    } catch (e) {
+      if (run === needsRun.current) setNeedsError(message(e));
+    }
+  }, []);
+  // On opening the tab (for the count), each time the view opens, and every minute while it is open (a chat read can land after Check now ends).
+  const onNeeds = view === "needs";
+  React.useEffect(() => {
+    loadNeeds();
+    if (!onNeeds) return;
+    const t = setInterval(() => { if (!document.hidden) loadNeeds(); }, 60_000);
+    return () => clearInterval(t);
+  }, [onNeeds, loadNeeds]);
+
+  const clearNeed: ClearFn = async (r, how) => {
+    const next = afterClear(r, how);
+    if (next) setNeeds((n) => n && { ...n, rows: n.rows.map((x) => (x.key === r.key ? next : x)) });
+    saving.current++;
+    let saved = true;
+    try {
+      const body = "done" in how ? { done_at: how.done ? r.last_message?.at : null } : { snoozed_until: how.snooze };
+      const res = await fetch("/api/creator-inbox", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ source: r.source, thread_id: r.thread_id, ...body }),
+      });
+      const j = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
+      if (!j.ok) throw new Error(String(j.error ?? res.status));
+    } catch (e) {
+      saved = false;
+      console.error("creator needs save failed", e);
+      setNeeds((n) => n && { ...n, rows: n.rows.map((x) => (x.key === r.key ? r : x)) });
+      toast(`Couldn't save that for ${r.name}. Try again.`);
+    }
+    if (--saving.current === 0) loadNeeds();
+    return saved;
+  };
+  const loadBoth = React.useCallback(() => { loadSubs(); loadNeeds(); }, [loadSubs, loadNeeds]);
 
   React.useEffect(() => {
     loadSubs();
@@ -73,6 +127,7 @@ export function CreatorsTab({ initialView, onReviewCount }: { initialView?: Crea
     return () => clearInterval(t);
   }, [loadSubs]);
 
+  const waiting = needs ? needs.rows.filter((r) => r.status !== "their_turn").length : null;
   const toReview = subs ? reviewQueue(subs, now).to_review.length : null;
   React.useEffect(() => { if (toReview != null) onReviewCount?.(toReview); }, [toReview, onReviewCount]);
 
@@ -123,19 +178,22 @@ export function CreatorsTab({ initialView, onReviewCount }: { initialView?: Crea
 
   return (
     <div>
-      <PageHeader title="Creators" subtitle="Videos creators sent you, and who's making paid ads and UGC for us" />
+      <PageHeader title="Creators" subtitle="Videos creators sent you, who is waiting on you, and your paid ads and UGC team" />
       <div style={{ margin: "0 0 18px", display: "flex", alignItems: "center", gap: "12px 20px", flexWrap: "wrap" }}>
         <Segmented
           value={view}
           onChange={setView}
           options={[
             { value: "review", label: `To review${toReview == null ? "" : ` (${toReview})`}` },
+            { value: "needs", label: `Needs you${waiting == null ? "" : ` (${waiting})`}` },
             { value: "team", label: "Team" },
           ]}
         />
-        {view === "review" && <CreatorCheckNow onLoaded={loadSubs} />}
+        {view !== "team" && <CreatorCheckNow onLoaded={loadBoth} />}
       </div>
-      {view === "team" ? (
+      {view === "needs" ? (
+        <CreatorNeeds data={needs} error={needsError} now={now} onClear={clearNeed} onReview={() => setView("review")} />
+      ) : view === "team" ? (
         <CreatorTeam
           members={members}
           checks={team?.checks ?? []}
