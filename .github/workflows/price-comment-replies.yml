@@ -10,6 +10,11 @@
 # cannot double-reply. Returns 200 with waiting_for while the Meta connection
 # lacks Page + Instagram comment scopes, so this stays green until then.
 #
+# This repo is public, so anyone can read these run logs. Print the status code
+# and counts only, never the response body: it can carry comment text, ad names
+# or error details. What each run decided is in the ad_comment_replies table;
+# 5xx failures are in the dash's Errors tab.
+#
 # Requires the CRON_SECRET repository secret (same value as the Vercel env).
 
 name: price-comment-replies
@@ -74,7 +79,21 @@ jobs:
           code=$(printf '%s' "$resp" | tail -n1)
           body=$(printf '%s' "$resp" | sed '$d')
           echo "status: $code"
-          echo "body: $body"
+          # Allowlist: numbers, true/false and the waiting_for code. Nothing else.
+          printf '%s' "$body" | node -e '
+            let b;
+            try { b = JSON.parse(require("fs").readFileSync(0, "utf8")); } catch {}
+            if (!b || typeof b !== "object") { console.log("response was not JSON"); process.exit(0); }
+            const safe = (v) => typeof v === "number" || typeof v === "boolean";
+            const key = (k) => /^[a-z_]{1,40}$/.test(k);
+            const counts = (o) => Object.fromEntries(Object.entries(o || {}).filter(([k, v]) => key(k) && safe(v)));
+            const out = counts(b);
+            if (b.statuses) out.statuses = counts(b.statuses);
+            if (Array.isArray(b.fetch_errors)) out.fetch_errors = b.fetch_errors.length;
+            if (["meta_connection", "meta_page_permissions"].includes(b.waiting_for)) out.waiting_for = b.waiting_for;
+            if (b.error) out.has_error = true;
+            console.log("counts: " + JSON.stringify(out));
+          '
           [ "$code" = "200" ] || exit 1
         env:
           CRON_SECRET: ${{ secrets.CRON_SECRET }}

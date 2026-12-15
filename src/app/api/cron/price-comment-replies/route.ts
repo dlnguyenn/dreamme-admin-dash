@@ -15,7 +15,10 @@
  *
  * Posting and hiding are OFF unless the Vercel env PRICE_REPLIES_LIVE is "true";
  * otherwise the run is a dry run that logs what it would have done (status
- * dry_run / would_hide) and returns it for review. ?dry_run=1 forces a dry run.
+ * dry_run / would_hide). ?dry_run=1 forces a dry run. The response has counts
+ * and error messages, no comment text or ad names: the caller's logs are
+ * public, and it prints only the counts. To review a
+ * run, read its ad_comment_replies rows.
  *
  * Needs a Meta connection with Page + Instagram comment scopes (pages_show_list,
  * pages_read_engagement, pages_read_user_content, pages_manage_engagement,
@@ -509,18 +512,6 @@ async function handleGET(req: Request) {
 
     const tally: Record<string, number> = {};
     for (const r of rows) tally[r.status] = (tally[r.status] ?? 0) + 1;
-    const review = rows
-      .filter((r) => r.intent === "price" || ["dry_run", "replied", "would_hide", "hidden"].includes(r.status))
-      .slice(0, 80)
-      .map((r) => ({
-        platform: r.platform,
-        ad: r.ad_name,
-        comment: r.comment_text,
-        intent: r.intent,
-        confidence: r.confidence,
-        status: r.status,
-        reply: r.reply_text,
-      }));
 
     return NextResponse.json({
       ok: fetchErrors.length === 0 && !rows.some((r) => r.status === "error"),
@@ -542,7 +533,6 @@ async function handleGET(req: Request) {
       held_by_backlog_cap: held,
       statuses: tally,
       ...(fetchErrors.length ? { fetch_errors: fetchErrors.slice(0, 10) } : {}),
-      review,
     });
   } catch (e) {
     return NextResponse.json({ ok: false, live, error: e instanceof Error ? e.message : String(e) }, { status: 500 });
