@@ -15,7 +15,7 @@ import { withErrorReport } from "@/lib/errors/server-report";
 import { supportDbConfigured } from "@/lib/support/db";
 import { consumerConfigured, isSuppressed } from "@/lib/trial-emails/db";
 import { mailerReady } from "@/lib/trial-emails/send";
-import { changedSince, isRealUserId, kindOf, renderCancelEmail, switchedOn, userSkipReason, type CancelEvent, type CancelUser } from "@/lib/cancel-emails/core";
+import { changedSince, isRealUserId, kindOf, renderCancelEmail, switchedOn, trialTooNew, userSkipReason, type CancelEvent, type CancelUser } from "@/lib/cancel-emails/core";
 import { cancelUser, claim, getConfig, handled, inSupport, patchSend, personEvents, recentCancels, stillRenewing } from "@/lib/cancel-emails/db";
 import { sendCancelEmail } from "@/lib/cancel-emails/send";
 
@@ -26,7 +26,10 @@ export const maxDuration = 300;
 /** Everything that must hold right before sending. */
 async function check(ev: CancelEvent, now: Date): Promise<{ reason: string } | { user: CancelUser }> {
   if (!isRealUserId(ev.app_user_id)) return { reason: "anonymous_id" };
-  const changed = changedSince(await personEvents(ev.app_user_id), ev.event_at);
+  const events = await personEvents(ev.app_user_id);
+  const early = kindOf(ev.period_type) === "trial" ? trialTooNew(events, ev.event_at) : null;
+  if (early) return { reason: early };
+  const changed = changedSince(events, ev.event_at);
   if (changed) return { reason: changed };
   const user = await cancelUser(ev.app_user_id);
   const reason = userSkipReason(user, now);

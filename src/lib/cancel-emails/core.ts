@@ -17,6 +17,9 @@ export const MAX_AGE_MS = 60 * MIN;
 /** Anyone who wrote to support this recently has already told us. */
 export const SUPPORT_LOOKBACK_MS = 30 * 24 * 60 * MIN;
 
+/** A trial cancelled sooner than this after it started gets no email (Dan, 2026-12-15). */
+export const MIN_TRIAL_MS = 3 * 60 * MIN;
+
 export type CancelKind = "paid" | "trial";
 
 export interface CancelEvent {
@@ -61,6 +64,16 @@ export function changedSince(events: RcEventLite[], cancelledAt: string): "came_
   }
   if (later.some((e) => ["UNCANCELLATION", "RENEWAL", "INITIAL_PURCHASE", "PRODUCT_CHANGE"].includes(e.type))) return "came_back";
   return null;
+}
+
+/** Trial cancels only: too soon after the trial started, or we can't tell when it did. */
+export function trialTooNew(events: RcEventLite[], cancelledAt: string): "cancelled_within_3h" | "no_trial_start" | null {
+  const t = Date.parse(cancelledAt);
+  const starts = events
+    .filter((e) => e.type === "INITIAL_PURCHASE" && e.period_type === "TRIAL" && Date.parse(e.event_at) <= t)
+    .map((e) => Date.parse(e.event_at));
+  if (!starts.length) return "no_trial_start";
+  return t - Math.max(...starts) < MIN_TRIAL_MS ? "cancelled_within_3h" : null;
 }
 
 export interface CancelUser {

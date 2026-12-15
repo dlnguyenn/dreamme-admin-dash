@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ageOn, changedSince, kindOf, planWords, renderCancelEmail, switchedOn, userSkipReason, type CancelConfig, type CancelEvent, type CancelUser } from "@/lib/cancel-emails/core";
+import { ageOn, changedSince, kindOf, planWords, renderCancelEmail, switchedOn, trialTooNew, userSkipReason, type CancelConfig, type CancelEvent, type CancelUser } from "@/lib/cancel-emails/core";
 import type { RcEventLite } from "@/lib/trial-emails/core";
 
 /** These reach real people on their own, so pin who gets one and what it says. */
@@ -38,6 +38,15 @@ describe("changed their mind", () => {
     expect(changedSince([rc("CANCELLATION", "2030-01-05T00:00:00Z", "CUSTOMER_SUPPORT")], AT)).toBe("refunded");
     expect(changedSince([rc("CANCELLATION", "2030-01-10T12:02:00Z", "CUSTOMER_SUPPORT")], AT)).toBe("refunded");
   });
+});
+
+describe("trials cancelled right away", () => {
+  const start = (at: string): RcEventLite => ({ ...rc("INITIAL_PURCHASE", at), period_type: "TRIAL" });
+  it("skips under 3 hours, emails from 3 hours on", () => {
+    expect(trialTooNew([start("2030-01-10T09:00:01Z")], AT)).toBe("cancelled_within_3h");
+    expect(trialTooNew([start("2030-01-10T09:00:00Z")], AT)).toBeNull();
+  });
+  it("no known start means no email", () => expect(trialTooNew([], AT)).toBe("no_trial_start"));
 });
 
 describe("who is left out", () => {
@@ -149,6 +158,12 @@ describe("sender", () => {
     expect(db.patchSend).toHaveBeenCalledWith("row1", { skip_reason: reason });
     expect(sendCancelEmail).not.toHaveBeenCalled();
   });
+  it("a trial cancelled within 3 hours is skipped; a paid cancel is not", async () => {
+    db.getConfig.mockResolvedValue({ paid_enabled: true, paid_started_at: "2030-01-01T00:00:00Z", trial_enabled: true, trial_started_at: "2030-01-01T00:00:00Z" });
+    db.recentCancels.mockResolvedValue([ev(), ev({ id: "evt2", app_user_id: ID.replace(/1$/, "2"), period_type: "TRIAL" })]);
+    db.personEvents.mockResolvedValue([{ ...rc("INITIAL_PURCHASE", "2030-01-10T11:30:00Z"), period_type: "TRIAL" }]);
+    expect((await run()).body).toMatchObject({ sent: { paid: 1, trial: 0 }, skipped: { cancelled_within_3h: 1 } });
+  });
   it("a failed send is recorded without the address and never freed for a retry", async () => {
     sendCancelEmail.mockRejectedValue(Object.assign(new Error("550 a@example.com rejected"), { code: "EENVELOPE" }));
     const r = await run();
@@ -159,6 +174,7 @@ describe("sender", () => {
   it("dry run checks both kinds but claims and sends nothing", async () => {
     db.getConfig.mockResolvedValue(off);
     db.recentCancels.mockResolvedValue([ev(), ev({ id: "evt2", app_user_id: ID.replace(/1$/, "2"), period_type: "TRIAL" })]);
+    db.personEvents.mockResolvedValue([{ ...rc("INITIAL_PURCHASE", "2030-01-08T00:00:00Z"), period_type: "TRIAL" }]);
     expect((await run("?dry=1")).body).toMatchObject({ dry: true, sent: { paid: 1, trial: 1 } });
     for (const f of [db.claim, db.patchSend, sendCancelEmail]) expect(f).not.toHaveBeenCalled();
   });
