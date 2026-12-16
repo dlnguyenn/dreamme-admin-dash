@@ -49,6 +49,7 @@ export type DashId =
   | "accessory-studio"
   | "backgrounds"
   | "integrations"
+  | "mcp-connectors"
   | "clippers"
   | "creators"
   | "creator-pipeline"
@@ -115,6 +116,8 @@ export const NAV_ITEMS: NavItem[] = [
   { id: "accessory-studio", label: "Accessory Studio", icon: "Star", status: "live", desc: "New fish accessories as lootbox-style SVGs", adminOnly: true },
   { id: "backgrounds", label: "Backgrounds", icon: "Moon", status: "live", desc: "Shop home-screen backgrounds for Sushi", adminOnly: true },
   { id: "integrations", label: "Integrations", icon: "Grid", status: "live", desc: "Connect Meta (Login with Facebook) for the Ads MCP", adminOnly: true },
+  // adminOnly: shows who is connected, by email.
+  { id: "mcp-connectors", label: "MCP connectors", icon: "Webhook", status: "live", desc: "Let Claude look things up here", adminOnly: true },
   { id: "support", label: "Support Inbox", icon: "Inbox", status: "live", desc: "help@ email + in-app feedback triage", adminOnly: true, group: "Support" },
   { id: "reviews", label: "Store Reviews", icon: "Star", status: "live", desc: "App Store + Google Play reviews that need a reply", adminOnly: true },
   // adminOnly: ad names and spend.

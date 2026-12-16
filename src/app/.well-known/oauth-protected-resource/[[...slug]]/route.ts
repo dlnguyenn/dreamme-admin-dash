@@ -6,30 +6,32 @@
  * Optional catch-all so we serve both:
  *   /.well-known/oauth-protected-resource
  *   /.well-known/oauth-protected-resource/api/mcp/image
- * — different MCP clients pick different shapes; both point at the same
- * MCP resource.
+ * — different MCP clients pick different shapes; both point at the image
+ * MCP. /.well-known/oauth-protected-resource/api/dad-mcp/mcp describes the
+ * DAD MCP.
  */
 import { NextResponse } from "next/server";
 import { originFromRequest } from "@/lib/mcp-oauth";
+import { DAD_MCP_PATH, DAD_MCP_SCOPE } from "@/lib/dad-mcp-access";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-function buildMetadata(origin: string, resourcePath: string) {
+function buildMetadata(origin: string, resourcePath: string, scope: string) {
   return {
     resource: `${origin}${resourcePath}`,
     authorization_servers: [origin],
     bearer_methods_supported: ["header"],
-    scopes_supported: ["mcp"],
+    scopes_supported: [scope],
     resource_documentation: `${origin}/`,
   };
 }
 
 export async function GET(req: Request) {
   const origin = originFromRequest(req);
-  // Always advertise the MCP image endpoint as the protected resource;
-  // we only have one.
-  const body = buildMetadata(origin, "/api/mcp/image");
+  const body = new URL(req.url).pathname.endsWith(DAD_MCP_PATH)
+    ? buildMetadata(origin, DAD_MCP_PATH, DAD_MCP_SCOPE)
+    : buildMetadata(origin, "/api/mcp/image", "mcp");
   return NextResponse.json(body, {
     headers: {
       "Cache-Control": "public, max-age=300",

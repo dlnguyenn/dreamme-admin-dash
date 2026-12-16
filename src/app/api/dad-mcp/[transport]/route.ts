@@ -3,22 +3,29 @@
  * questions from the dashboard's data. Read-only; the tools are in
  * src/lib/dad-mcp/tools.ts.
  *
- * Auth: `Authorization: Bearer <Claude key>`, the same per-machine key Claude
- * uses to sign in to the DAD (table dad_claude_keys). Revoking the key in the
- * DAD cuts this off too. Separate from /api/ads-mcp, which can change ads.
+ * Two ways in, both `Authorization: Bearer`:
+ *   1. A connection a person approved with their Google sign-in (claude.ai, Claude Code; the MCP
+ *      connectors tab). The owner's read the whole vault, a campaign
+ *      manager's only their part; see src/lib/dad-mcp-access.ts.
+ *   2. A Claude key, one per computer (table dad_claude_keys). Never reads private vault pages,
+ *      because a key says which computer is asking, not who.
+ * Revoking either stops it within 30 s. Separate from /api/ads-mcp, which can change ads.
  */
 import { createMcpHandler } from "mcp-handler";
 import { findLiveClaudeKey } from "@/lib/dad-claude-keys";
 import { hashClaudeKey, looksLikeClaudeKey } from "@/lib/dad-session";
-import { DAD_MCP_INSTRUCTIONS, DAD_TOOLS } from "@/lib/dad-mcp/tools";
+import { DAD_MCP_PATH, DAD_MCP_SCOPE, accessForToken } from "@/lib/dad-mcp-access";
+import { dadTools, instructionsFor, type DadCaller } from "@/lib/dad-mcp/tools";
+import { originFromRequest } from "@/lib/mcp-oauth";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
 
-const mcpHandler = createMcpHandler(
+/** One handler per level of access, so a tool can't be handed the wrong one mid-request. */
+const handlerFor = (caller: DadCaller) => createMcpHandler(
   (server) => {
-    for (const t of DAD_TOOLS) {
+    for (const t of dadTools(caller)) {
       server.tool(t.name, t.description, t.shape, { readOnlyHint: true, openWorldHint: false }, async (input: Record<string, unknown>) => {
         try {
           return { content: [{ type: "text" as const, text: JSON.stringify(await t.run(input)) }] };
@@ -28,35 +35,53 @@ const mcpHandler = createMcpHandler(
       });
     }
   },
-  { serverInfo: { name: "dreamme-dad", version: "1.0.0" }, instructions: DAD_MCP_INSTRUCTIONS },
+  { serverInfo: { name: "dreamme-dad", version: "1.0.0" }, instructions: instructionsFor(caller) },
   { basePath: "/api/dad-mcp", maxDuration: 120, disableSse: true, verboseLogs: false },
 );
 
-/** A good key is remembered for 30 s, as the sign-in check in src/middleware.ts does. */
-const LIVE_MS = 30_000;
-const live = new Map<string, number>();
+const handlers = { owner: handlerFor("owner"), admin: handlerFor("admin"), manager: handlerFor("manager"), key: handlerFor("key") };
 
-async function allowed(req: Request): Promise<boolean> {
-  const key = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "").trim();
-  if (!looksLikeClaudeKey(key)) return false;
-  const hash = hashClaudeKey(key);
-  if (Date.now() - (live.get(hash) ?? 0) < LIVE_MS) return true;
+/** A good token is remembered for 30 s, as the sign-in check in src/middleware.ts does. */
+const LIVE_MS = 30_000;
+const live = new Map<string, { at: number; caller: DadCaller }>();
+
+/** null = not let in. */
+async function accessFor(req: Request): Promise<{ caller: DadCaller } | null> {
+  const token = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "").trim() ?? "";
+  if (!token) return null;
+  const hash = hashClaudeKey(token);
+  const hit = live.get(hash);
+  if (hit && Date.now() - hit.at < LIVE_MS) return hit;
   live.delete(hash);
-  try {
-    if (!(await findLiveClaudeKey(key))) return false;
-  } catch {
-    return false;
+  let caller: DadCaller;
+  if (looksLikeClaudeKey(token)) {
+    if (!(await findLiveClaudeKey(token))) return null;
+    caller = "key";
+  } else {
+    const a = await accessForToken(token);
+    if (!a) return null;
+    caller = a.level;
   }
-  live.set(hash, Date.now());
-  return true;
+  if (live.size > 500) live.clear();
+  const entry = { at: Date.now(), caller };
+  live.set(hash, entry);
+  return entry;
 }
 
 async function guarded(req: Request): Promise<Response> {
-  if (await allowed(req)) return mcpHandler(req);
-  return new Response(JSON.stringify({ jsonrpc: "2.0", id: null, error: { code: -32001, message: "Unauthorized" } }), {
-    status: 401,
-    headers: { "content-type": "application/json", "WWW-Authenticate": "Bearer" },
-  });
+  let access: { caller: DadCaller } | null;
+  try {
+    access = await accessFor(req);
+  } catch {
+    // The database didn't answer. Not a 401: that would make Claude throw away a good sign-in.
+    return Response.json({ jsonrpc: "2.0", id: null, error: { code: -32000, message: "Couldn't check the sign-in, try again" } }, { status: 503 });
+  }
+  if (access) return handlers[access.caller](req);
+  const metadata = `${originFromRequest(req)}/.well-known/oauth-protected-resource${DAD_MCP_PATH}`;
+  return Response.json(
+    { jsonrpc: "2.0", id: null, error: { code: -32001, message: "Unauthorized" } },
+    { status: 401, headers: { "WWW-Authenticate": `Bearer resource_metadata="${metadata}", scope="${DAD_MCP_SCOPE}"` } },
+  );
 }
 
 export { guarded as GET, guarded as POST, guarded as DELETE };
