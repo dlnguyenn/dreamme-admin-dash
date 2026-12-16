@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { checkAdminAuth } from "@/lib/auth-ingest";
+import { checkCreatorAuth } from "@/lib/auth-ingest";
 import { creativePipelineDbConfigured } from "@/lib/creative-pipeline";
 import { listTeam, listTeamChecks, updateTeamNote } from "@/lib/creator-team-db";
 import { TEAM_SOURCES } from "@/lib/creator-team";
@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 /** Rows come from team_load.py. The page only writes Dan's note (PATCH below). */
 export async function GET(req: Request) {
-  if (!checkAdminAuth(req)) return NextResponse.json({ ok: false, error: "unauthorized" }, { status: 401 });
+  if (!checkCreatorAuth(req)) return NextResponse.json({ ok: false, error: "unauthorized" }, { status: 401 });
   if (!creativePipelineDbConfigured()) {
     return NextResponse.json({ ok: false, error: "Supabase service role not configured" }, { status: 500 });
   }
@@ -23,7 +23,7 @@ export async function GET(req: Request) {
 
 /** Dan's note on one row. Only `note`: who is waiting and every count stay the loader's. */
 export async function PATCH(req: Request) {
-  if (!checkAdminAuth(req)) return NextResponse.json({ ok: false, error: "unauthorized" }, { status: 401 });
+  if (!checkCreatorAuth(req)) return NextResponse.json({ ok: false, error: "unauthorized" }, { status: 401 });
   if (!creativePipelineDbConfigured()) {
     return NextResponse.json({ ok: false, error: "Supabase service role not configured" }, { status: 500 });
   }

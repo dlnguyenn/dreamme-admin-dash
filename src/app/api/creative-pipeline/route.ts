@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
-import { checkAdminAuth } from "@/lib/auth-ingest";
+import { checkCreatorAuth } from "@/lib/auth-ingest";
 import { creativePipelineDbConfigured, latestQueueRun, listPipelineCreators, updatePipelineCreator, type Stage } from "@/lib/creative-pipeline";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 function guard(req: Request): NextResponse | null {
-  if (!checkAdminAuth(req)) return NextResponse.json({ ok: false, error: "unauthorized" }, { status: 401 });
+  if (!checkCreatorAuth(req)) return NextResponse.json({ ok: false, error: "unauthorized" }, { status: 401 });
   if (!creativePipelineDbConfigured()) {
     return NextResponse.json({ ok: false, error: "Supabase service role not configured" }, { status: 500 });
   }

@@ -3,6 +3,7 @@
 import * as React from "react";
 import { Icons, type IconName } from "./Icons";
 import { useIsMobile } from "@/lib/useIsMobile";
+import { canSeeTab, type DadRole } from "@/lib/dad-roles";
 import {
   groupNavItems,
   groupSlug,
@@ -120,8 +121,8 @@ export const NAV_ITEMS: NavItem[] = [
   { id: "comments", label: "Ad comments", icon: "ChatLines", status: "live", desc: "Comments on our Meta ads that need a reply or hiding", adminOnly: true },
 ];
 
-export function visibleNavItems(viewAs: "admin" | "user"): NavItem[] {
-  return viewAs === "admin" ? NAV_ITEMS : NAV_ITEMS.filter((n) => !n.adminOnly);
+export function visibleNavItems(viewAs: DadRole): NavItem[] {
+  return NAV_ITEMS.filter((n) => canSeeTab(viewAs, n));
 }
 
 /** Count pill on a nav row or group heading, capped at 99+. */
@@ -324,9 +325,9 @@ export function Sidebar({
   onLogout: () => void;
   collapsed: boolean;
   setCollapsed: (v: boolean) => void;
-  role: "admin" | "user";
-  viewAs: "admin" | "user";
-  setViewAs: (v: "admin" | "user") => void;
+  role: DadRole;
+  viewAs: DadRole;
+  setViewAs: (v: DadRole) => void;
   /** optional per-tab count pills (e.g. unread support threads) */
   badges?: Partial<Record<DashId, number>>;
   /**
@@ -559,7 +560,7 @@ export function Sidebar({
               </>
             )}
             {named.map(({ group, items }) => {
-              const folded = isGroupFolded(group, open, named.length);
+              const folded = viewAs !== "manager" && isGroupFolded(group, open, named.length);
               const shown = itemsToShow(items, folded, current);
               const hiddenBadges = folded
                 ? items

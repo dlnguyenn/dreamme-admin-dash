@@ -242,7 +242,7 @@ function SubmissionRow({ s, now, stacked, acts }: { s: Submission; now: number; 
         <RawsLine s={s} raws={acts.rawsOf(s)} />
         {/* Dan's own note on the creator. Kept out of the decision panel, whose note goes to the creator. */}
         <div style={{ maxWidth: "62ch", marginTop: 2 }}>
-          <PrivateNote name={s.creator_name} note={mark?.note ?? null} onNote={(n) => acts.onMark(s.source, s.member_id, { note: n })} label={`Your notes on ${firstName(s.creator_name)}, only you see these`} placeholder="Add a note" />
+          <PrivateNote name={s.creator_name} note={mark?.note ?? null} onNote={(n) => acts.onMark(s.source, s.member_id, { note: n })} label={`Your notes on ${firstName(s.creator_name)}, creators never see these`} placeholder="Add a note" />
         </div>
         <div style={{ display: "flex", gap: 16, flexWrap: "wrap", marginTop: 2 }}>
           {s.transcript && (
@@ -293,7 +293,7 @@ export function CreatorReview({ submissions, error, now, onDecide, onTable, mark
           {q.tabled.length ? `Nothing else waiting on you: ${q.tabled.length} tabled below.` : "Nothing waiting on you."} New videos from Sideshift, Trybe and Kora show up here within the hour{loaded ? ` (last one ${shortDate(loaded)} at ${new Date(loaded).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })})` : ""}.
         </InfoWell>
       ) : (
-        <Group title="To review" hint="Oldest first. Your choice is saved here, and nobody is told until you say go in Claude." rows={q.to_review} now={now} stacked={stacked} acts={acts} />
+        <Group title="To review" hint="Oldest first. Your choice is sent to the creator within about an hour." rows={q.to_review} now={now} stacked={stacked} acts={acts} />
       )}
       <Group title="Tabled" hint={`Each one comes back to To review ${TABLE_HOURS} hours after you tabled it. You can still decide it here.`} rows={q.tabled} now={now} stacked={stacked} acts={acts} />
       <Group title="Not sent yet" hint="Decided here, not on the platform yet. Ask Claude to send your reviews; it shows you each one first. Undo works until then." rows={q.to_send} now={now} stacked={stacked} acts={acts} />

@@ -13,6 +13,7 @@ import {
   type MobileTab,
 } from "./MobileTabBar";
 import { useIsMobile } from "@/lib/useIsMobile";
+import { canSeeTab, parseRole, type DadRole } from "@/lib/dad-roles";
 import { resolveTabLink, type CreatorsView, type PipelineView } from "@/lib/creator-tabs";
 import { Overview } from "./Overview";
 import { ComingSoon } from "./ComingSoon";
@@ -73,12 +74,12 @@ export function App() {
   const isMobile = useIsMobile();
   const [hydrated, setHydrated] = React.useState(false);
   const [authed, setAuthed] = React.useState(false);
-  const [role, setRole] = React.useState<"admin" | "user">("user");
+  const [role, setRole] = React.useState<DadRole>("user");
   // Who is signed in, from /api/auth/me (null until checked or when signed out).
   const [authChecked, setAuthChecked] = React.useState(false);
   const [accountKind, setAccountKind] = React.useState<string | null>(null);
   const [googleReady, setGoogleReady] = React.useState(true);
-  const [viewAs, setViewAs] = React.useState<"admin" | "user">("user");
+  const [viewAs, setViewAs] = React.useState<DadRole>("user");
 
   const [state, setState] = React.useState<DashState>({
     items: [],
@@ -155,12 +156,12 @@ export function App() {
           | {
               ok?: boolean;
               googleConfigured?: boolean;
-              account?: { kind: string; role: "admin" | "user" };
+              account?: { kind: string; role: DadRole };
             }
           | null;
         if (cancelled) return;
         if (res.ok && body?.account) {
-          const r = body.account.role === "admin" ? "admin" : "user";
+          const r = parseRole(body.account.role);
           // A few components still read the role from sessionStorage.
           sessionStorage.setItem("dreamme.role", r);
           setRole(r);
@@ -257,12 +258,13 @@ export function App() {
     };
   }, [authed, refresh]);
 
-  // Poll the support unread, creator video and ad comment counts for the sidebar badges (admin only).
+  // Poll the support unread, creator video and ad comment counts for the sidebar badges (admins; managers get the creator count).
   React.useEffect(() => {
-    if (!authed || role !== "admin") return;
+    if (!authed || role === "user") return;
     let cancelled = false;
     const poll = async () => {
-      try {
+      // A campaign manager only has the creator tabs, so only that count.
+      if (role === "admin") try {
         const res = await fetch("/api/support/threads?countOnly=1", {
           cache: "no-store",
         });
@@ -281,7 +283,7 @@ export function App() {
         const body = (await res.json().catch(() => null)) as { ok?: boolean; toReview?: number } | null;
         if (!cancelled && body?.ok && typeof body.toReview === "number") setCreatorReview(body.toReview);
       } catch {}
-      try {
+      if (role === "admin") try {
         const res = await fetch("/api/ad-comments?countOnly=1", { cache: "no-store" });
         const body = (await res.json().catch(() => null)) as { ok?: boolean; needsYou?: number; stale?: boolean } | null;
         if (!cancelled && body?.ok && typeof body.needsYou === "number") {
@@ -359,9 +361,13 @@ export function App() {
   const currentItem =
     NAV_ITEMS.find((x) => x.id === current) ?? NAV_ITEMS[0];
 
+  const seesCreators = role === "admin" || role === "manager";
   let screen: React.ReactNode;
   if (loading) {
     screen = <LoadingScreen />;
+  } else if (!canSeeTab(role, currentItem)) {
+    // The bounce above moves them to a tab they have; never mount this one.
+    screen = <ComingSoon item={currentItem} />;
   } else if (current === "overview") {
     // Defense-in-depth: nav hides it for non-admins, but the dash id persists
     // in localStorage so re-check the role at render time.
@@ -470,17 +476,17 @@ export function App() {
   } else if (current === "errors") {
     screen = role === "admin" ? <Errors /> : <ComingSoon item={currentItem} />;
   } else if (current === "creators") {
-    screen = role === "admin"
+    screen = seesCreators
       ? <CreatorsTab initialView={viewFor("creators") as CreatorsView | null} onReviewCount={setCreatorReview} />
       : <ComingSoon item={currentItem} />;
   } else if (current === "creator-pipeline") {
-    screen = role === "admin"
+    screen = seesCreators
       ? <CreatorPipeline initialView={viewFor("creator-pipeline") as PipelineView | null} />
       : <ComingSoon item={currentItem} />;
   } else if (current === "organic-pipeline") {
     screen = role === "admin" ? <OrganicPipeline /> : <ComingSoon item={currentItem} />;
   } else if (current === "creator-performance") {
-    screen = role === "admin" ? <CreatorPerformance onNavigate={setCurrent} /> : <ComingSoon item={currentItem} />;
+    screen = seesCreators ? <CreatorPerformance onNavigate={setCurrent} /> : <ComingSoon item={currentItem} />;
   } else if (current === "comments") {
     screen = role === "admin"
       ? <AdComments onCount={setAdComments} onStale={setAdCommentsStale} onNavigate={setCurrent} />
@@ -547,9 +553,9 @@ function AppShell({
   logout: () => void;
   sidebarCollapsed: boolean;
   setSidebarCollapsed: (v: boolean) => void;
-  role: "admin" | "user";
-  viewAs: "admin" | "user";
-  setViewAs: (v: "admin" | "user") => void;
+  role: DadRole;
+  viewAs: DadRole;
+  setViewAs: (v: DadRole) => void;
   mobilePipelineMode: "after" | "before";
   setMobilePipelineMode: (v: "after" | "before") => void;
   badges?: Partial<Record<DashId, number>>;

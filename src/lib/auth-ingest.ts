@@ -1,3 +1,4 @@
+import { managerMayReach } from "./dad-roles";
 import { devBypassActive, getRequestAccount, type DadAccount } from "./dad-session";
 
 function headerToken(req: Request): string {
@@ -18,22 +19,35 @@ export function checkServerToken(req: Request): boolean {
   return false;
 }
 
+/** A signed-in account this route answers. A manager only gets the routes listed in dad-roles.ts. */
+function accountFor(req: Request): DadAccount | null {
+  const a = getRequestAccount(req);
+  if (a?.role === "manager" && !managerMayReach(new URL(req.url).pathname)) return null;
+  return a;
+}
+
 /**
  * Every DAD API route's gate: a server token, or a signed-in person or Claude
- * session (any role). The old "same origin" fallback is gone: an Origin header
+ * session (any role; managers only on their own routes). The old "same origin" fallback is gone: an Origin header
  * can be faked by anyone, so it never proved the caller was the dashboard.
  */
 export function checkIngestAuth(req: Request): boolean {
   if (checkServerToken(req)) return true;
-  if (getRequestAccount(req)) return true;
+  if (accountFor(req)) return true;
   return devBypassActive(req);
 }
 
-/** Like checkIngestAuth, but a signed-in viewer is refused. */
+/** Like checkIngestAuth, but only an admin gets in: viewers and managers are refused. */
 export function checkAdminAuth(req: Request): boolean {
   if (checkServerToken(req)) return true;
   if (getRequestAccount(req)?.role === "admin") return true;
   return devBypassActive(req);
+}
+
+/** The creator tabs' routes: admins and campaign managers, not viewers. */
+export function checkCreatorAuth(req: Request): boolean {
+  if (checkAdminAuth(req)) return true;
+  return accountFor(req)?.role === "manager";
 }
 
 /** The signed-in account for this request (null for tokens and strangers). */
