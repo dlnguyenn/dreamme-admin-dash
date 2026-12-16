@@ -17,6 +17,7 @@ import { DEFAULT_FILTER, collapseCopies, filterAds, sortAds } from "@/lib/compet
 import { buildCompetitorAdsPayload, getAdDetail, type CompetitorAdsPayload } from "@/lib/competitor-ads-tab/read";
 import { addDays, type AdView, type Top20Stats } from "@/lib/competitor-ads-tab/logic";
 import { listVaultFiles, readVaultText, searchVault, vaultAreas, vaultState } from "@/lib/vault-index";
+import { readSnapshot, searchSnapshot } from "@/lib/dad-mcp/wiki-snapshot";
 import { loadCreatorNeeds } from "@/lib/creator-needs-db";
 import { claudeRole } from "@/lib/dad-session";
 import { creatorsNeedsMeAnswer, type NeedsFilter } from "@/lib/dad-mcp/creator-needs-answer";
@@ -263,6 +264,10 @@ const vaultArea = z
   .optional()
   .describe("Only this part of the vault: 'wiki' for our own notes, or another area knowledge_list names");
 
+/** True once the first full copy has finished; asked again only until then. */
+let ready = false;
+const vaultReady = async () => (ready ||= !!(await vaultState())?.finished_at);
+
 /** The vault tools. `owner` = the owner's own connection, which reads private files too (src/lib/vault-index.ts). */
 const knowledgeTools = (owner: boolean): DadTool[] => [
   {
@@ -275,9 +280,9 @@ const knowledgeTools = (owner: boolean): DadTool[] => [
       limit: z.number().int().min(1).max(50).default(20),
     },
     run: async (input) => {
+      if (!(await vaultReady())) return searchSnapshot(String(input.query), Number(input.limit ?? 20));
       const hits = await searchVault(String(input.query), owner, (input.area as string) ?? null, Number(input.limit ?? 20));
       if (hits.length) return { hits: hits.map(({ start_at, ...h }) => ({ ...h, offset: start_at })) };
-      if (!(await vaultState())) return { hits: [], note: "The vault hasn't been copied to the dashboard yet, so nothing can be found." };
       return { hits: [], note: "Nothing matched every word. Try fewer words, or OR between them." };
     },
   },
@@ -292,6 +297,7 @@ const knowledgeTools = (owner: boolean): DadTool[] => [
     run: async (input) => {
       const path = String(input.path).replace(/^\/+/, "");
       const offset = Number(input.offset ?? 0);
+      if (!(await vaultReady())) return readSnapshot(path, offset, PAGE_MAX);
       const r = await readVaultText(path, owner, offset, PAGE_MAX);
       if (!r.ok) return { error: r.error };
       return { path, title: r.title, offset, ...(r.next !== null ? { next_offset: r.next } : {}), text: r.text };
@@ -351,7 +357,6 @@ const CREATORS: DadTool = {
     limit: z.number().int().min(1).max(200).default(60),
   },
   run: async (i) => {
-    if (claudeRole() !== "admin") throw new Error("Creators' private messages are for admin keys only.");
     return creatorsNeedsMeAnswer(await loadCreatorNeeds(), i as unknown as NeedsFilter);
   },
 };
@@ -366,7 +371,6 @@ const ORGANIC: DadTool = {
     limit: z.number().int().min(1).max(200).default(50),
   },
   run: async (i) => {
-    if (claudeRole() !== "admin") throw new Error("The Organic Pipeline is for admin keys only.");
     return organicAnswer(await listOrganicPosts(), i as OrganicFilter);
   },
 };
@@ -395,11 +399,24 @@ export function shapeOf(schema: Record<string, unknown>): Record<string, ZodType
   );
 }
 
-export const dadTools = (owner: boolean): DadTool[] => [
+/**
+ * Who is asking. "owner" and "admin" are people who connected with Google, already checked against the
+ * admin list. A "key" belongs to a computer, so it follows DAD_CLAUDE_ROLE and never reads private pages.
+ */
+export type DadCaller = "owner" | "admin" | "key";
+
+/** Vault pages, creators' messages and unposted videos: not for keys when DAD_CLAUDE_ROLE is "user". */
+const adminOnly = (caller: DadCaller, t: DadTool): DadTool => ({
+  ...t,
+  run: async (input) => {
+    if (caller === "key" && claudeRole() !== "admin") throw new Error("This lookup is for admin keys only.");
+    return t.run(input);
+  },
+});
+
+export const dadTools = (caller: DadCaller): DadTool[] => [
   ...COMPETITOR_TOOLS,
   OVERVIEW,
-  CREATORS,
-  ORGANIC,
-  ...knowledgeTools(owner),
+  ...[CREATORS, ORGANIC, ...knowledgeTools(caller === "owner")].map((t) => adminOnly(caller, t)),
   ...GROWTH_TOOLS.filter((t) => GROWTH_READ_TOOLS.includes(t.name)).map((t) => ({ name: t.name, description: t.description, shape: shapeOf(t.input_schema), run: t.run })),
 ];

@@ -277,6 +277,7 @@ function ConnectedList({ data, now, isPhone, onDisconnect }: { data: Data; now: 
           {all ? "Show fewer" : `Show all ${rows.length}`}
         </button>
       )}
+      {rows.some((r) => r.kind === "key") && <p style={{ ...body, marginTop: 16 }}>A computer key never reads private pages. The owner can, by connecting with the link.</p>}
       {!data.owner_set && <p style={{ ...warn, marginTop: 16 }}>Private pages are off for everyone until DAD_OWNER_EMAILS is set in Vercel.</p>}
     </Card>
   );
@@ -284,7 +285,7 @@ function ConnectedList({ data, now, isPhone, onDisconnect }: { data: Data; now: 
 
 function vaultLine(v: Data["vault"], now: number): { text: string; bad: boolean } {
   if (v.error !== null) return { text: "Couldn't check the vault copy. Vault searches may not work right now.", bad: true };
-  if (!v.data?.finished_at) return { text: "The vault hasn't been copied here yet, so vault searches find nothing.", bad: true };
+  if (!v.data?.finished_at) return { text: "The full vault hasn't been copied here yet. Until then Claude finds wiki pages only, without the private ones.", bad: true };
   const { files, readable, private_files, finished_at } = v.data;
   const n = (x: number) => x.toLocaleString("en-US");
   const line = `${n(files)} files, ${n(private_files)} of them private. Claude can read the text of ${n(readable)}; the rest are mostly pictures and video. Copied ${when(finished_at)}.`;

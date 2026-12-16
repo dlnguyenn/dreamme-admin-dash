@@ -38,7 +38,7 @@ export async function GET(req: Request) {
     ),
   ]);
   return NextResponse.json(
-    { ok: true, url: `${originFromRequest(req)}${DAD_MCP_PATH}`, connections, keys, vault, tools: dadTools(false).map((t) => t.name), owner_set: !!process.env.DAD_OWNER_EMAILS?.trim(), can_disconnect: person(req) },
+    { ok: true, url: `${originFromRequest(req)}${DAD_MCP_PATH}`, connections, keys, vault, tools: dadTools("key").map((t) => t.name), owner_set: !!process.env.DAD_OWNER_EMAILS?.trim(), can_disconnect: person(req) },
     noStore,
   );
 }

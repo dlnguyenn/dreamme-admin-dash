@@ -14,7 +14,7 @@ import { createMcpHandler } from "mcp-handler";
 import { findLiveClaudeKey } from "@/lib/dad-claude-keys";
 import { hashClaudeKey, looksLikeClaudeKey } from "@/lib/dad-session";
 import { DAD_MCP_PATH, DAD_MCP_SCOPE, accessForToken } from "@/lib/dad-mcp-access";
-import { DAD_MCP_INSTRUCTIONS, dadTools } from "@/lib/dad-mcp/tools";
+import { DAD_MCP_INSTRUCTIONS, dadTools, type DadCaller } from "@/lib/dad-mcp/tools";
 import { originFromRequest } from "@/lib/mcp-oauth";
 
 export const runtime = "nodejs";
@@ -22,9 +22,9 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 120;
 
 /** One handler per level of access, so a tool can't be handed the wrong one mid-request. */
-const handlerFor = (owner: boolean) => createMcpHandler(
+const handlerFor = (caller: DadCaller) => createMcpHandler(
   (server) => {
-    for (const t of dadTools(owner)) {
+    for (const t of dadTools(caller)) {
       server.tool(t.name, t.description, t.shape, { readOnlyHint: true, openWorldHint: false }, async (input: Record<string, unknown>) => {
         try {
           return { content: [{ type: "text" as const, text: JSON.stringify(await t.run(input)) }] };
@@ -38,45 +38,44 @@ const handlerFor = (owner: boolean) => createMcpHandler(
   { basePath: "/api/dad-mcp", maxDuration: 120, disableSse: true, verboseLogs: false },
 );
 
-const ownerHandler = handlerFor(true);
-const sharedHandler = handlerFor(false);
+const handlers = { owner: handlerFor("owner"), admin: handlerFor("admin"), key: handlerFor("key") };
 
 /** A good token is remembered for 30 s, as the sign-in check in src/middleware.ts does. */
 const LIVE_MS = 30_000;
-const live = new Map<string, { at: number; owner: boolean }>();
+const live = new Map<string, { at: number; caller: DadCaller }>();
 
 /** null = not let in. */
-async function accessFor(req: Request): Promise<{ owner: boolean } | null> {
+async function accessFor(req: Request): Promise<{ caller: DadCaller } | null> {
   const token = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "").trim() ?? "";
   if (!token) return null;
   const hash = hashClaudeKey(token);
   const hit = live.get(hash);
   if (hit && Date.now() - hit.at < LIVE_MS) return hit;
   live.delete(hash);
-  let owner: boolean;
+  let caller: DadCaller;
   if (looksLikeClaudeKey(token)) {
     if (!(await findLiveClaudeKey(token))) return null;
-    owner = false;
+    caller = "key";
   } else {
     const a = await accessForToken(token);
     if (!a) return null;
-    owner = a.owner;
+    caller = a.owner ? "owner" : "admin";
   }
   if (live.size > 500) live.clear();
-  const entry = { at: Date.now(), owner };
+  const entry = { at: Date.now(), caller };
   live.set(hash, entry);
   return entry;
 }
 
 async function guarded(req: Request): Promise<Response> {
-  let access: { owner: boolean } | null;
+  let access: { caller: DadCaller } | null;
   try {
     access = await accessFor(req);
   } catch {
     // The database didn't answer. Not a 401: that would make Claude throw away a good sign-in.
     return Response.json({ jsonrpc: "2.0", id: null, error: { code: -32000, message: "Couldn't check the sign-in, try again" } }, { status: 503 });
   }
-  if (access) return (access.owner ? ownerHandler : sharedHandler)(req);
+  if (access) return handlers[access.caller](req);
   const metadata = `${originFromRequest(req)}/.well-known/oauth-protected-resource${DAD_MCP_PATH}`;
   return Response.json(
     { jsonrpc: "2.0", id: null, error: { code: -32001, message: "Unauthorized" } },

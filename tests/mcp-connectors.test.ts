@@ -5,7 +5,7 @@ import { isOwnerEmail, isTrustedReturn, wantsDadMcp } from "@/lib/dad-mcp-access
 import { DIRECTORY, filterDirectory } from "@/lib/mcp-directory";
 
 describe("lookup groups", () => {
-  const names = dadTools(true).map((t) => t.name);
+  const names = dadTools("owner").map((t) => t.name);
   it("puts every lookup in exactly one group", () => {
     expect(LOOKUP_GROUPS.flatMap((g) => g.tools).sort()).toEqual([...names].sort());
   });
