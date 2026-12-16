@@ -1,10 +1,11 @@
 /**
  * Per-person sign-in for the DAD (replaces the shared team password).
  *
- * People sign in with Google. Who may sign in, and as what, comes from two
+ * People sign in with Google. Who may sign in, and as what, comes from three
  * Vercel env vars read on every request, so removing an email locks that
  * person out on the next deploy:
  *   DAD_ADMIN_EMAILS   comma-separated, full access
+ *   DAD_MANAGER_EMAILS comma-separated, UGC campaign managers: creator + content tabs
  *   DAD_VIEWER_EMAILS  comma-separated, the viewer ("user") tabs only
  *
  * Claude sessions sign in with their own key (table dad_claude_keys, one row
@@ -15,6 +16,7 @@
  * emails, secrets or allowlists live in this repo: it is public.
  */
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import type { DadRole } from "./dad-roles";
 
 export const SESSION_COOKIE = "dad_session";
 export const OAUTH_STATE_COOKIE = "dad_oauth";
@@ -27,7 +29,7 @@ export const CLAUDE_SESSION_SECONDS = 12 * 3600;
 export const LINK_TICKET_SECONDS = 120;
 export const OAUTH_STATE_SECONDS = 10 * 60;
 
-export type DadRole = "admin" | "user";
+export type { DadRole };
 
 export type GoogleSession = {
   v: 1;
@@ -156,6 +158,7 @@ export function roleForEmail(email: string, env: Env = process.env): DadRole | n
   const e = email.trim().toLowerCase();
   if (!e) return null;
   if (parseEmailList(env.DAD_ADMIN_EMAILS).includes(e)) return "admin";
+  if (parseEmailList(env.DAD_MANAGER_EMAILS).includes(e)) return "manager";
   if (parseEmailList(env.DAD_VIEWER_EMAILS).includes(e)) return "user";
   return null;
 }

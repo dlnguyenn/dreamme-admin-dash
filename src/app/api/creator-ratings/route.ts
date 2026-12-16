@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { checkAdminAuth } from "@/lib/auth-ingest";
+import { checkCreatorAuth } from "@/lib/auth-ingest";
 import { creativePipelineDbConfigured } from "@/lib/creative-pipeline";
 import { listMarks, saveMark } from "@/lib/creator-ratings-db";
 import { parseMarkPatch } from "@/lib/creator-ratings";
@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 
 /** Dan's rating and private note per creator. See src/lib/creator-ratings.ts. */
 export async function GET(req: Request) {
-  if (!checkAdminAuth(req)) return NextResponse.json({ ok: false, error: "unauthorized" }, { status: 401 });
+  if (!checkCreatorAuth(req)) return NextResponse.json({ ok: false, error: "unauthorized" }, { status: 401 });
   if (!creativePipelineDbConfigured()) return NextResponse.json({ ok: false, error: "Supabase service role not configured" }, { status: 500 });
   try {
     return NextResponse.json({ ok: true, marks: await listMarks() });
@@ -21,7 +21,7 @@ export async function GET(req: Request) {
 
 /** { source, member_id, rating?, note? }: only the keys sent are changed. */
 export async function PATCH(req: Request) {
-  if (!checkAdminAuth(req)) return NextResponse.json({ ok: false, error: "unauthorized" }, { status: 401 });
+  if (!checkCreatorAuth(req)) return NextResponse.json({ ok: false, error: "unauthorized" }, { status: 401 });
   if (!creativePipelineDbConfigured()) return NextResponse.json({ ok: false, error: "Supabase service role not configured" }, { status: 500 });
   try {
     const b = (await req.json()) as Record<string, unknown>;

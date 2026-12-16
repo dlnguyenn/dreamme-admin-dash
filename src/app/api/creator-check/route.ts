@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { checkAdminAuth } from "@/lib/auth-ingest";
+import { checkCreatorAuth } from "@/lib/auth-ingest";
 import { creativePipelineDbConfigured } from "@/lib/creative-pipeline";
 import { CheckRefused, checkState, requestCheck, type CheckState } from "@/lib/creator-check-db";
 
@@ -7,7 +7,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 async function answer(req: Request, run: () => Promise<CheckState>) {
-  if (!checkAdminAuth(req)) return NextResponse.json({ ok: false, error: "unauthorized" }, { status: 401 });
+  if (!checkCreatorAuth(req)) return NextResponse.json({ ok: false, error: "unauthorized" }, { status: 401 });
   if (!creativePipelineDbConfigured()) return NextResponse.json({ ok: false, error: "Supabase service role not configured" }, { status: 500 });
   try {
     return NextResponse.json({ ok: true, ...(await run()) });

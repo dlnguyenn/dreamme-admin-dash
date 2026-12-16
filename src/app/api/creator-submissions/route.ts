@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { checkAdminAuth } from "@/lib/auth-ingest";
+import { checkCreatorAuth } from "@/lib/auth-ingest";
 import { creativePipelineDbConfigured } from "@/lib/creative-pipeline";
 import { DecisionRefused, countToReview, decide, listSubmissions, table } from "@/lib/creator-review-db";
 import { type Decision } from "@/lib/creator-review";
@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 
 /** Rows come from team_load.py. See src/lib/creator-review.ts for how a decision reaches the platform. `?countOnly=1` is the sidebar badge. */
 export async function GET(req: Request) {
-  if (!checkAdminAuth(req)) return NextResponse.json({ ok: false, error: "unauthorized" }, { status: 401 });
+  if (!checkCreatorAuth(req)) return NextResponse.json({ ok: false, error: "unauthorized" }, { status: 401 });
   if (!creativePipelineDbConfigured()) {
     return NextResponse.json({ ok: false, error: "Supabase service role not configured" }, { status: 500 });
   }
@@ -29,7 +29,7 @@ export async function GET(req: Request) {
  * With `tabled` (true or false) instead, tables the video for 24 hours or brings it back; the decision is untouched.
  */
 export async function PATCH(req: Request) {
-  if (!checkAdminAuth(req)) return NextResponse.json({ ok: false, error: "unauthorized" }, { status: 401 });
+  if (!checkCreatorAuth(req)) return NextResponse.json({ ok: false, error: "unauthorized" }, { status: 401 });
   if (!creativePipelineDbConfigured()) {
     return NextResponse.json({ ok: false, error: "Supabase service role not configured" }, { status: 500 });
   }
