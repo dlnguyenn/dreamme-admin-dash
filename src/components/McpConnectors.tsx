@@ -62,6 +62,8 @@ const MIN = 60_000;
 const DAY = 86_400_000;
 /** The vault is copied on every change and again each Monday, so over 8 days means a copy failed. */
 const STALE_MS = 8 * DAY;
+/** Connections listed before "Show all", so the card stays level with the one beside it. */
+const SHOWN = 5;
 
 const ago = (iso: string | null, now: number) => {
   if (!iso) return "not used yet";
@@ -230,6 +232,7 @@ function Connect({ url, isPhone }: { url: string; isPhone: boolean }) {
 }
 
 function ConnectedList({ data, now, isPhone, onDisconnect }: { data: Data; now: number; isPhone: boolean; onDisconnect: (c: Connected) => void }) {
+  const [all, setAll] = React.useState(false);
   const rows: Connected[] = [
     ...(data.connections.data ?? []).map((c) => ({
       kind: "app" as const,
@@ -249,7 +252,7 @@ function ConnectedList({ data, now, isPhone, onDisconnect }: { data: Data; now: 
       {failed && <p style={{ ...warn, marginBottom: 12 }}>Some connections couldn&apos;t be loaded, so this list may be short.</p>}
       {!rows.length && !failed && <p style={body}>Nothing is connected yet. Copy the link to add Claude.</p>}
       <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: 16 }}>
-        {rows.map((r) => (
+        {(all ? rows : rows.slice(0, SHOWN)).map((r) => (
           <li key={`${r.kind}-${r.id}`} style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={body}>
@@ -269,6 +272,11 @@ function ConnectedList({ data, now, isPhone, onDisconnect }: { data: Data; now: 
           </li>
         ))}
       </ul>
+      {rows.length > SHOWN && (
+        <button type="button" style={{ ...textButton, marginTop: 16, minHeight: 24 }} onClick={() => setAll(!all)}>
+          {all ? "Show fewer" : `Show all ${rows.length}`}
+        </button>
+      )}
       {!data.owner_set && <p style={{ ...warn, marginTop: 16 }}>Private pages are off for everyone until DAD_OWNER_EMAILS is set in Vercel.</p>}
     </Card>
   );
