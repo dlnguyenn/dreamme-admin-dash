@@ -4,6 +4,7 @@ import * as React from "react";
 import { Icons } from "./Icons";
 import { Sheet } from "./Sheet";
 import { NAV_ITEMS, visibleNavItems, type DashId, type NavItem } from "./Shell";
+import type { DadRole } from "@/lib/dad-roles";
 import {
   groupNavItems,
   groupSlug,
@@ -246,9 +247,9 @@ export function MoreSheet({
   onClose: () => void;
   current: DashId;
   onNavigate: (id: DashId) => void;
-  role: "admin" | "user";
-  viewAs: "admin" | "user";
-  setViewAs: (v: "admin" | "user") => void;
+  role: DadRole;
+  viewAs: DadRole;
+  setViewAs: (v: DadRole) => void;
   onLogout: () => void;
   /** ids that already have a bottom-bar slot (e.g. support for admins) */
   excludeIds?: DashId[];
@@ -296,7 +297,7 @@ export function MoreSheet({
         }}
       >
         {groups.map(({ group, items }) => {
-          const folded = isGroupFolded(group, openGroups, groupCount);
+          const folded = viewAs !== "manager" && isGroupFolded(group, openGroups, groupCount);
           const listId = `more-group-${groupSlug(group)}`;
           return (
             <React.Fragment key={group || "_"}>

@@ -17,7 +17,7 @@ export function RatingSelect({ name, rating, onRate }: { name: string; rating: n
       value={rating ?? ""}
       onChange={(e) => onRate(e.target.value ? Number(e.target.value) : null)}
       aria-label={`Your rating out of 10 for ${name}`}
-      title="Your rating. Only you see it."
+      title="Your rating. Creators never see it."
       style={{
         font: "650 13px var(--font-ui)", fontVariantNumeric: "tabular-nums", borderRadius: 10, padding: "4px 8px", cursor: "pointer", flex: "none",
         background: rating ? "var(--accent-soft)" : "var(--surface)", color: rating ? "var(--accent-text)" : "var(--ink-3)",

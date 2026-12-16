@@ -5,14 +5,14 @@
  * PATCH — { platform, handle, status?, notes?, dm_message? } updates outreach status / notes / drafted DM.
  */
 import { NextResponse } from "next/server";
-import { checkAdminAuth } from "@/lib/auth-ingest";
+import { checkCreatorAuth } from "@/lib/auth-ingest";
 import { creatorLeadsDbConfigured, listCreatorLeads, updateCreatorLead } from "@/lib/creator-leads";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 function guard(req: Request): NextResponse | null {
-  if (!checkAdminAuth(req)) return NextResponse.json({ ok: false, error: "unauthorized" }, { status: 401 });
+  if (!checkCreatorAuth(req)) return NextResponse.json({ ok: false, error: "unauthorized" }, { status: 401 });
   if (!creatorLeadsDbConfigured()) {
     return NextResponse.json({ ok: false, error: "Supabase service role not configured" }, { status: 500 });
   }
