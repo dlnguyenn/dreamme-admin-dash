@@ -469,7 +469,7 @@ export function App() {
       ? <Integrations />
       : <ComingSoon item={currentItem} />;
   } else if (current === "mcp-connectors") {
-    screen = role === "admin" ? <McpConnectors onNavigate={setCurrent} /> : <ComingSoon item={currentItem} />;
+    screen = role === "admin" || role === "manager" ? <McpConnectors role={role} onNavigate={setCurrent} /> : <ComingSoon item={currentItem} />;
   } else if (current === "clippers") {
     // Defense-in-depth: nav hides it for non-admins, but the dash id can
     // persist in localStorage so re-check role at render.

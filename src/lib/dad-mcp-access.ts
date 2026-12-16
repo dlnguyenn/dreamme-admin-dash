@@ -3,10 +3,14 @@
  * People connect an app by approving it while signed in with Google (/api/oauth/dad-consent). The
  * allowlist is checked again on every call, so removing an email cuts its connections off too.
  *
+ * Admins and campaign managers can connect. The role is looked up on every call too, and decides the
+ * lookups: a manager gets src/lib/dad-mcp/manager-tools.ts and nothing else.
+ *
  * Private vault pages are for the owner only: DAD_OWNER_EMAILS (Vercel env, comma-separated). With it
  * unset, nobody reads them. Emails never go in this repo: it is public.
  */
 import { createHash, randomBytes } from "node:crypto";
+import { mayConnectClaude, type DadRole } from "@/lib/dad-roles";
 import { parseEmailList, roleForEmail } from "@/lib/dad-session";
 import { SUPABASE_URL } from "@/lib/supabase";
 
@@ -103,32 +107,44 @@ export async function refreshConnection(refreshToken: string, clientId: string):
     `dad_mcp_connections?refresh_hash=eq.${sha(refreshToken)}&client_id=eq.${encodeURIComponent(clientId)}&revoked_at=is.null&refresh_expires_at=gt.${encodeURIComponent(iso(0))}&select=account_email`,
     { method: "PATCH", body: JSON.stringify(cols) },
   );
-  return rows[0] && roleForEmail(rows[0].account_email) === "admin" ? tokens : null;
+  return rows[0] && mayConnectClaude(roleForEmail(rows[0].account_email)) ? tokens : null;
 }
 
-/** What this access token may do, or null if it isn't a live connection of someone still on the admin list. */
-export async function accessForToken(token: string): Promise<{ id: string; owner: boolean } | null> {
+/** How much a person's connection reads. */
+export type ConnectionLevel = "owner" | "admin" | "manager";
+export function levelFor(email: string, env: Env = process.env): ConnectionLevel | null {
+  const role: DadRole | null = roleForEmail(email, env);
+  if (!mayConnectClaude(role)) return null;
+  return role === "admin" && isOwnerEmail(email, env) ? "owner" : role;
+}
+
+/** What this access token may do, or null if it isn't a live connection of someone still allowed to connect. */
+export async function accessForToken(token: string): Promise<{ id: string; level: ConnectionLevel } | null> {
   if (!token.startsWith("dadmcp_")) return null;
   const rows = await rest<{ id: string; account_email: string; last_used_at: string | null }[]>(
     `dad_mcp_connections?access_hash=eq.${sha(token)}&revoked_at=is.null&access_expires_at=gt.${encodeURIComponent(iso(0))}&select=id,account_email,last_used_at`,
   );
   const row = rows[0];
-  if (!row || roleForEmail(row.account_email) !== "admin") return null;
+  const level = row ? levelFor(row.account_email) : null;
+  if (!row || !level) return null;
   if (!row.last_used_at || Date.now() - Date.parse(row.last_used_at) > 60_000) {
     await rest(`dad_mcp_connections?id=eq.${row.id}&select=id`, { method: "PATCH", body: JSON.stringify({ last_used_at: iso(0) }) }).catch(() => {});
   }
-  return { id: row.id, owner: isOwnerEmail(row.account_email) };
+  return { id: row.id, level };
 }
 
-export async function listConnections(): Promise<ConnectionRow[]> {
+/** Narrows a read or a disconnect to one person's own connections. */
+const only = (email?: string) => (email === undefined ? "" : `&account_email=eq.${encodeURIComponent(email.toLowerCase())}`);
+
+export async function listConnections(email?: string): Promise<ConnectionRow[]> {
   return rest<ConnectionRow[]>(
-    `dad_mcp_connections?select=${COLS}&revoked_at=is.null&refresh_expires_at=gt.${encodeURIComponent(iso(0))}&order=created_at.desc`,
+    `dad_mcp_connections?select=${COLS}&revoked_at=is.null&refresh_expires_at=gt.${encodeURIComponent(iso(0))}${only(email)}&order=created_at.desc`,
   );
 }
 
-export async function revokeConnection(id: string): Promise<boolean> {
+export async function revokeConnection(id: string, email?: string): Promise<boolean> {
   if (!/^[0-9a-f-]{36}$/i.test(id)) return false;
-  const rows = await rest<{ id: string }[]>(`dad_mcp_connections?id=eq.${id}&revoked_at=is.null&select=id`, {
+  const rows = await rest<{ id: string }[]>(`dad_mcp_connections?id=eq.${id}&revoked_at=is.null${only(email)}&select=id`, {
     method: "PATCH",
     body: JSON.stringify({ revoked_at: iso(0) }),
   });

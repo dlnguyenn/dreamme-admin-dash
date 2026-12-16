@@ -5,7 +5,8 @@
  *
  * Two ways in, both `Authorization: Bearer`:
  *   1. A connection a person approved with their Google sign-in (claude.ai, Claude Code; the MCP
- *      connectors tab). The owner's connections read the whole vault; see src/lib/dad-mcp-access.ts.
+ *      connectors tab). The owner's read the whole vault, a campaign
+ *      manager's only their part; see src/lib/dad-mcp-access.ts.
  *   2. A Claude key, one per computer (table dad_claude_keys). Never reads private vault pages,
  *      because a key says which computer is asking, not who.
  * Revoking either stops it within 30 s. Separate from /api/ads-mcp, which can change ads.
@@ -14,7 +15,7 @@ import { createMcpHandler } from "mcp-handler";
 import { findLiveClaudeKey } from "@/lib/dad-claude-keys";
 import { hashClaudeKey, looksLikeClaudeKey } from "@/lib/dad-session";
 import { DAD_MCP_PATH, DAD_MCP_SCOPE, accessForToken } from "@/lib/dad-mcp-access";
-import { DAD_MCP_INSTRUCTIONS, dadTools, type DadCaller } from "@/lib/dad-mcp/tools";
+import { dadTools, instructionsFor, type DadCaller } from "@/lib/dad-mcp/tools";
 import { originFromRequest } from "@/lib/mcp-oauth";
 
 export const runtime = "nodejs";
@@ -34,11 +35,11 @@ const handlerFor = (caller: DadCaller) => createMcpHandler(
       });
     }
   },
-  { serverInfo: { name: "dreamme-dad", version: "1.0.0" }, instructions: DAD_MCP_INSTRUCTIONS },
+  { serverInfo: { name: "dreamme-dad", version: "1.0.0" }, instructions: instructionsFor(caller) },
   { basePath: "/api/dad-mcp", maxDuration: 120, disableSse: true, verboseLogs: false },
 );
 
-const handlers = { owner: handlerFor("owner"), admin: handlerFor("admin"), key: handlerFor("key") };
+const handlers = { owner: handlerFor("owner"), admin: handlerFor("admin"), manager: handlerFor("manager"), key: handlerFor("key") };
 
 /** A good token is remembered for 30 s, as the sign-in check in src/middleware.ts does. */
 const LIVE_MS = 30_000;
@@ -59,7 +60,7 @@ async function accessFor(req: Request): Promise<{ caller: DadCaller } | null> {
   } else {
     const a = await accessForToken(token);
     if (!a) return null;
-    caller = a.owner ? "owner" : "admin";
+    caller = a.level;
   }
   if (live.size > 500) live.clear();
   const entry = { at: Date.now(), caller };

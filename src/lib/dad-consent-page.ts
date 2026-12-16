@@ -1,5 +1,13 @@
+import type { ConnectionLevel } from "@/lib/dad-mcp-access";
+
 /** The standalone pages behind /api/oauth/dad-consent. Plain HTML: no scripts, no outside files. */
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+
+const READS: Record<ConnectionLevel, { dashboard: string; vault: string }> = {
+  owner: { dashboard: "Our numbers, ads, competitors and creators", vault: "Everything, your private pages included" },
+  admin: { dashboard: "Our numbers, ads, competitors and creators", vault: "Everything except Dan's private pages" },
+  manager: { dashboard: "Creators, competitors and our ads one by one. No company totals", vault: "Our guides to hooks, scripts, copy and ad rules" },
+};
 
 const shell = (title: string, body: string) => `<!doctype html>
 <html lang="en">
@@ -29,7 +37,7 @@ const shell = (title: string, body: string) => `<!doctype html>
 <body><main>${body}</main></body>
 </html>`;
 
-export function consentPage(p: { action: string; id: string; app: string; returnsTo: string; email: string; owner: boolean; switchHref: string }): string {
+export function consentPage(p: { action: string; id: string; app: string; returnsTo: string; email: string; level: ConnectionLevel; switchHref: string }): string {
   const local = !/^claude\.(ai|com)$/.test(p.returnsTo);
   return shell(
     "Connect Claude to the DAD",
@@ -38,8 +46,8 @@ export function consentPage(p: { action: string; id: string; app: string; return
 <dl>
   <div><dt>App</dt><dd>${esc(p.app)}, returning to ${local ? `this computer (${esc(p.returnsTo)})` : esc(p.returnsTo)}</dd></div>
   <div><dt>Signed in as</dt><dd>${esc(p.email)}<br><a href="${esc(p.switchHref)}">Use another account</a></dd></div>
-  <div><dt>Dashboard</dt><dd>Our numbers, ads, competitors and creators</dd></div>
-  <div><dt>Vault</dt><dd>${p.owner ? "Everything, your private pages included" : "Everything except Dan's private pages"}</dd></div>
+  <div><dt>Dashboard</dt><dd>${READS[p.level].dashboard}</dd></div>
+  <div><dt>Vault</dt><dd>${READS[p.level].vault}</dd></div>
 </dl>
 <form method="post" action="${esc(p.action)}">
   <input type="hidden" name="id" value="${esc(p.id)}">

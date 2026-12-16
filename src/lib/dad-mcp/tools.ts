@@ -16,8 +16,10 @@ import { resultPhrase } from "@/lib/competitor-ads-tab/format-results";
 import { DEFAULT_FILTER, collapseCopies, filterAds, sortAds } from "@/lib/competitor-ads-tab/filters";
 import { buildCompetitorAdsPayload, getAdDetail, type CompetitorAdsPayload } from "@/lib/competitor-ads-tab/read";
 import { addDays, type AdView, type Top20Stats } from "@/lib/competitor-ads-tab/logic";
-import { listVaultFiles, readVaultText, searchVault, vaultAreas, vaultState } from "@/lib/vault-index";
+import { listVaultFiles, readVaultText, searchVault, vaultAreas, vaultState, type VaultReader } from "@/lib/vault-index";
+import { MANAGER_INSTRUCTIONS, managerTools } from "@/lib/dad-mcp/manager-tools";
 import { readSnapshot, searchSnapshot } from "@/lib/dad-mcp/wiki-snapshot";
+import type { ConnectionLevel } from "@/lib/dad-mcp-access";
 import { loadCreatorNeeds } from "@/lib/creator-needs-db";
 import { claudeRole } from "@/lib/dad-session";
 import { creatorsNeedsMeAnswer, type NeedsFilter } from "@/lib/dad-mcp/creator-needs-answer";
@@ -268,8 +270,10 @@ const vaultArea = z
 let ready = false;
 const vaultReady = async () => (ready ||= !!(await vaultState())?.finished_at);
 
-/** The vault tools. `owner` = the owner's own connection, which reads private files too (src/lib/vault-index.ts). */
-const knowledgeTools = (owner: boolean): DadTool[] => [
+const NOT_YET = "The vault hasn't been copied here yet, so there is nothing to read.";
+
+/** The vault tools. `reader` decides which files and which version of each (src/lib/vault-index.ts). */
+const knowledgeTools = (reader: VaultReader): DadTool[] => [
   {
     name: "knowledge_search",
     description:
@@ -280,8 +284,8 @@ const knowledgeTools = (owner: boolean): DadTool[] => [
       limit: z.number().int().min(1).max(50).default(20),
     },
     run: async (input) => {
-      if (!(await vaultReady())) return searchSnapshot(String(input.query), Number(input.limit ?? 20));
-      const hits = await searchVault(String(input.query), owner, (input.area as string) ?? null, Number(input.limit ?? 20));
+      if (!(await vaultReady())) return reader === "manager" ? { hits: [], note: NOT_YET } : searchSnapshot(String(input.query), Number(input.limit ?? 20));
+      const hits = await searchVault(String(input.query), reader, (input.area as string) ?? null, Number(input.limit ?? 20));
       if (hits.length) return { hits: hits.map(({ start_at, ...h }) => ({ ...h, offset: start_at })) };
       return { hits: [], note: "Nothing matched every word. Try fewer words, or OR between them." };
     },
@@ -297,8 +301,8 @@ const knowledgeTools = (owner: boolean): DadTool[] => [
     run: async (input) => {
       const path = String(input.path).replace(/^\/+/, "");
       const offset = Number(input.offset ?? 0);
-      if (!(await vaultReady())) return readSnapshot(path, offset, PAGE_MAX);
-      const r = await readVaultText(path, owner, offset, PAGE_MAX);
+      if (!(await vaultReady())) return reader === "manager" ? { error: NOT_YET } : readSnapshot(path, offset, PAGE_MAX);
+      const r = await readVaultText(path, reader, offset, PAGE_MAX);
       if (!r.ok) return { error: r.error };
       return { path, title: r.title, offset, ...(r.next !== null ? { next_offset: r.next } : {}), text: r.text };
     },
@@ -313,14 +317,14 @@ const knowledgeTools = (owner: boolean): DadTool[] => [
     },
     run: async (input) => {
       if (input.folder) {
-        const { files, next } = await listVaultFiles(String(input.folder), owner, Number(input.offset ?? 0));
+        const { files, next } = await listVaultFiles(String(input.folder), reader, Number(input.offset ?? 0));
         return { files, ...(next !== null ? { next_offset: next } : {}) };
       }
-      const [areas, state] = await Promise.all([vaultAreas(owner), vaultState()]);
+      const [areas, state] = await Promise.all([vaultAreas(reader), vaultState()]);
       return {
-        areas: areas.map(({ private_files, ...a }) => (owner ? { ...a, private_files } : a)),
+        areas: areas.map(({ private_files, ...a }) => (reader === "owner" ? { ...a, private_files } : a)),
         updated: state?.finished_at ?? null,
-        ...(owner ? {} : { note: "Private files are left out of this connection." }),
+        ...(reader === "owner" ? {} : { note: "Private files are left out of this connection." }),
       };
     },
   },
@@ -400,10 +404,10 @@ export function shapeOf(schema: Record<string, unknown>): Record<string, ZodType
 }
 
 /**
- * Who is asking. "owner" and "admin" are people who connected with Google, already checked against the
- * admin list. A "key" belongs to a computer, so it follows DAD_CLAUDE_ROLE and never reads private pages.
+ * Who is asking. "owner", "admin" and "manager" are people who connected with Google; their role
+ * was just looked up. A "key" belongs to a computer, so it follows DAD_CLAUDE_ROLE and never reads private pages.
  */
-export type DadCaller = "owner" | "admin" | "key";
+export type DadCaller = ConnectionLevel | "key";
 
 /** Vault pages, creators' messages and unposted videos: not for keys when DAD_CLAUDE_ROLE is "user". */
 const adminOnly = (caller: DadCaller, t: DadTool): DadTool => ({
@@ -414,9 +418,15 @@ const adminOnly = (caller: DadCaller, t: DadTool): DadTool => ({
   },
 });
 
-export const dadTools = (caller: DadCaller): DadTool[] => [
+const readerFor = (caller: DadCaller): VaultReader => (caller === "owner" || caller === "manager" ? caller : "team");
+
+export const instructionsFor = (caller: DadCaller) => (caller === "manager" ? MANAGER_INSTRUCTIONS : DAD_MCP_INSTRUCTIONS);
+
+export const dadTools = (caller: DadCaller): DadTool[] => (caller === "manager" ? managerTools(allTools(caller)) : allTools(caller));
+
+const allTools = (caller: DadCaller): DadTool[] => [
   ...COMPETITOR_TOOLS,
   OVERVIEW,
-  ...[CREATORS, ORGANIC, ...knowledgeTools(caller === "owner")].map((t) => adminOnly(caller, t)),
+  ...[CREATORS, ORGANIC, ...knowledgeTools(readerFor(caller))].map((t) => adminOnly(caller, t)),
   ...GROWTH_TOOLS.filter((t) => GROWTH_READ_TOOLS.includes(t.name)).map((t) => ({ name: t.name, description: t.description, shape: shapeOf(t.input_schema), run: t.run })),
 ];

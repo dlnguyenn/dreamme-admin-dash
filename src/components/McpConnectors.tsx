@@ -7,12 +7,14 @@
  */
 
 import * as React from "react";
-import { PageHeader, type DashId } from "./Shell";
+import { NAV_ITEMS, PageHeader, type DashId } from "./Shell";
 import { Icons } from "./Icons";
 import { Card, ErrorBanner, FilterPill, Segmented, thStyle } from "./porcelain";
 import { Button } from "./ui";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { useIsMobile } from "@/lib/useIsMobile";
+import type { ConnectionLevel } from "@/lib/dad-mcp-access";
+import { canSeeTab, type DadRole } from "@/lib/dad-roles";
 import { lookupGroups } from "@/lib/dad-mcp/groups";
 import { ACCESS_LABEL, DIRECTORY, WHERE_LABEL, filterDirectory, type Access, type DirectoryRow } from "@/lib/mcp-directory";
 
@@ -22,8 +24,7 @@ interface AppRow {
   client_name: string | null;
   created_at: string;
   last_used_at: string | null;
-  allowed: boolean;
-  whole_vault: boolean;
+  level: ConnectionLevel | null;
 }
 interface KeyRow {
   id: string;
@@ -44,6 +45,8 @@ interface Data {
   keys: Part<KeyRow[]>;
   vault: Part<Vault | null>;
   tools: string[];
+  /** The person looking is a campaign manager: only their own connections, and a smaller set of lookups. */
+  manager: boolean;
   owner_set: boolean;
   can_disconnect: boolean;
 }
@@ -65,6 +68,12 @@ const STALE_MS = 8 * DAY;
 /** Connections listed before "Show all", so the card stays level with the one beside it. */
 const SHOWN = 5;
 
+const READS: Record<ConnectionLevel, string> = {
+  owner: "The whole vault",
+  admin: "Vault without private pages",
+  manager: "Creators, competitors, ads and our guides",
+};
+
 const ago = (iso: string | null, now: number) => {
   if (!iso) return "not used yet";
   const ms = now - Date.parse(iso);
@@ -84,7 +93,7 @@ const td: React.CSSProperties = { padding: "11px 16px", font: "400 14px/1.45 var
 const mono = "13px/1.5 ui-monospace, SFMono-Regular, Consolas, monospace";
 const textButton: React.CSSProperties = { border: 0, background: "none", padding: 0, font: "600 14px/1.45 var(--font-ui)", color: "var(--link)", cursor: "pointer", textAlign: "left" };
 
-export function McpConnectors({ onNavigate }: { onNavigate: (id: DashId) => void }) {
+export function McpConnectors({ role, onNavigate }: { role: DadRole; onNavigate: (id: DashId) => void }) {
   const isPhone = useIsMobile(760);
   const [data, setData] = React.useState<Data | null>(null);
   const [error, setError] = React.useState<string | null>(null);
@@ -132,7 +141,7 @@ export function McpConnectors({ onNavigate }: { onNavigate: (id: DashId) => void
 
   return (
     <div>
-      <PageHeader title="MCP connectors" subtitle="Let Claude look things up in the DAD and the vault" />
+      <PageHeader title="MCP connectors" subtitle={role === "manager" ? "Let Claude look up creators, competitors, ads and our guides" : "Let Claude look things up in the DAD and the vault"} />
       {error && <ErrorBanner>{error}</ErrorBanner>}
       {!data && !error && <p style={{ ...body, padding: "24px 2px" }}>Loading…</p>}
       {data && (
@@ -142,14 +151,14 @@ export function McpConnectors({ onNavigate }: { onNavigate: (id: DashId) => void
         </div>
       )}
       {data && <Lookups data={data} now={now} isPhone={isPhone} />}
-      <Directory isPhone={isPhone} onNavigate={onNavigate} />
+      <Directory isPhone={isPhone} role={role} onNavigate={onNavigate} />
       {leaving && (
         <ConfirmDialog
           title={`Disconnect ${leaving.name}?`}
           message={
             leaving.kind === "key"
               ? "Claude on that computer stops reading the DAD within 30 seconds. To undo it, that computer needs a new key."
-              : `It stops reading the DAD and the vault within 30 seconds. ${leaving.who} can connect it again from Claude.`
+              : `It stops reading the DAD within 30 seconds. ${role === "manager" ? "You" : leaving.who} can connect it again from Claude.`
           }
           confirmLabel="Disconnect"
           busyLabel="Disconnecting…"
@@ -239,8 +248,8 @@ function ConnectedList({ data, now, isPhone, onDisconnect }: { data: Data; now: 
       id: c.id,
       name: c.client_name || "Claude",
       who: c.account_email,
-      reads: !c.allowed ? "No access: not an admin any more" : c.whole_vault ? "The whole vault" : "Vault without private pages",
-      blocked: !c.allowed,
+      reads: c.level ? READS[c.level] : "No access: this account was taken off the list",
+      blocked: !c.level,
       used: c.last_used_at,
     })),
     ...(data.keys.data ?? []).map((k) => ({ kind: "key" as const, id: k.id, name: k.label, who: "Computer key", reads: "Vault without private pages", blocked: false, used: k.last_used_at })),
@@ -259,8 +268,12 @@ function ConnectedList({ data, now, isPhone, onDisconnect }: { data: Data; now: 
                 <span style={{ ...strong, marginRight: 8 }}>{r.name}</span> {ago(r.used, now)}
               </div>
               <div style={r.blocked ? warn : body}>
-                {r.who}
-                {isPhone ? <br /> : ". "}
+                {!data.manager && (
+                  <>
+                    {r.who}
+                    {isPhone ? <br /> : ". "}
+                  </>
+                )}
                 {r.reads}
               </div>
             </div>
@@ -283,23 +296,25 @@ function ConnectedList({ data, now, isPhone, onDisconnect }: { data: Data; now: 
   );
 }
 
-function vaultLine(v: Data["vault"], now: number): { text: string; bad: boolean } {
+function vaultLine(v: Data["vault"], now: number, manager: boolean): { text: string; bad: boolean } {
   if (v.error !== null) return { text: "Couldn't check the vault copy. Vault searches may not work right now.", bad: true };
+  if (manager && !v.data?.finished_at) return { text: "Our guides haven't been copied here yet, so Claude can't read them. Everything else works.", bad: true };
   if (!v.data?.finished_at) return { text: "The full vault hasn't been copied here yet. Until then Claude finds wiki pages only, without the private ones.", bad: true };
   const { files, readable, private_files, finished_at } = v.data;
   const n = (x: number) => x.toLocaleString("en-US");
+  if (manager) return { text: `${n(files)} guides from the vault, copied ${when(finished_at)}. Confidential parts are cut, and Claude says where.`, bad: false };
   const line = `${n(files)} files, ${n(private_files)} of them private. Claude can read the text of ${n(readable)}; the rest are mostly pictures and video. Copied ${when(finished_at)}.`;
   return now - Date.parse(finished_at) > STALE_MS ? { text: `${line} That is over a week old, so a copy may have failed.`, bad: true } : { text: line, bad: false };
 }
 
 function Lookups({ data, now, isPhone }: { data: Data; now: number; isPhone: boolean }) {
-  const vault = vaultLine(data.vault, now);
+  const vault = vaultLine(data.vault, now, data.manager);
   return (
     <section style={{ marginTop: 32 }}>
       <h2 style={{ ...heading, marginBottom: 12 }}>What Claude can look up</h2>
       <Card pad="20px">
         <div style={{ display: "grid", gridTemplateColumns: isPhone ? "minmax(0, 1fr)" : "repeat(3, minmax(0, 1fr))", gap: "24px 32px" }}>
-          {lookupGroups(data.tools).map((g) => (
+          {lookupGroups(data.tools, data.manager).map((g) => (
             <div key={g.title}>
               <h3 style={{ ...strong, margin: "0 0 2px" }}>{g.title}</h3>
               <p style={body}>{g.covers}</p>
@@ -315,12 +330,13 @@ function Lookups({ data, now, isPhone }: { data: Data; now: number; isPhone: boo
 
 const FILTERS: (Access | "all")[] = ["all", "read", "change", "act"];
 
-function Directory({ isPhone, onNavigate }: { isPhone: boolean; onNavigate: (id: DashId) => void }) {
+function Directory({ isPhone, role, onNavigate }: { isPhone: boolean; role: DadRole; onNavigate: (id: DashId) => void }) {
   const [q, setQ] = React.useState("");
   const [access, setAccess] = React.useState<Access | "all">("all");
   const rows = filterDirectory(DIRECTORY, q, access);
+  const opens = (tab: DashId) => NAV_ITEMS.some((d) => d.id === tab && canSeeTab(role, d));
   const name = (r: DirectoryRow) =>
-    r.tab ? (
+    r.tab && opens(r.tab) ? (
       <button type="button" onClick={() => onNavigate(r.tab!)} style={textButton}>
         {r.name}
       </button>

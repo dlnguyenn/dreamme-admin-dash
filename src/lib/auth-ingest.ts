@@ -50,6 +50,12 @@ export function checkCreatorAuth(req: Request): boolean {
   return accountFor(req)?.role === "manager";
 }
 
+/** The MCP connectors tab: admins and campaign managers. The route shows a manager only what is theirs. */
+export function checkConnectAuth(req: Request): boolean {
+  if (checkAdminAuth(req)) return true;
+  return accountFor(req)?.role === "manager";
+}
+
 /** The signed-in account for this request (null for tokens and strangers). */
 export function requestAccount(req: Request): DadAccount | null {
   const a = getRequestAccount(req);

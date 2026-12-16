@@ -8,7 +8,8 @@
 --    Filled by scripts/vault-index.mjs. `audience` decides who may read a row:
 --      all    = the same text for everyone
 --      owner  = only the owner's connections (private files, and the full text of pages that mention them)
---      shared = the version of such a page with the private mentions taken out, for everyone else
+--      shared = the version of such a page with the private mentions taken out, for other admins
+--      manager = the campaign manager's version: only pages on the vault's manager list, confidential passages cut
 --
 -- Service role only, like 0113.
 
@@ -39,13 +40,15 @@ create table if not exists public.vault_files (
   bytes      bigint not null,
   readable   boolean not null,            -- false = picture, video, font: listed, not readable as text
   private    boolean not null,
+  manager    boolean not null default false, -- true = a campaign manager may read its 'manager' version
+  check (not (private and manager)),
   sha        text not null,               -- of the text as indexed, its audience included
   updated_at timestamptz not null default now()
 );
 
 create table if not exists public.vault_chunks (
   path     text not null references public.vault_files (path) on delete cascade,
-  audience text not null check (audience in ('all', 'owner', 'shared')),
+  audience text not null check (audience in ('all', 'owner', 'shared', 'manager')),
   n        int  not null,
   start_at int  not null,                 -- character offset in that audience's text
   body     text not null,
@@ -73,16 +76,16 @@ create or replace function public.vault_put_file(p_file jsonb, p_chunks jsonb)
 returns void language plpgsql set search_path = public set statement_timeout = '60s' as $$
 begin
   delete from vault_files where path = p_file->>'path';
-  insert into vault_files (path, area, title, bytes, readable, private, sha)
+  insert into vault_files (path, area, title, bytes, readable, private, manager, sha)
   values (p_file->>'path', p_file->>'area', p_file->>'title', (p_file->>'bytes')::bigint,
-          (p_file->>'readable')::boolean, (p_file->>'private')::boolean, p_file->>'sha');
+          (p_file->>'readable')::boolean, (p_file->>'private')::boolean, coalesce((p_file->>'manager')::boolean, false), p_file->>'sha');
   insert into vault_chunks (path, audience, n, start_at, body)
   select p_file->>'path', c->>'audience', (c->>'n')::int, (c->>'start_at')::int, c->>'body'
   from jsonb_array_elements(p_chunks) c;
 end $$;
 
 -- Best chunk per file, best files first. The audience filter sits in the WHERE, not in the caller.
-create or replace function public.vault_search(p_query text, p_owner boolean, p_area text default null, p_limit int default 20)
+create or replace function public.vault_search(p_query text, p_reader text, p_area text default null, p_limit int default 20)
 returns table (path text, title text, area text, private boolean, start_at int, snippet text)
 language sql stable set search_path = public as $$
   with q as (select websearch_to_tsquery('english', p_query) as tsq),
@@ -93,8 +96,11 @@ language sql stable set search_path = public as $$
              * case when to_tsvector('english', f.title || ' ' || replace(replace(f.path, '-', ' '), '/', ' ')) @@ q.tsq then 4 else 1 end as score
     from q, vault_chunks c join vault_files f using (path)
     where c.tsv @@ q.tsq
-      and c.audience in ('all', case when p_owner then 'owner' else 'shared' end)
-      and (p_owner or not f.private)
+      and case p_reader
+            when 'owner' then c.audience in ('all', 'owner')
+            when 'team' then c.audience in ('all', 'shared') and not f.private
+            when 'manager' then c.audience = 'manager' and f.manager
+            else false end
       and (p_area is null or f.area = p_area)
     limit 20000
   ),
@@ -106,16 +112,18 @@ language sql stable set search_path = public as $$
 $$;
 
 -- What the tab and knowledge_list show per folder.
-create or replace function public.vault_areas(p_owner boolean)
+create or replace function public.vault_areas(p_reader text)
 returns table (area text, files bigint, readable bigint, private_files bigint, bytes bigint)
 language sql stable set search_path = public as $$
   select f.area, count(*), count(*) filter (where f.readable), count(*) filter (where f.private), coalesce(sum(f.bytes), 0)::bigint
-  from vault_files f where p_owner or not f.private group by f.area order by f.area;
+  from vault_files f 
+  where case p_reader when 'owner' then true when 'team' then not f.private when 'manager' then f.manager else false end
+  group by f.area order by f.area;
 $$;
 
 revoke execute on function public.vault_put_file(jsonb, jsonb) from public, anon, authenticated;
-revoke execute on function public.vault_search(text, boolean, text, int) from public, anon, authenticated;
-revoke execute on function public.vault_areas(boolean) from public, anon, authenticated;
+revoke execute on function public.vault_search(text, text, text, int) from public, anon, authenticated;
+revoke execute on function public.vault_areas(text) from public, anon, authenticated;
 grant execute on function public.vault_put_file(jsonb, jsonb) to service_role;
-grant execute on function public.vault_search(text, boolean, text, int) to service_role;
-grant execute on function public.vault_areas(boolean) to service_role;
+grant execute on function public.vault_search(text, text, text, int) to service_role;
+grant execute on function public.vault_areas(text) to service_role;

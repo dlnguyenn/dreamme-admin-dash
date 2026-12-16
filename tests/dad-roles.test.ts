@@ -2,7 +2,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { checkAdminAuth, checkCreatorAuth, checkIngestAuth } from "@/lib/auth-ingest";
-import { CONTENT_ROUTES, CREATOR_ROUTES, MANAGER_TABS, canSeeTab, managerMayReach, parseRole } from "@/lib/dad-roles";
+import { CONNECT_ROUTES, CONTENT_ROUTES, CREATOR_ROUTES, MANAGER_TABS, canSeeTab, managerMayReach, parseRole } from "@/lib/dad-roles";
 import { SESSION_COOKIE, newGoogleSession, roleForEmail, signToken } from "@/lib/dad-session";
 
 const ENV = {
@@ -74,5 +74,7 @@ describe("campaign manager role", () => {
   it("every route using checkCreatorAuth is on the creator list, and the other way round", () => {
     const using = apiRoutes().filter((f) => readFileSync(f, "utf8").includes("checkCreatorAuth(")).map(toUrl);
     expect(using.sort()).toEqual([...CREATOR_ROUTES].sort());
+    const connect = apiRoutes().filter((f) => readFileSync(f, "utf8").includes("checkConnectAuth(")).map(toUrl);
+    expect(connect).toEqual([...CONNECT_ROUTES]);
   });
 });

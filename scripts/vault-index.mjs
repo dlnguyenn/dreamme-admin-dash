@@ -11,6 +11,7 @@
  * Who may read what follows the team vault's own list (EXCLUDE in <vault>/.claude-setup/team-sync.js)
  * plus `private: true` pages: those are for the owner only, and other wiki pages lose their mentions of
  * them, the same way team-sync does it. If that list can't be read, nothing is sent.
+ * A campaign manager gets a separate, cut version of the pages on its own list (scripts/vault-manager.mjs).
  * Anything that looks like a key or token is blanked out. Dot-folders are left out.
  */
 import fs from "node:fs";
@@ -18,6 +19,7 @@ import path from "node:path";
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { MANAGER_LIST, managerText, parseManagerList } from "./vault-manager.mjs";
 
 /** Same number as CHUNK_MAX in src/lib/vault-index.ts. */
 export const CHUNK_MAX = 6000;
@@ -105,16 +107,19 @@ export function areaOf(rel) {
 }
 
 /** Everything to store, from a list of vault paths and a reader. */
-export function buildIndex(files, read, size, exclude) {
+export function buildIndex(files, read, size, exclude, manager = { pages: new Map(), cuts: [] }) {
   const raw = new Map();
   const text = (f) => raw.get(f) ?? (raw.set(f, read(f)), raw.get(f));
   const isWiki = (f) => /^wiki\/.*\.md$/.test(f);
   const isPrivate = (f) => isExcluded(f, exclude) || (isWiki(f) && hasPrivateFlag(text(f)));
   const clean = cleaner(files.filter((f) => isWiki(f) && isPrivate(f)).map((f) => path.posix.basename(f, ".md")));
   const redactedFiles = [];
+  const forManager = new Set(files.filter((f) => manager.pages.has(f) && isWiki(f) && !isPrivate(f)));
+  const allowed = new Set([...forManager].map((f) => path.posix.basename(f, ".md")));
+  const heldBack = [...manager.pages.keys()].filter((f) => !forManager.has(f));
   const out = files.map((f) => {
     const priv = isPrivate(f);
-    const file = { path: f, area: areaOf(f), bytes: size(f), private: priv, readable: TEXT.test(f), title: path.posix.basename(f) };
+    const file = { path: f, area: areaOf(f), bytes: size(f), private: priv, manager: false, readable: TEXT.test(f), title: path.posix.basename(f) };
     const chunks = [];
     if (file.readable) {
       const src = text(f);
@@ -129,12 +134,20 @@ export function buildIndex(files, read, size, exclude) {
         add("owner", full.text);
         add("shared", forOthers);
       }
+      if (forManager.has(f)) {
+        const t = managerText(forOthers, file.title, allowed, manager.cuts, manager.pages.get(f));
+        if (t === null) heldBack.push(f);
+        else {
+          file.manager = true;
+          add("manager", t);
+        }
+      }
       raw.delete(f);
     }
     file.sha = createHash("sha256").update(JSON.stringify([file, chunks])).digest("hex");
     return { file, chunks };
   });
-  return { out, redacted: redactedFiles };
+  return { out, redacted: redactedFiles, heldBack };
 }
 
 async function main() {
@@ -149,9 +162,13 @@ async function main() {
   const git = (...a) => execFileSync("git", ["-C", VAULT, ...a], { encoding: "utf8", maxBuffer: 1 << 28 });
   const files = git("ls-files", "-z").split("\0").filter((f) => f && !/(^|\/)\./.test(f) && fs.existsSync(path.join(VAULT, f)));
   if (!files.includes("wiki/index.md")) throw new Error(`Not a vault: ${VAULT}`);
-  const { out, redacted } = buildIndex(files, (f) => fs.readFileSync(path.join(VAULT, f), "utf8"), (f) => fs.statSync(path.join(VAULT, f)).size, exclude);
+  // No list = no pages for managers.
+  const listFile = path.join(VAULT, MANAGER_LIST);
+  const manager = parseManagerList(fs.existsSync(listFile) ? fs.readFileSync(listFile, "utf8") : "");
+  const { out, redacted, heldBack } = buildIndex(files, (f) => fs.readFileSync(path.join(VAULT, f), "utf8"), (f) => fs.statSync(path.join(VAULT, f)).size, exclude, manager);
   const chars = out.reduce((n, o) => n + o.chunks.reduce((m, c) => m + c.body.length, 0), 0);
   console.log(`${out.length} files: ${out.filter((o) => o.file.readable).length} readable, ${out.filter((o) => o.file.private).length} private, ${(chars / 1e6).toFixed(1)} M characters; keys blanked out in ${redacted.length}.`);
+  console.log(`Campaign managers: ${out.filter((o) => o.file.manager).length} pages.${heldBack.length ? ` On the list but held back: ${heldBack.join(", ")}.` : ""}`);
   if (args.includes("--dry-run")) return;
   if (!base || !key) throw new Error("Missing NEXT_PUBLIC_SUPABASE_URL or the service role key (env or .env.local).");
 
@@ -174,7 +191,7 @@ async function main() {
   const now = new Set(files);
   const gone = [...have.keys()].filter((p) => !now.has(p));
   for (const p of gone) await api(`vault_files?path=eq.${encodeURIComponent(p)}`, { method: "DELETE" });
-  const changed = out.filter((o) => have.get(o.file.path) !== o.file.sha).sort((a, b) => Number(b.file.private) - Number(a.file.private));
+  const changed = out.filter((o) => have.get(o.file.path) !== o.file.sha).sort((a, b) => Number(b.file.private || !b.file.manager) - Number(a.file.private || !a.file.manager) || Number(b.file.private) - Number(a.file.private));
   const queue = [...changed];
   await Promise.all(
     Array.from({ length: 4 }, async () => {

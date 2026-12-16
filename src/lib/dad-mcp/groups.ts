@@ -48,10 +48,18 @@ export const LOOKUP_GROUPS: LookupGroup[] = [
   },
 ];
 
+/** What a group covers for a campaign manager, where that is less than an admin gets. */
+const MANAGER_COVERS: Record<string, string> = {
+  "The vault": "Our guides to hooks, scripts, copy, text on videos and ad rules",
+  "Our ads": "Results ad by ad, tired ads, what is in each ad, and the video library",
+  "Creators and our own posts": "Who is waiting on us",
+  Research: "What is going viral for other apps",
+};
+
 /** The groups this server really offers. A lookup nobody has grouped yet still shows, under Other. */
-export function lookupGroups(tools: string[]): LookupGroup[] {
+export function lookupGroups(tools: string[], manager = false): LookupGroup[] {
   const known = new Set(LOOKUP_GROUPS.flatMap((g) => g.tools));
   const other = tools.filter((t) => !known.has(t));
-  const live = LOOKUP_GROUPS.filter((g) => g.tools.some((t) => tools.includes(t)));
+  const live = LOOKUP_GROUPS.filter((g) => g.tools.some((t) => tools.includes(t))).map((g) => (manager && MANAGER_COVERS[g.title] ? { ...g, title: g.title === "Creators and our own posts" ? "Creators" : g.title, covers: MANAGER_COVERS[g.title] } : g));
   return other.length ? [...live, { title: "Other", covers: other.map((t) => t.replace(/_/g, " ")).join(", "), ask: "", tools: other }] : live;
 }

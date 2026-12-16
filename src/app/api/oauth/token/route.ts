@@ -23,6 +23,7 @@ import {
   originFromRequest,
 } from "@/lib/mcp-oauth";
 import { DAD_MCP_PATH, createConnection, isDadRefreshToken, refreshConnection, type DadTokens } from "@/lib/dad-mcp-access";
+import { mayConnectClaude } from "@/lib/dad-roles";
 import { roleForEmail } from "@/lib/dad-session";
 
 export const runtime = "nodejs";
@@ -141,7 +142,7 @@ export async function POST(req: Request) {
     }
     // A code for the DAD MCP becomes a connection of its own (dad_mcp_connections), never an image-MCP token.
     if (consumed.resource) {
-      if (consumed.resource !== `${originFromRequest(req)}${DAD_MCP_PATH}` || !consumed.account_email || roleForEmail(consumed.account_email) !== "admin") {
+      if (consumed.resource !== `${originFromRequest(req)}${DAD_MCP_PATH}` || !consumed.account_email || !mayConnectClaude(roleForEmail(consumed.account_email))) {
         return err("invalid_grant", "this approval is no longer valid");
       }
       try {
