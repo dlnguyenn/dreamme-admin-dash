@@ -13,7 +13,7 @@ import { DAD_MCP_PATH, isOwnerEmail, isTrustedReturn, DAD_MCP_SCOPE } from "@/li
 import { CONSENT_COOKIE, CONSENT_PATH, pendingConsent, type PendingConsent } from "@/lib/dad-consent";
 import { consentPage, messagePage } from "@/lib/dad-consent-page";
 import { clearCookie, getRequestAccount, isHttps } from "@/lib/dad-session";
-import { createAuthorizationCode } from "@/lib/mcp-oauth";
+import { createAuthorizationCode, originFromRequest } from "@/lib/mcp-oauth";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -64,7 +64,7 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
-  const origin = new URL(req.url).origin;
+  const origin = originFromRequest(req);
   if (req.headers.get("origin") !== origin) return page(messagePage({ title: "Couldn't connect", text: "Go back to Claude and press Connect again." }), 403);
   const p = pendingConsent(req);
   const form = await req.formData().catch(() => null);
