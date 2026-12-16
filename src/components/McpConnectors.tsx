@@ -146,8 +146,8 @@ export function McpConnectors({ onNavigate }: { onNavigate: (id: DashId) => void
           title={`Disconnect ${leaving.name}?`}
           message={
             leaving.kind === "key"
-              ? "Claude on that computer stops reading the DAD straight away. To undo it, that computer needs a new key."
-              : `It stops reading the DAD and the vault straight away. ${leaving.who} can connect it again from Claude.`
+              ? "Claude on that computer stops reading the DAD within 30 seconds. To undo it, that computer needs a new key."
+              : `It stops reading the DAD and the vault within 30 seconds. ${leaving.who} can connect it again from Claude.`
           }
           confirmLabel="Disconnect"
           busyLabel="Disconnecting…"
