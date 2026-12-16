@@ -20,7 +20,10 @@ import {
   oauthConfigured,
   safeStringEq,
   verifyPkce,
+  originFromRequest,
 } from "@/lib/mcp-oauth";
+import { DAD_MCP_PATH, createConnection, isDadRefreshToken, refreshConnection, type DadTokens } from "@/lib/dad-mcp-access";
+import { roleForEmail } from "@/lib/dad-session";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -82,6 +85,13 @@ function err(code: string, description: string, status = 400) {
   );
 }
 
+function dadTokens(t: DadTokens) {
+  return NextResponse.json(
+    { access_token: t.accessToken, token_type: "Bearer", expires_in: t.expiresIn, refresh_token: t.refreshToken, scope: t.scope },
+    { headers: { "Cache-Control": "no-store", Pragma: "no-cache" } },
+  );
+}
+
 export async function POST(req: Request) {
   if (!oauthConfigured()) {
     return err("server_error", "OAuth not configured", 500);
@@ -129,6 +139,17 @@ export async function POST(req: Request) {
     ) {
       return err("invalid_grant", "PKCE verification failed");
     }
+    // A code for the DAD MCP becomes a connection of its own (dad_mcp_connections), never an image-MCP token.
+    if (consumed.resource) {
+      if (consumed.resource !== `${originFromRequest(req)}${DAD_MCP_PATH}` || !consumed.account_email || roleForEmail(consumed.account_email) !== "admin") {
+        return err("invalid_grant", "this approval is no longer valid");
+      }
+      try {
+        return dadTokens(await createConnection({ email: consumed.account_email, clientId, clientName: client.client_name }));
+      } catch (e) {
+        return err("server_error", (e as Error).message, 500);
+      }
+    }
     let issued;
     try {
       issued = await issueTokens({ clientId, scope: consumed.scope });
@@ -150,6 +171,14 @@ export async function POST(req: Request) {
   if (grant === "refresh_token") {
     const rt = body.refresh_token ?? "";
     if (!rt) return err("invalid_request", "refresh_token is required");
+    if (isDadRefreshToken(rt)) {
+      try {
+        const next = await refreshConnection(rt, clientId);
+        return next ? dadTokens(next) : err("invalid_grant", "this connection was removed or has expired");
+      } catch (e) {
+        return err("server_error", (e as Error).message, 500);
+      }
+    }
     const old = await consumeRefreshToken(rt);
     if (!old) return err("invalid_grant", "refresh_token invalid or expired");
     if (old.client_id !== clientId) {

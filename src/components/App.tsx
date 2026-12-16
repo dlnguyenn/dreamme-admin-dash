@@ -63,6 +63,7 @@ const ImageStudio = dynamic(() => import("./ImageStudio").then((m) => m.ImageStu
 const AccessoryStudio = dynamic(() => import("./AccessoryStudio").then((m) => m.AccessoryStudio), { ssr: false, loading: TabLoading });
 const BackgroundStudio = dynamic(() => import("./BackgroundStudio").then((m) => m.BackgroundStudio), { ssr: false, loading: TabLoading });
 const Integrations = dynamic(() => import("./Integrations").then((m) => m.Integrations), { ssr: false, loading: TabLoading });
+const McpConnectors = dynamic(() => import("./McpConnectors").then((m) => m.McpConnectors), { ssr: false, loading: TabLoading });
 const ClipperAdmin = dynamic(() => import("./ClipperAdmin").then((m) => m.ClipperAdmin), { ssr: false, loading: TabLoading });
 const SupportInbox = dynamic(() => import("./SupportInbox").then((m) => m.SupportInbox), { ssr: false, loading: TabLoading });
 
@@ -461,6 +462,8 @@ export function App() {
     screen = role === "admin"
       ? <Integrations />
       : <ComingSoon item={currentItem} />;
+  } else if (current === "mcp-connectors") {
+    screen = role === "admin" ? <McpConnectors onNavigate={setCurrent} /> : <ComingSoon item={currentItem} />;
   } else if (current === "clippers") {
     // Defense-in-depth: nav hides it for non-admins, but the dash id can
     // persist in localStorage so re-check role at render.

@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
-import { DAD_TOOLS, GROWTH_READ_TOOLS, shapeOf } from "@/lib/dad-mcp/tools";
+import { dadTools, GROWTH_READ_TOOLS, shapeOf } from "@/lib/dad-mcp/tools";
+
+const DAD_TOOLS = dadTools(false);
 
 describe("DAD MCP tools", () => {
   it("never exposes the analyst's tools that spend money or propose ad changes", () => {

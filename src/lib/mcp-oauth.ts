@@ -144,6 +144,9 @@ export interface OAuthCode {
   scope: string | null;
   expires_at: string;
   used: boolean;
+  /** Set only for the DAD MCP, after a Google-signed-in admin approved it (dad-consent). */
+  resource: string | null;
+  account_email: string | null;
 }
 
 export async function createAuthorizationCode(params: {
@@ -152,6 +155,8 @@ export async function createAuthorizationCode(params: {
   codeChallenge: string;
   codeChallengeMethod: string;
   scope?: string;
+  resource?: string;
+  accountEmail?: string;
 }): Promise<string> {
   const code = randomToken(32);
   const expiresAt = new Date(
@@ -165,6 +170,8 @@ export async function createAuthorizationCode(params: {
     code_challenge_method: params.codeChallengeMethod,
     scope: params.scope ?? null,
     expires_at: expiresAt,
+    resource: params.resource ?? null,
+    account_email: params.accountEmail ?? null,
   };
   const res = await fetch(`${SUPABASE_URL}/rest/v1/mcp_oauth_codes`, {
     method: "POST",
@@ -204,6 +211,8 @@ export async function consumeAuthorizationCode(
     scope: (row.scope as string | null) ?? null,
     expires_at: row.expires_at as string,
     used: row.used as boolean,
+    resource: (row.resource as string | null) ?? null,
+    account_email: (row.account_email as string | null) ?? null,
   };
   if (new Date(out.expires_at).getTime() < Date.now()) {
     return null;

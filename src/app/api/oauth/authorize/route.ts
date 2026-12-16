@@ -8,6 +8,9 @@
  * POST → verify password, mint an authorization_code, 302 to redirect_uri
  *        with `code=<code>&state=<state>`.
  *
+ * A request for the DAD MCP never uses the password: it goes to /api/oauth/dad-consent,
+ * which needs a Google sign-in from the dashboard's admin list.
+ *
  * The form re-submits to this same URL via a hidden field for each OAuth
  * param so we don't need a session.
  */
@@ -18,7 +21,10 @@ import {
   getClient,
   oauthConfigured,
   safeStringEq,
+  originFromRequest,
 } from "@/lib/mcp-oauth";
+import { isTrustedReturn, wantsDadMcp } from "@/lib/dad-mcp-access";
+import { startDadConsent } from "@/lib/dad-consent";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -198,6 +204,19 @@ export async function GET(req: Request) {
   const raw = paramsFromQuery(url);
   const validated = await validateAndLoad(raw);
   if (!validated.ok) return htmlError(validated.message, validated.status);
+  const resource = url.searchParams.get("resource");
+  if (wantsDadMcp({ resource, scope: validated.full.scope }, originFromRequest(req))) {
+    if (!isTrustedReturn(validated.full.redirect_uri)) {
+      return htmlError("Only Claude can connect to the dashboard.", 403);
+    }
+    return startDadConsent(req, {
+      client_id: validated.full.client_id,
+      client_name: validated.clientName,
+      redirect_uri: validated.full.redirect_uri,
+      code_challenge: validated.full.code_challenge,
+      state: validated.full.state,
+    });
+  }
   return new Response(renderForm(validated.full, validated.clientName), {
     status: 200,
     headers: {
