@@ -7,14 +7,14 @@
  */
 
 import * as React from "react";
-import { NAV_ITEMS, PageHeader, type DashId } from "./Shell";
+import { PageHeader, type DashId } from "./Shell";
 import { Icons } from "./Icons";
 import { Card, ErrorBanner, FilterPill, Segmented, thStyle } from "./porcelain";
 import { Button } from "./ui";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { useIsMobile } from "@/lib/useIsMobile";
 import type { ConnectionLevel } from "@/lib/dad-mcp-access";
-import { canSeeTab, type DadRole } from "@/lib/dad-roles";
+import type { DadRole } from "@/lib/dad-roles";
 import { lookupGroups } from "@/lib/dad-mcp/groups";
 import { ACCESS_LABEL, DIRECTORY, WHERE_LABEL, filterDirectory, type Access, type DirectoryRow } from "@/lib/mcp-directory";
 
@@ -151,7 +151,8 @@ export function McpConnectors({ role, onNavigate }: { role: DadRole; onNavigate:
         </div>
       )}
       {data && <Lookups data={data} now={now} isPhone={isPhone} />}
-      <Directory isPhone={isPhone} role={role} onNavigate={onNavigate} />
+      {/* The rest of our setup is ours: a manager sees only what their own Claude gets. */}
+      {role === "admin" && <Directory isPhone={isPhone} onNavigate={onNavigate} />}
       {leaving && (
         <ConfirmDialog
           title={`Disconnect ${leaving.name}?`}
@@ -330,13 +331,12 @@ function Lookups({ data, now, isPhone }: { data: Data; now: number; isPhone: boo
 
 const FILTERS: (Access | "all")[] = ["all", "read", "change", "act"];
 
-function Directory({ isPhone, role, onNavigate }: { isPhone: boolean; role: DadRole; onNavigate: (id: DashId) => void }) {
+function Directory({ isPhone, onNavigate }: { isPhone: boolean; onNavigate: (id: DashId) => void }) {
   const [q, setQ] = React.useState("");
   const [access, setAccess] = React.useState<Access | "all">("all");
   const rows = filterDirectory(DIRECTORY, q, access);
-  const opens = (tab: DashId) => NAV_ITEMS.some((d) => d.id === tab && canSeeTab(role, d));
   const name = (r: DirectoryRow) =>
-    r.tab && opens(r.tab) ? (
+    r.tab ? (
       <button type="button" onClick={() => onNavigate(r.tab!)} style={textButton}>
         {r.name}
       </button>

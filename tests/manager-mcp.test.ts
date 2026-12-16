@@ -83,6 +83,13 @@ describe("the manager's version of a vault page", () => {
     expect(t).toContain("grades a meal. Free.");
     expect(t).not.toMatch(/Source|tsx/);
   });
+  it("cuts what hangs under a cut point, and leaves ordinary script lines alone", () => {
+    const t = cut("- The budget:\n  - it doubled\n    - twice\n- Kept point\n  - kept detail\n\nAn app where GLP-1 users vote. I spent two years guessing. My secret for shot day.")!;
+    expect(t).not.toMatch(/doubled|twice/);
+    expect(t).toContain("kept detail");
+    expect(t).toContain("My secret for shot day.");
+    expect(cut("We have 70k GLP-1 users.")).toContain(CUT_NOTE);
+  });
   it("cuts the private names on the list", () => {
     expect(cut("Jane Roe said so.", parseManagerList("cut: Jane Roe").cuts)).not.toContain("Jane");
   });
@@ -108,5 +115,28 @@ describe("the manager's version of a vault page", () => {
     };
     expect(run("")).toEqual({ pages: [], withText: 0, heldBack: [] });
     expect(run("wiki/a.md\nwiki/p.md")).toEqual({ pages: ["wiki/a.md"], withText: 1, heldBack: ["wiki/p.md"] });
+  });
+});
+
+describe("the manager's ad lookups on the real tools", () => {
+  it("find their rows, and drop totals and campaign names", async () => {
+    vi.resetModules();
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://db.example.test");
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY", "k");
+    vi.stubEnv("DM_INTERNAL_SUPABASE_SERVICE_ROLE_KEY", "k");
+    const day = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 10);
+    // Made-up numbers: hook and CTR halve in the last week, so the ad also counts as tired.
+    const ads = Array.from({ length: 14 }, (_, i) => ({ ad_id: "ad1", ad_name: "Fish one", adset_name: "SET-X", campaign_name: "CAMP-X", effective_status: "ACTIVE", video_id: "v", date: day(i), spend: 10, impressions: 1000, clicks: i < 7 ? 5 : 20, installs: 2, trial_starts: 1, purchases: 1, video_3sec_views: i < 7 ? 100 : 400, video_thruplays: 50, headline: "Head", message: "Body" }));
+    const tags = [{ ad_id: "ad1", visual_format: "talking head", messaging_theme: "pet", audience: "new", hook_type: "story" }];
+    vi.stubGlobal("fetch", async (u: string | URL) => Response.json(String(u).includes("ad_creative_tags") ? tags : String(u).includes("ad_insights_daily") ? ads : []));
+    const { dadTools: fresh } = await import("@/lib/dad-mcp/tools");
+    for (const name of ["ad_performance", "creative_attention", "creative_tags", "fatigue_check"]) {
+      const r = (await fresh("manager").find((t) => t.name === name)!.run({ include_text: true, level: "campaign", group_by: "audience" })) as { ads: Record<string, unknown>[] };
+      expect(r.ads, name).toHaveLength(1);
+      expect(r.ads[0], name).toMatchObject({ ad_id: "ad1", ad_name: "Fish one" });
+      if (name !== "creative_tags") expect(r.ads[0].hook_rate_pct, name).toBeGreaterThan(0);
+      expect(JSON.stringify(r), name).not.toMatch(/CAMP-X|SET-X|trial_starts|installs|purchases|impressions|checked_active/);
+    }
+    vi.unstubAllGlobals();
   });
 });

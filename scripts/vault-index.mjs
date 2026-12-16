@@ -162,9 +162,16 @@ async function main() {
   const git = (...a) => execFileSync("git", ["-C", VAULT, ...a], { encoding: "utf8", maxBuffer: 1 << 28 });
   const files = git("ls-files", "-z").split("\0").filter((f) => f && !/(^|\/)\./.test(f) && fs.existsSync(path.join(VAULT, f)));
   if (!files.includes("wiki/index.md")) throw new Error(`Not a vault: ${VAULT}`);
-  // No list = no pages for managers.
+  // No list, or one with a mistake in it, means no pages for managers. The rest is still copied: a page that
+  // just turned private can't wait for a typo to be fixed.
   const listFile = path.join(VAULT, MANAGER_LIST);
-  const manager = parseManagerList(fs.existsSync(listFile) ? fs.readFileSync(listFile, "utf8") : "");
+  let manager = parseManagerList("");
+  try {
+    if (fs.existsSync(listFile)) manager = parseManagerList(fs.readFileSync(listFile, "utf8"));
+  } catch (e) {
+    console.error(`${e.message}. Campaign managers get no pages until it's fixed.`);
+    process.exitCode = 1;
+  }
   const { out, redacted, heldBack } = buildIndex(files, (f) => fs.readFileSync(path.join(VAULT, f), "utf8"), (f) => fs.statSync(path.join(VAULT, f)).size, exclude, manager);
   const chars = out.reduce((n, o) => n + o.chunks.reduce((m, c) => m + c.body.length, 0), 0);
   console.log(`${out.length} files: ${out.filter((o) => o.file.readable).length} readable, ${out.filter((o) => o.file.private).length} private, ${(chars / 1e6).toFixed(1)} M characters; keys blanked out in ${redacted.length}.`);

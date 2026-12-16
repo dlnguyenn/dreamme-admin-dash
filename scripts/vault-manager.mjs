@@ -1,6 +1,6 @@
 /**
  * The campaign manager's version of a vault page. Pages are refused by default: only those on the list in
- * <vault>/.claude-setup/team/manager-pages.txt get one, and private pages never do. From a listed page every
+ * <vault>/.claude-setup/manager-pages.txt get one, and private pages never do. From a listed page every
  * passage (paragraph, list item, table row, code block) that touches something confidential is cut whole,
  * because figures sit inside ordinary sentences and a sentence with a hole still gives them away.
  *
@@ -9,19 +9,19 @@
  *   wiki/some-page.md only: Rules | Examples  just the sections whose headings start like this
  *   cut: Some Name                            a name or phrase that also counts as confidential (this repo is public)
  */
-export const MANAGER_LIST = ".claude-setup/team/manager-pages.txt";
+export const MANAGER_LIST = ".claude-setup/manager-pages.txt";
 export const CUT_NOTE = "[Cut: confidential]";
 
 const CONFIDENTIAL = [
   // money and company totals
   /[$€£]\s?\d|\b\d[\d,.]*\s?(usd|dollars?|bucks)\b/i,
-  /\b(mrr|arr|ltv|cac|roas|mer|arpu|revenue|profit\w*|margins?|payback|payouts?|invoices?|refunds?|chargebacks?|budgets?|spend|spends|spent|spending|salary|salaries|expenses?|bank|ledger|royalt\w+|rev[- ]?share|commission)\b/i,
+  /\b(mrr|arr|ltv|cac|roas|mer|arpu|revenue|profit\w*|margins?|payback|payouts?|invoices?|refunds?|chargebacks?|budgets?|spend|spends|spent(?! (month|week|\w+ (years?|months?|weeks?|days?|hours?))\b)|spending|salary|salaries|expenses?|(?<!hook )bank|ledger|royalt\w+|rev[- ]?share|commission)\b/i,
   /\b(subscribers?|payers?|paying (users?|customers?)|churn\w*|conversion rate|trial[- ]to[- ]paid|unit economics)\b/i,
   /\b\d[\d,.]*\s?[km]?\+?\s(\w+\s){0,2}(trials?|installs?|subscriptions?|customers?|downloads?|sign-?ups?)\b/i,
   /\b(cost per|cpa|cpi|cpt)\b[^.\n]{0,60}\d/i,
   /\b(price|pricing|paywall|offer) (tests?|experiments?|plans?)\b|\bpromo codes?\b|\boffer codes?\b/i,
-  /\b(about |over )?\d[\d,.]*\s?[km]?\+?\s(\w+\s){0,2}users\b|\bconverts?( \w+)? at \d/i,
-  /\b(paywalls?|free mode|unreleased|unshipped|not (yet )?(built|shipped|live|launched)|may not be in the|no screen routes)\b/i,
+  /(?<![\w-])\d[\d,.]*\s?[km]?\+?\s(\w+\s){0,2}users\b|\b(we|our|dreamme)\b[^.\n]{0,60}\d[\d,.]*\s?[km]?\+?\sGLP-1 users\b|\bconverts?( \w+)? at \d/i,
+  /\b(paywalls?|free mode|unreleased|unshipped|not (yet )?(built|shipped|live(?! on (Dec|Nov)\b)|launched)|may not be in the|no screen routes)\b/i,
   // customers
   /\bsupport (tickets?|threads?|mails?|emails?|inbox|requests?|cases?|messages?)\b|\b(user|customer|account) ids?\b|\bfirst[- ]party\b|\bcommunity feed\b|\bour (own )?(users?|customers?)\b/i,
   /[\w.+-]+@[\w-]+\.[a-z]{2,}/i,
@@ -30,7 +30,7 @@ const CONFIDENTIAL = [
   // people and deals
   /\b(contracts?|retainers?|hired|fired|hiring|agency|agencies|mentors?|advisors?|co-?founders?|lawyers?)\b/i,
   // security and plumbing
-  /\b(api keys?|tokens?|secrets?|passwords?|credentials?|service role|postgres|sql|select \*|database|supabase|vercel|webhooks?|cron|localhost|\.env|vulnerab\w+|security audit)\b/i,
+  /\b(api keys?|tokens?|(client|api|webhook|app|our) secrets?|secret keys?|passwords?|credentials?|service role|postgres|sql|select \*|database|supabase|vercel|webhooks?|cron|localhost|\.env|vulnerab\w+|security audit)\b/i,
   /\b[A-Z]{2,}(_[A-Z0-9]+)+\b|\bact_\d+|[A-Z]:[\\/]|\/Users\/|github\.com/,
   /\b(openai|remote flag|feature flag|db columns?|scheduled task|conversation ?id|google drive|mac mini)\b|`[^`\n]*` (table|flag)\b/i,
   /`[^`\n]*\b[a-z0-9]+_[a-z0-9_]+[^`\n]*`|\b[\w-]+\.(py|mjs|tsx?|jsx?|json|sql|swift|sh|ps1|csv)\b/,
@@ -127,6 +127,7 @@ export function managerText(source, title, allowed, cuts, sections = null) {
   };
   let table = []; // a table is judged by its header too: cut columns would leave bare figures
   let tableCut = false;
+  let itemCut = -1; // indent of a cut list item: what hangs under it goes too
   for (const p of passages(text)) {
     if (p.kind === "head") {
       const level = /^#+/.exec(p.text)[0].length;
@@ -139,6 +140,9 @@ export function managerText(source, title, allowed, cuts, sections = null) {
       continue;
     }
     if (cutting) continue;
+    const indent = /^\s*/.exec(p.text)[0].length;
+    if (p.kind === "item" && itemCut >= 0 && indent > itemCut) continue;
+    if (p.kind !== "gap") itemCut = p.kind === "item" && isConfidential(p.text, cuts) ? indent : -1;
     if (p.kind === "row") {
       if (!table.length) tableCut = isConfidential(p.text, cuts);
       table.push(p.text);

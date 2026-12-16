@@ -45,7 +45,7 @@ const AD_TOOLS: Record<string, AdTool> = {
 /** Passed through unchanged: other companies' ads and posts, and the creators a manager already works with. */
 const AS_IS = [
   "competitor_brands", "competitor_search_ads", "competitor_ad_detail", "competitor_format_results", "competitor_daily_notice",
-  "creators_needs_me", "viral_app_inspo", "video_database",
+  "creators_needs_me", "viral_app_inspo",
 ];
 
 /** The vault tools, described for a reader who has a short list of pages. */
@@ -60,12 +60,19 @@ const withoutBytes = (r: Row) => {
   return { ...r, ...(r.note && r.areas ? { note: "Only the guides shared with campaign managers are in this connection." } : {}) };
 };
 
-export const MANAGER_TOOLS: readonly string[] = [...AS_IS, ...Object.keys(VAULT_TOOLS), ...Object.keys(AD_TOOLS)];
+export const MANAGER_TOOLS: readonly string[] = [...AS_IS, "video_database", ...Object.keys(VAULT_TOOLS), ...Object.keys(AD_TOOLS)];
 
 export function managerTools(all: DadTool[]): DadTool[] {
   return all.flatMap((t) => {
     if (AS_IS.includes(t.name)) return [t];
     if (VAULT_TOOLS[t.name]) return [{ ...t, description: VAULT_TOOLS[t.name], run: async (input: Row) => withoutBytes((await t.run(input)) as Row) }];
+    if (t.name === "video_database")
+      return [{
+        ...t,
+        description: "Search viral videos we have already analyzed, by caption, on-screen hook, app name and why it worked.",
+        // Its own note offers a research run, which this connection doesn't have.
+        run: async (input: Row) => ({ matches: ((await t.run(input)) as Row).matches ?? [] }),
+      }];
     const ad = AD_TOOLS[t.name];
     if (!ad) return [];
     const shape = Object.fromEntries(Object.entries(t.shape).filter(([k]) => !(k in (ad.fixed ?? {}))));
