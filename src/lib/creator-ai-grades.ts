@@ -1,0 +1,44 @@
+/**
+ * The AI's grade (1 to 10) on each video a creator sent, and the creator's grade: the average of their videos.
+ * Written by grade_videos.py on the PC (creator_ai_grades, migration 0171) before Dan watches. Advice only:
+ * it never decides, sends or reorders anything. Pure helpers shared by the page and tests.
+ */
+import type { Submission } from "./creator-review";
+
+export const GRADE_PARTS = [["natural", "Natural"], ["voice", "Voice"], ["hook", "Opening"], ["picture", "Picture"], ["text", "Text"]] as const;
+export type GradePart = (typeof GRADE_PARTS)[number][0];
+
+export interface AiGrade {
+  source: string;
+  submission_id: string;
+  version: number;
+  member_id: string;
+  score: number;
+  why: string;
+  fixes: string[];
+  parts: Partial<Record<GradePart, number | null>>;
+  graded_at: string;
+}
+
+type Graded = Pick<Submission, "source" | "submission_id" | "version" | "video_url" | "trimmed">;
+
+/** The grade of the version on screen, or why there is none. An older version's grade is never shown as this one's. */
+export function gradeOf(s: Graded, grades: AiGrade[]): { grade: AiGrade } | { none: string } {
+  const g = grades.find((x) => x.source === s.source && x.submission_id === s.submission_id);
+  if (g && g.version === (s.version ?? 1)) return { grade: g };
+  if (!s.video_url) return { none: "Can't grade it: there is no copy of the video here." };
+  if (s.trimmed) return { none: "Can't grade it: this copy is cut short." };
+  return { none: g ? "New version, not graded yet." : "Not graded yet." };
+}
+
+/** Average over a creator's graded videos, to one decimal, and the most recently graded one. */
+export function creatorGrade(source: string, memberId: string, grades: AiGrade[]): { average: number; count: number; latest: AiGrade } | null {
+  const own = grades.filter((g) => g.source === source && g.member_id === memberId);
+  if (!own.length) return null;
+  const average = Math.round((own.reduce((n, g) => n + g.score, 0) / own.length) * 10) / 10;
+  return { average, count: own.length, latest: own.reduce((a, b) => (b.graded_at > a.graded_at ? b : a)) };
+}
+
+export function partsLine(parts: AiGrade["parts"]): string {
+  return GRADE_PARTS.filter(([k]) => parts[k] != null).map(([k, name]) => `${name} ${parts[k]}`).join(", ");
+}

@@ -1,12 +1,15 @@
 "use client";
 
 /**
- * Dan's rating out of 10 and private note on a creator, the same controls in To review and Team.
+ * Everyone's view of a creator, the same block in To review and Team: the AI's grade, then Dan's and the campaign
+ * manager's own rating out of 10 and private note. Both people see all three; each can only change their own.
  * Nothing here reaches the creator. See src/lib/creator-ratings.ts.
  */
 
 import * as React from "react";
-import { MARK_NOTE_MAX, RATINGS, type CreatorMark } from "@/lib/creator-ratings";
+import { creatorGrade, gradeOf, partsLine, type AiGrade } from "@/lib/creator-ai-grades";
+import { MARK_NOTE_MAX, RATINGS, type CreatorMark, type Rater } from "@/lib/creator-ratings";
+import type { Submission } from "@/lib/creator-review";
 
 export type SaveMark = (source: string, memberId: string, patch: { rating?: number | null; note?: string | null }) => void;
 
@@ -57,4 +60,91 @@ export function PrivateNote({ name, note, onNote, placeholder, label }: { name: 
   );
 }
 
-export type MarkFor = (source: string, memberId: string) => CreatorMark | undefined;
+export interface Marks {
+  dan: Map<string, CreatorMark>;
+  manager: Map<string, CreatorMark>;
+  grades: AiGrade[];
+  /** Whose rating this account may change. null until loaded: then nothing can be changed. */
+  me: Rater | null;
+  managerName: string;
+}
+export type MarkFor = (rater: Rater, source: string, memberId: string) => CreatorMark | undefined;
+export interface Scores { marks: Marks; markFor: MarkFor; onMark: SaveMark }
+
+/** "9/10" that can't be changed, the same size as the select. */
+function Score({ value, strong, title }: { value: string; strong?: boolean; title?: string }) {
+  return (
+    <span title={title} style={{ font: "650 13px var(--font-ui)", fontVariantNumeric: "tabular-nums", borderRadius: 10, padding: "5px 9px", whiteSpace: "nowrap", background: strong ? "var(--accent-soft)" : "var(--bg-2)", color: strong ? "var(--accent-text)" : "var(--ink-3)" }}>
+      {value}
+    </span>
+  );
+}
+
+function ScoreRow({ who, score, first, children }: { who: string; score: React.ReactNode; first?: boolean; children: React.ReactNode }) {
+  return (
+    <div role="group" aria-label={who} style={{ display: "grid", gap: 6, padding: "10px 0", borderTop: first ? "none" : "1px solid var(--line)" }}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
+        <span style={{ font: "600 13px var(--font-ui)", color: "var(--ink)", overflowWrap: "anywhere" }}>{who}</span>
+        {score}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+const quiet = { font: "400 12.5px/1.5 var(--font-ui)", color: "var(--ink-3)", fontVariantNumeric: "tabular-nums" as const };
+const bodyText = { font: "400 13px/1.5 var(--font-ui)", color: "var(--ink-2)", overflowWrap: "anywhere" as const };
+const times = (n: number) => `${n} graded video${n === 1 ? "" : "s"}`;
+
+/** In To review the grade is this video's; in Team (no `video`) it is the creator's average. */
+function AiRow({ source, memberId, video, grades }: { source: string; memberId: string; video?: Submission; grades: AiGrade[] }) {
+  const all = creatorGrade(source, memberId, grades);
+  const avg = all && `${all.average}/10`;
+  if (!video) {
+    return (
+      <ScoreRow who="AI grade" first score={<Score value={avg ?? "No grade"} strong={!!all} />}>
+        {all ? <><div style={quiet}>Average of {times(all.count)}. Latest one, {all.latest.score}/10:</div><div style={bodyText}>{all.latest.why}</div></> : <div style={quiet}>No video graded yet.</div>}
+      </ScoreRow>
+    );
+  }
+  const g = gradeOf(video, grades);
+  if ("none" in g) return <ScoreRow who="AI grade" first score={<Score value="No grade" />}><div style={quiet}>{g.none}</div></ScoreRow>;
+  return (
+    <ScoreRow who="AI grade for this video" first score={<Score value={`${g.grade.score}/10`} strong title="A guess to help you, made from frames, the words and voice measurements. It decides nothing." />}>
+      <div style={bodyText}>{g.grade.why}</div>
+      {g.grade.fixes.length > 0 && (
+        <div style={bodyText}>
+          <div style={{ fontWeight: 600, color: "var(--ink)" }}>Fix first</div>
+          <ul style={{ margin: "2px 0 0", paddingLeft: 18 }}>{g.grade.fixes.map((f) => <li key={f}>{f}</li>)}</ul>
+        </div>
+      )}
+      <div style={quiet}>{partsLine(g.grade.parts)}</div>
+      {all && all.count > 1 && <div style={quiet}>All their videos: {avg} on average, from {times(all.count)}.</div>}
+    </ScoreRow>
+  );
+}
+
+export function CreatorScores({ name, source, memberId, video, oldNote, scores }: { name: string; source: string; memberId: string; video?: Submission; oldNote?: string | null; scores: Scores }) {
+  const { marks, markFor, onMark } = scores;
+  const person = (rater: Rater, who: string) => {
+    const mark = markFor(rater, source, memberId);
+    const note = mark ? mark.note : rater === "dan" ? oldNote ?? null : null;
+    const mine = marks.me === rater;
+    return (
+      <ScoreRow
+        key={rater}
+        who={mine ? `${who} (you)` : who}
+        score={mine ? <RatingSelect name={name} rating={mark?.rating ?? null} onRate={(r) => onMark(source, memberId, { rating: r })} /> : <Score value={mark?.rating ? `${mark.rating}/10` : "Not rated"} strong={!!mark?.rating} />}
+      >
+        {mine ? <PrivateNote name={name} note={note} onNote={(n) => onMark(source, memberId, { note: n })} placeholder="Add a note" /> : <div style={note ? bodyText : quiet}>{note ?? "No notes yet."}</div>}
+      </ScoreRow>
+    );
+  };
+  return (
+    <div style={{ border: "1px solid var(--line)", borderRadius: 12, padding: "2px 14px", minWidth: 0 }}>
+      <AiRow source={source} memberId={memberId} video={video} grades={marks.grades} />
+      {person("dan", "Dan")}
+      {person("manager", marks.managerName)}
+    </div>
+  );
+}

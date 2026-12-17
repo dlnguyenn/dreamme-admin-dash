@@ -18,9 +18,10 @@ import { CreatorReview, type DecideFn, type TableFn } from "./CreatorReview";
 import { CreatorTeam } from "./CreatorTeam";
 import { Viewer } from "./CreatorViewer";
 import { reviewQueue, withDecisions, type Submission } from "@/lib/creator-review";
-import { markKey, type CreatorMark } from "@/lib/creator-ratings";
+import type { AiGrade } from "@/lib/creator-ai-grades";
+import { markKey, type CreatorMark, type Rater } from "@/lib/creator-ratings";
 import { rawsFor, type DriveFolder } from "@/lib/creator-raws";
-import type { MarkFor, SaveMark } from "./CreatorMark";
+import type { MarkFor, Marks, SaveMark } from "./CreatorMark";
 import { afterClear } from "@/lib/creator-needs";
 import type { NeedsPayload } from "@/lib/creator-needs-db";
 import type { CreatorsView } from "@/lib/creator-tabs";
@@ -43,8 +44,8 @@ export function CreatorsTab({ initialView, onReviewCount }: { initialView?: Crea
   const [team, setTeam] = React.useState<{ members: TeamMember[]; checks: TeamCheck[] } | null>(null);
   const [teamError, setTeamError] = React.useState<string | null>(null);
   const [cards, setCards] = React.useState<PipelineCreator[] | null>(null);
-  // Dan's rating and note per creator, shared by both views so one change shows everywhere at once.
-  const [marks, setMarks] = React.useState<Map<string, CreatorMark>>(() => new Map());
+  // Ratings, notes and AI grades, shared by both views so one change shows everywhere at once.
+  const [marks, setMarks] = React.useState<Marks>(() => ({ dan: new Map(), manager: new Map(), grades: [], me: null, managerName: "Campaign manager" }));
   // Raw-clip folders in Drive. null until loaded, or when the load fails: the cards then say "not checked".
   const [raws, setRaws] = React.useState<{ folders: DriveFolder[]; checked_at: string | null } | null>(null);
   const [needs, setNeeds] = React.useState<NeedsPayload | null>(null);
@@ -107,7 +108,17 @@ export function CreatorsTab({ initialView, onReviewCount }: { initialView?: Crea
     if (--saving.current === 0) loadNeeds();
     return saved;
   };
-  const loadBoth = React.useCallback(() => { loadSubs(); loadNeeds(); }, [loadSubs, loadNeeds]);
+  const loadMarks = React.useCallback(async () => {
+    const map = (rows: CreatorMark[]) => new Map(rows.map((r) => [markKey(r.source, r.member_id), r]));
+    try {
+      setMarks(await getJson("/api/creator-ratings", (j) => ({
+        dan: map(j.marks as CreatorMark[]), manager: map(j.managerMarks as CreatorMark[]), grades: j.grades as AiGrade[], me: j.me as Rater, managerName: j.managerName as string,
+      })));
+    } catch (e) {
+      console.error("creator-ratings load failed", e);
+    }
+  }, []);
+  const loadBoth = React.useCallback(() => { loadSubs(); loadNeeds(); loadMarks(); }, [loadSubs, loadNeeds, loadMarks]);
 
   React.useEffect(() => {
     loadSubs();
@@ -120,12 +131,10 @@ export function CreatorsTab({ initialView, onReviewCount }: { initialView?: Crea
     getJson("/api/creator-raws", (j) => ({ folders: j.folders as DriveFolder[], checked_at: (j.checked_at as string | null) ?? null }))
       .then(setRaws)
       .catch((e) => console.error("creator-raws load failed", e));
-    getJson("/api/creator-ratings", (j) => j.marks as CreatorMark[])
-      .then((rows) => setMarks(new Map(rows.map((r) => [markKey(r.source, r.member_id), r]))))
-      .catch((e) => console.error("creator-ratings load failed", e));
+    loadMarks();
     const t = setInterval(() => setNow(Date.now()), 60_000);
     return () => clearInterval(t);
-  }, [loadSubs]);
+  }, [loadSubs, loadMarks]);
 
   const waiting = needs ? needs.rows.filter((r) => r.status !== "their_turn").length : null;
   const toReview = subs ? reviewQueue(subs, now).to_review.length : null;
@@ -152,11 +161,13 @@ export function CreatorsTab({ initialView, onReviewCount }: { initialView?: Crea
   const decide: DecideFn = (s, decision, note) => save(s, { decision, note });
   const tableIt: TableFn = (s, on) => save(s, { tabled: on });
 
-  const markFor: MarkFor = (source, memberId) => marks.get(markKey(source, memberId));
+  const markFor: MarkFor = (rater, source, memberId) => marks[rater].get(markKey(source, memberId));
   const saveMark: SaveMark = async (source, memberId, patch) => {
+    const { me } = marks;
+    if (!me) return;
     const k = markKey(source, memberId);
-    const before = marks.get(k);
-    const put = (m: CreatorMark | undefined) => setMarks((all) => { const next = new Map(all); if (m) next.set(k, m); else next.delete(k); return next; });
+    const before = marks[me].get(k);
+    const put = (m: CreatorMark | undefined) => setMarks((all) => { const next = new Map(all[me]); if (m) next.set(k, m); else next.delete(k); return { ...all, [me]: next }; });
     put({ source: source as CreatorMark["source"], member_id: memberId, rating: null, note: null, updated_at: new Date().toISOString(), ...before, ...patch });
     try {
       const res = await fetch("/api/creator-ratings", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ source, member_id: memberId, ...patch }) });
@@ -170,6 +181,7 @@ export function CreatorsTab({ initialView, onReviewCount }: { initialView?: Crea
     }
   };
 
+  const scores = { marks, markFor, onMark: saveMark };
   const byId = new Map((cards ?? []).map((c) => [c.id, c]));
   // Decisions made here move videos out of "to review" on the Team list too, before the next refresh.
   const members = team ? withDecisions(team.members, subs ?? []) : null;
@@ -202,12 +214,11 @@ export function CreatorsTab({ initialView, onReviewCount }: { initialView?: Crea
           act={{
             card: (m) => (m.pipeline_id ? byId.get(m.pipeline_id) : undefined),
             onOpenVideo: (c, index, applicant) => setViewer({ id: c.id, index, applicant }),
-            markFor,
-            onMark: saveMark,
+            scores,
           }}
         />
       ) : (
-        <CreatorReview submissions={subs} error={subsError} now={now} onDecide={decide} onTable={tableIt} markFor={markFor} onMark={saveMark} rawsOf={(s) => rawsFor(s, raws?.folders ?? null, raws?.checked_at ?? null, now)} />
+        <CreatorReview submissions={subs} error={subsError} now={now} onDecide={decide} onTable={tableIt} scores={scores} rawsOf={(s) => rawsFor(s, raws?.folders ?? null, raws?.checked_at ?? null, now)} />
       )}
       {open && viewer && (
         <Viewer creator={open} index={viewer.index} onClose={() => setViewer(null)} onIndex={(i) => setViewer({ ...viewer, index: i })} />

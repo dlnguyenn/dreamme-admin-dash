@@ -4,6 +4,8 @@
  * One row per creator per platform (creator_ratings, migration 0154), whatever team they are on, so creators
  * with a video to review but no Team row can be rated too. Only the page writes it; the loaders never do.
  * Separate from the pre-call score on the Creator Pipeline card, and never sent to a creator.
+ * The campaign manager has their own rating and note in creator_manager_ratings (migration 0171), the same shape.
+ * Both people see both; each can only change their own.
  */
 import type { TeamSource } from "./creator-team";
 
@@ -14,6 +16,10 @@ export interface CreatorMark {
   note: string | null;
   updated_at: string;
 }
+
+/** Whose rating and note. The server takes it from the signed-in account, never from what the page sends. */
+export type Rater = "dan" | "manager";
+export const raterFor = (role: string | null | undefined): Rater => (role === "manager" ? "manager" : "dan");
 
 export const RATINGS = [10, 9, 8, 7, 6, 5, 4, 3, 2, 1] as const;
 export const MARK_NOTE_MAX = 2000;
