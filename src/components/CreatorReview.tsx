@@ -11,7 +11,7 @@ import * as React from "react";
 import { Button } from "./ui";
 import { ErrorBanner, InfoWell, InitialsAvatar, hueFromName } from "./porcelain";
 import { linkStyle, SOURCE_LABEL } from "./creator-parts";
-import { PrivateNote, RatingSelect, type MarkFor, type SaveMark } from "./CreatorMark";
+import { CreatorScores, type Scores } from "./CreatorMark";
 import type { RawsState } from "@/lib/creator-raws";
 import { useElementWidth } from "@/lib/useElementWidth";
 import {
@@ -28,7 +28,7 @@ const DECIDED_COLOR: Record<Decision, string> = { approve: "var(--success-text)"
 
 export type DecideFn = (s: Submission, decision: Decision | null, note: string | null) => Promise<string | null>;
 export type TableFn = (s: Submission, on: boolean) => Promise<string | null>;
-interface Acts { onDecide: DecideFn; onTable: TableFn; markFor: MarkFor; onMark: SaveMark; rawsOf: (s: Submission) => RawsState | null }
+interface Acts { onDecide: DecideFn; onTable: TableFn; scores: Scores; rawsOf: (s: Submission) => RawsState | null }
 
 const dayMonth = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" });
 
@@ -214,7 +214,6 @@ function DecisionPanel({ s, now, onDecide, onTable }: { s: Submission; now: numb
 
 function SubmissionRow({ s, now, stacked, acts }: { s: Submission; now: number; stacked: boolean; acts: Acts }) {
   const [showWords, setShowWords] = React.useState(false);
-  const mark = acts.markFor(s.source, s.member_id);
   return (
     <article
       style={{
@@ -229,7 +228,6 @@ function SubmissionRow({ s, now, stacked, acts }: { s: Submission; now: number; 
         <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
           <InitialsAvatar name={s.creator_name} hue={hueFromName(s.creator_name)} size={30} />
           <h3 style={{ margin: 0, font: "650 16.5px var(--font-ui)", color: "var(--ink)" }}>{s.creator_name}</h3>
-          <RatingSelect name={s.creator_name} rating={mark?.rating ?? null} onRate={(r) => acts.onMark(s.source, s.member_id, { rating: r })} />
         </div>
         <div style={{ font: "500 12.5px/1.5 var(--font-ui)", color: "var(--ink-3)", fontVariantNumeric: "tabular-nums" }}>{sentLine(s, now)}</div>
         {s.title && <div style={{ font: "600 13.5px/1.45 var(--font-ui)", color: "var(--ink)" }}>{s.title}</div>}
@@ -240,9 +238,10 @@ function SubmissionRow({ s, now, stacked, acts }: { s: Submission; now: number; 
         )}
         {s.trimmed && <div style={{ font: "400 12.5px var(--font-ui)", color: "var(--warning-text)" }}>This copy is cut short. Watch the full video on {label(s.source)} before approving.</div>}
         <RawsLine s={s} raws={acts.rawsOf(s)} />
-        {/* Dan's own note on the creator. Kept out of the decision panel, whose note goes to the creator. */}
-        <div style={{ maxWidth: "62ch", marginTop: 2 }}>
-          <PrivateNote name={s.creator_name} note={mark?.note ?? null} onNote={(n) => acts.onMark(s.source, s.member_id, { note: n })} label={`Your notes on ${firstName(s.creator_name)}, creators never see these`} placeholder="Add a note" />
+        {/* Kept out of the decision panel, whose note goes to the creator. */}
+        <div style={{ maxWidth: "62ch", marginTop: 4, display: "grid", gap: 6 }}>
+          <div style={{ font: "400 12.5px var(--font-ui)", color: "var(--ink-3)" }}>Ratings and notes. Creators never see these.</div>
+          <CreatorScores name={s.creator_name} source={s.source} memberId={s.member_id} video={s} scores={acts.scores} />
         </div>
         <div style={{ display: "flex", gap: 16, flexWrap: "wrap", marginTop: 2 }}>
           {s.transcript && (
@@ -275,8 +274,8 @@ function Group({ title, hint, rows, now, stacked, acts }: { title: string; hint?
   );
 }
 
-export function CreatorReview({ submissions, error, now, onDecide, onTable, markFor, onMark, rawsOf }: { submissions: Submission[] | null; error: string | null; now: number } & Acts) {
-  const acts: Acts = { onDecide, onTable, markFor, onMark, rawsOf };
+export function CreatorReview({ submissions, error, now, onDecide, onTable, scores, rawsOf }: { submissions: Submission[] | null; error: string | null; now: number } & Acts) {
+  const acts: Acts = { onDecide, onTable, scores, rawsOf };
   const [ref, width] = useElementWidth<HTMLDivElement>();
   // Three columns need about 760px of page; the sidebar takes part of the window, so measure the page itself.
   const stacked = width > 0 && width < 760;
