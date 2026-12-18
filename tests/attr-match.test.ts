@@ -527,3 +527,40 @@ describe("storeUrlFor with a click id (the Play install referrer)", () => {
     expect(storeUrlFor("android")).not.toContain("referrer");
   });
 });
+
+// ── iPad compatibility mode and timezone aliases ───────────────────────
+
+describe("the same device described two ways", () => {
+  const AT = "2026-10-18T12:00:00.000Z";
+  const T = (ms: number) => new Date(Date.parse(AT) + ms).toISOString();
+  const base = { os_version: "26.6.2", screen_scale: 2, timezone: "America/New_York" };
+  // an iPhone-only app on an iPad gets an iPhone-size window
+  const ipad = { ...base, ip: "203.0.113.9", platform: "ios", first_open_at: T(30_000), device_model: "iPad13,18", screen_w: 375, screen_h: 667, locale: "en-US" };
+  const tap = { ...base, click_id: "ipad-tap", clicked_at: AT, ip: "203.0.113.9", platform_hint: "ios", fbclid: "f1", model: "iPad13,18", screen_w: 820, screen_h: 1180, lang: "en-US" };
+
+  it("ignores the screen when an iPad install reports an iPhone-size window", () => {
+    const c = compareFingerprint({ model: "iPad13,18", screen_w: 375, screen_h: 667 }, { model: "iPad13,18", screen_w: 820, screen_h: 1180 });
+    expect(c.conflict).toEqual([]);
+    expect(c.agree).toEqual(["model"]);
+    expect(pickMatch(ipad, [tap])).toMatchObject({ click: { click_id: "ipad-tap" }, confidence: "high", method: "exact_ip" });
+    expect(pickMatch({ ...ipad, screen_w: 390, screen_h: 844 }, [tap])?.method).toBe("exact_ip");
+  });
+
+  it("still rejects a different iPad, a full-size iPad screen that differs, and any iPhone screen that differs", () => {
+    expect(pickMatch({ ...ipad, device_model: "iPad7,5" }, [tap])).toBeNull();
+    expect(pickMatch({ ...ipad, screen_w: 1024, screen_h: 1366 }, [tap])).toBeNull();
+    expect(compareFingerprint({ model: "iPhone14,8", screen_w: 375, screen_h: 667 }, { model: "iPhone14,8", screen_w: 428, screen_h: 926 }).conflict).toEqual(["screen"]);
+  });
+
+  it("treats old and new names of one timezone as the same zone", () => {
+    const tz = (a: string, b: string) => compareFingerprint({ timezone: a }, { timezone: b });
+    expect(tz("US/Eastern", "America/New_York").agree).toEqual(["timezone"]);
+    expect(tz("America/Indiana/Indianapolis", "America/Indianapolis").agree).toEqual(["timezone"]);
+    // same clock time, different zone: still a conflict
+    expect(tz("America/New_York", "America/Detroit").conflict).toEqual(["timezone"]);
+    expect(tz("America/New_York", "America/Chicago").conflict).toEqual(["timezone"]);
+    // junk compares as plain text and never throws
+    expect(tz("Not/AZone", "not/azone").agree).toEqual(["timezone"]);
+    expect(tz("Not/AZone", "America/Chicago").conflict).toEqual(["timezone"]);
+  });
+});
