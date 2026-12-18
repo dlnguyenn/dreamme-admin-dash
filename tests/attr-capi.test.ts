@@ -98,6 +98,14 @@ describe("classify", () => {
 // ── selection ──────────────────────────────────────────────────────────
 
 describe("selectConversions", () => {
+  it("sends trials and paid starts only for Meta ad clicks, never invites or creator links", () => {
+    const paid = rc({ id: "e2", period_type: "NORMAL", original_transaction_id: "otid-2", price_usd: 1 });
+    expect(select([install()], [click()], [rc(), paid])).toHaveLength(2);
+    for (const media_source of ["invite", "creator", null]) {
+      expect(select([install()], [click({ media_source })], [rc(), paid])).toHaveLength(0);
+    }
+  });
+
   it("forwards an attributed trial: install via dm_install_id, click via matched_click_id", () => {
     const out = select([install()], [click()], [rc()]);
     expect(out).toHaveLength(1);

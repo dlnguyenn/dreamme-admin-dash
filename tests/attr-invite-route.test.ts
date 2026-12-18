@@ -58,3 +58,32 @@ describe("invite link /i/<code>", () => {
     expect(inserted[0]).toMatchObject({ media_source: "meta", campaign_id: "123", invite_code: null });
   });
 });
+
+describe("Apple campaign token on the App Store URL", () => {
+  const APP = "https://apps.apple.com/us/app/dreamme-glp-1-tracker-pet/id6755569693";
+  const storeUrl = async (path: string, code?: string) =>
+    atob((await (await hit(path, code)).text()).match(/atob\("([^"]+)"\)/)![1]);
+
+  beforeEach(() => {
+    pending.length = 0;
+    vi.unstubAllEnvs();
+  });
+
+  it("names the link kind, a bad invite code included", async () => {
+    vi.stubEnv("APPLE_CAMPAIGN_PROVIDER_ID", "123456");
+    expect(await storeUrl("/l?src=meta")).toBe(`${APP}?pt=123456&ct=ad_link&mt=8`);
+    expect(await storeUrl("/i/k7m2qpz", "k7m2qpz")).toBe(`${APP}?pt=123456&ct=invite_link&mt=8`);
+    expect(await storeUrl("/i/nope", "nope")).toBe(`${APP}?pt=123456&ct=invite_link&mt=8`);
+  });
+
+  it("leaves the URL alone when the id is missing or not a number, and never touches Google Play", async () => {
+    vi.stubEnv("APPLE_CAMPAIGN_PROVIDER_ID", "");
+    expect(await storeUrl("/l?src=meta")).toBe(APP);
+    vi.stubEnv("APPLE_CAMPAIGN_PROVIDER_ID", "abc&x=1");
+    expect(await storeUrl("/l?src=meta")).toBe(APP);
+    vi.stubEnv("APPLE_CAMPAIGN_PROVIDER_ID", "123456");
+    const { withAppleCampaign } = await import("@/lib/attr-link-route");
+    const play = "https://play.google.com/store/apps/details?id=com.dreamme.app";
+    expect(withAppleCampaign(play, "ad_link")).toBe(play);
+  });
+});

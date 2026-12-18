@@ -208,6 +208,23 @@ export interface FingerprintComparison {
 const langPrimary = (v: string) => v.toLowerCase().replace("_", "-").split("-")[0];
 const versionParts = (v: string) => v.split(".").map((n) => Number(n) || 0);
 
+/** Old and new names of one timezone ("US/Eastern", "America/New_York")
+ *  resolve to the same canonical name. An unknown name compares as text. */
+function canonicalTimezone(v: string): string {
+  const tz = v.trim();
+  try {
+    return new Intl.DateTimeFormat("en-US", { timeZone: tz }).resolvedOptions().timeZone.toLowerCase();
+  } catch {
+    return tz.toLowerCase();
+  }
+}
+
+/** The app is iPhone-only, so on an iPad iOS can give it an iPhone-size
+ *  window, and the SDK reports that instead of the iPad's real screen. The
+ *  widest iPhone is 440 points; the narrowest iPad is 744. */
+const isIpadInPhoneWindow = (f: Fingerprint) =>
+  /^ipad/i.test(f.model?.trim() ?? "") && Math.min(f.screen_w ?? Infinity, f.screen_h ?? Infinity) < 600;
+
 /** Field-by-field agreement. Only fields present on BOTH sides count; a
  *  field missing on either side is neither agreement nor conflict.
  *  os_version is ordered: an install on a NEWER iOS than the click is the
@@ -233,7 +250,7 @@ export function compareFingerprint(install: Fingerprint, click: Fingerprint): Fi
   if (install.screen_scale && click.screen_scale) {
     mark("screen_scale", Math.abs(install.screen_scale - click.screen_scale) <= 0.05);
   }
-  if (install.screen_w && install.screen_h && click.screen_w && click.screen_h) {
+  if (install.screen_w && install.screen_h && click.screen_w && click.screen_h && !isIpadInPhoneWindow(install)) {
     const same = (a: number, b: number) => Math.abs(a - b) <= 1;
     mark(
       "screen",
@@ -242,7 +259,7 @@ export function compareFingerprint(install: Fingerprint, click: Fingerprint): Fi
     );
   }
   if (install.timezone && click.timezone) {
-    mark("timezone", install.timezone.trim().toLowerCase() === click.timezone.trim().toLowerCase());
+    mark("timezone", canonicalTimezone(install.timezone) === canonicalTimezone(click.timezone));
   }
   if (install.lang && click.lang) {
     mark("lang", langPrimary(install.lang) === langPrimary(click.lang));

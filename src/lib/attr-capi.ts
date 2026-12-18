@@ -236,7 +236,8 @@ export function selectConversions(
       (ev.app_user_id ? installByUser.get(ev.app_user_id) : undefined);
     if (!isEligibleInstall(install)) continue;
     const click = clickById.get(install.matched_click_id);
-    if (!click) continue;
+    // Meta ad clicks only: an invite or creator link is not Meta's to learn from
+    if (!click || click.media_source !== "meta") continue;
     out.push({ kind, event_name: eventName, event_id: otid, event_at: ev.event_at, install, click, rc: ev });
   }
   // deterministic order: oldest conversion first

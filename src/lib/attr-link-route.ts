@@ -20,6 +20,17 @@ export interface LinkClickOptions {
   preview?: LinkPageInput["preview"];
 }
 
+/** Apple's own count of downloads from our links (App Store Connect >
+ *  Analytics > Campaigns), the outside number our match rate is checked
+ *  against. `pt` is the account's public provider id, from any campaign link
+ *  App Store Connect generates; without it the URL is left alone. One name
+ *  per link kind: Apple hides a campaign with under 5 downloads. */
+export function withAppleCampaign(storeUrl: string, campaign: "ad_link" | "invite_link"): string {
+  const pt = process.env.APPLE_CAMPAIGN_PROVIDER_ID?.trim();
+  if (!pt || !/^\d+$/.test(pt) || !storeUrl.startsWith("https://apps.apple.com/")) return storeUrl;
+  return `${storeUrl}?pt=${pt}&ct=${campaign}&mt=8`;
+}
+
 /** The shared click handler: log the click (unless a bot) after the
  *  response, and return the store-redirect page. */
 export async function handleLinkClick(req: Request, opts: LinkClickOptions = {}): Promise<Response> {
@@ -81,7 +92,8 @@ export async function handleLinkClick(req: Request, opts: LinkClickOptions = {})
 
   // Android: the Play URL carries this click's id as the install referrer,
   // which the app reads back at first open (an exact match, no IP needed).
-  return new Response(renderLinkPage({ storeUrl: storeUrlFor(platform, clickId), clickId, pageUrl: opts.pageUrl, preview: opts.preview }), {
+  const storeUrl = withAppleCampaign(storeUrlFor(platform, clickId), opts.mediaSource === "invite" ? "invite_link" : "ad_link");
+  return new Response(renderLinkPage({ storeUrl, clickId, pageUrl: opts.pageUrl, preview: opts.preview }), {
     status: 200,
     headers: {
       "Content-Type": "text/html; charset=utf-8",
