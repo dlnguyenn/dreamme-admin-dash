@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { checkAdminAuth } from "@/lib/auth-ingest";
 import { creativePipelineDbConfigured } from "@/lib/creative-pipeline";
 import { buildView, parsePostInput, parseStatInput, type OrganicStat } from "@/lib/organic-pipeline";
+import { accountReadiness } from "@/lib/organic-readiness";
 import { listOrganicPosts, listOrganicStats, savePost, saveStats } from "@/lib/organic-pipeline-db";
 
 export const runtime = "nodejs";
@@ -13,7 +14,8 @@ export async function GET(req: Request) {
   if (!creativePipelineDbConfigured()) return NextResponse.json({ ok: false, error: "Supabase service role not configured" }, { status: 500 });
   try {
     const [posts, stats] = await Promise.all([listOrganicPosts(), listOrganicStats(30)]);
-    return NextResponse.json(buildView(posts, stats, Date.now()));
+    const now = Date.now();
+    return NextResponse.json({ ...buildView(posts, stats, now), readiness: accountReadiness(posts, now) });
   } catch (e) {
     return NextResponse.json({ ok: false, error: e instanceof Error ? e.message : String(e) }, { status: 500 });
   }
