@@ -18,6 +18,7 @@ import { useIsMobile } from "@/lib/useIsMobile";
 import { useElementWidth } from "@/lib/useElementWidth";
 import type { OverviewPayload } from "@/lib/overview";
 import type { ChangesPayload } from "@/lib/overview-changes";
+import { patternAlerts, type OverviewAdsPayload } from "@/lib/overview-ads";
 import {
   overviewLayout,
   STRIP_COLUMNS,
@@ -31,6 +32,7 @@ import { ViewsPanel } from "./overview/ViewsPanel";
 import { AttributionPanel } from "./overview/AttributionPanel";
 import { MorningPanel } from "./overview/MorningPanel";
 import { PaidPanel } from "./overview/PaidPanel";
+import { AdsPanel } from "./overview/AdsPanel";
 import { MrrPanel } from "./overview/MrrPanel";
 import { NeedsAttention } from "./overview/NeedsAttention";
 import { ChangesCard } from "./overview/ChangesCard";
@@ -59,6 +61,7 @@ type SectionId =
   | "mrr"
   | "attribution"
   | "paid"
+  | "ads"
   | "competitors"
   | "experiments"
   | "creators"
@@ -75,6 +78,7 @@ const SECTION_LABELS: Record<SectionId, string> = {
   mrr: "MRR growth",
   attribution: "Where they heard about us",
   paid: "Paid",
+  ads: "Ad performance",
   competitors: "Competitor ads",
   experiments: "Experiments",
   creators: "Creators",
@@ -383,11 +387,25 @@ export function Overview({
   const [changes, setChanges] = React.useState<ChangesPayload | null>(null);
   const [changesError, setChangesError] = React.useState<string | null>(null);
   const [changesLoading, setChangesLoading] = React.useState(true);
+  const [ads, setAds] = React.useState<OverviewAdsPayload | null>(null);
+  const [adsError, setAdsError] = React.useState<string | null>(null);
   const togglePanel = (p: TrialPanel) => setTrialPanel((cur) => (cur === p ? null : p));
+
+  const loadAds = React.useCallback((fresh = false) => {
+    fetch(fresh ? "/api/overview/ads?fresh=1" : "/api/overview/ads", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((b: { ok: boolean; error?: string } & OverviewAdsPayload) => {
+        if (!b.ok) throw new Error(b.error ?? "failed");
+        setAds(b);
+        setAdsError(null);
+      })
+      .catch((e) => setAdsError(e instanceof Error ? e.message : String(e)));
+  }, []);
 
   // fresh: skip the server cache (Refresh button, after queuing posts). The
   // 2-minute poll reads the cached copy, which refreshes itself in the background.
   const load = React.useCallback(async (fresh = false) => {
+    loadAds(fresh);
     // Trial insights and the change chart load beside the overview and never block it.
     fetch(fresh ? "/api/overview/trial-insights?fresh=1" : "/api/overview/trial-insights", { cache: "no-store" })
       .then((r) => r.json())
@@ -419,7 +437,7 @@ export function Overview({
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [loadAds]);
 
   React.useEffect(() => {
     load();
@@ -452,7 +470,14 @@ export function Overview({
         )
       : [],
   );
-  const alerts = data?.urgent?.filter((a) => !inCard.has(a.id)) ?? null;
+  const urgent = data?.urgent?.filter((a) => !inCard.has(a.id)) ?? null;
+  const alerts = urgent && [...urgent, ...patternAlerts(ads)];
+  // An ad pattern's row opens its evidence on this page instead of another tab.
+  const openFromNeeds = (id: DashId) => {
+    if (id !== "overview") return onNavigate(id);
+    if (!show("ads")) toggle("ads");
+    setTimeout(() => document.getElementById("ad-patterns")?.scrollIntoView({ block: "center" }), 50);
+  };
   const needsCounts: NeedsYouCounts = {
     ...counts,
     experimentsNeedYou: data?.experiments?.counts.needsYou ?? null,
@@ -611,7 +636,7 @@ export function Overview({
               alignItems: "stretch",
             }}
           >
-            <NeedsAttention alerts={alerts} counts={needsCounts} onNavigate={onNavigate} />
+            <NeedsAttention alerts={alerts} counts={needsCounts} onNavigate={openFromNeeds} />
             {show("changes") && (
               <ChangesCard
                 data={changes}
@@ -635,6 +660,10 @@ export function Overview({
 
           {show("paid") && (
             <OvCard id="paid"><PaidPanel paid={data?.paid ?? null} onOpen={() => onNavigate("marketing")} /></OvCard>
+          )}
+
+          {show("ads") && (
+            <OvCard id="ads"><AdsPanel data={ads} error={adsError} onRetry={() => loadAds(true)} /></OvCard>
           )}
 
           <TwoCol

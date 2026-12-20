@@ -15,6 +15,7 @@
 
 import * as React from "react";
 import type { UrgentAlert } from "@/lib/overview-alerts";
+import { PATTERN_ALERT_PREFIX } from "@/lib/overview-ads";
 import {
   actionWord,
   mergeNeedsYou,
@@ -77,7 +78,12 @@ export function NeedsAttention({
       else delete next[a.id];
       // Drop entries for items that no longer exist so the map can't grow
       // forever. Only when the alerts loaded: a failed load lists none of them.
-      if (alerts != null) for (const id of Object.keys(next)) if (!items.some((x) => x.id === id)) delete next[id];
+      // Ad patterns load on their own, so a missing one may just not be here yet.
+      if (alerts != null) {
+        for (const id of Object.keys(next)) {
+          if (!id.startsWith(PATTERN_ALERT_PREFIX) && !items.some((x) => x.id === id)) delete next[id];
+        }
+      }
       try {
         localStorage.setItem(DISMISSED_KEY, JSON.stringify(next));
       } catch {
