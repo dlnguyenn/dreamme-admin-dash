@@ -36,7 +36,7 @@ const COLS: { k: ColKey; title: string; sub: string; phone?: string; width: numb
   { k: "hook", title: "Hook", sub: "watched 3s", phone: "Hook", width: 88, tip: "Of everyone shown the video, the share who watched 3 seconds", fmt: (n) => pct(n) },
   { k: "hold", title: "Hold", sub: "stayed on", phone: "Hold", width: 88, tip: "Of those who watched 3 seconds, the share who watched 15 seconds or to the end", fmt: (n) => pct(n) },
   // No `phone` label: on a phone this is its own line, not a sixth stat.
-  { k: "watch", title: "Watch", sub: "average", width: 64, tip: "Average time watched, out of everyone who started the video", fmt: secs },
+  { k: "watch", title: "Watch", sub: "average", width: 64, tip: "Average time watched, out of everyone who started the video. Meta gives whole seconds a day, so read it to about half a second", fmt: secs },
   { k: "ctr", title: "CTR", sub: "clicked", phone: "CTR", width: 72, tip: "Clicks of any kind, out of everyone shown the ad", fmt: (n) => pct(n, 2) },
   { k: "clickToInstall", title: "Click to install", sub: "of clicks", phone: "To install", width: 108, tip: "Installs Singular counted, out of clicks", fmt: (n) => pct(n) },
   { k: "installToTrial", title: "Install to trial", sub: "of installs", phone: "To trial", width: 104, tip: "Trials Singular counted, out of installs", fmt: (n) => pct(n) },
@@ -129,11 +129,26 @@ function AdThumb({ ad }: { ad: AdRow }) {
   );
 }
 
+/**
+ * Long ad names are cut in the middle, not at the end: names in one test share
+ * their start ("UGC - ord2e41-007_1...") and differ at the end.
+ */
+function MiddleCut({ text }: { text: string }) {
+  const TAIL = 10;
+  if (text.length <= TAIL + 14) return <span style={{ ...ellipsis, minWidth: 0 }}>{text}</span>;
+  return (
+    <>
+      <span style={{ ...ellipsis, minWidth: 0, flexShrink: 1 }}>{text.slice(0, -TAIL)}</span>
+      <span style={{ flex: "none" }}>{text.slice(-TAIL)}</span>
+    </>
+  );
+}
+
 function AdName({ ad, extra }: { ad: AdRow; extra?: string }) {
   return (
     <div style={{ minWidth: 0, flex: 1 }}>
-      <div title={ad.name} style={{ font: ui(ad.thin ? "500 13px" : "600 13px"), color: ad.thin ? "var(--ink-2)" : "var(--ink)", ...ellipsis }}>
-        {ad.name}
+      <div title={ad.name} style={{ display: "flex", font: ui(ad.thin ? "500 13px" : "600 13px"), color: ad.thin ? "var(--ink-2)" : "var(--ink)", whiteSpace: "nowrap" }}>
+        <MiddleCut text={ad.name} />
       </div>
       <span style={sub}>
         {ad.live ? (

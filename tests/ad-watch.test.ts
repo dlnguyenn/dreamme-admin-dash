@@ -36,29 +36,29 @@ describe("watch time", () => {
 describe("where people leave", () => {
   const v = (curve: number[], finished: number, plays = 10000): AdWatch => ({ plays, avg: 5, finished, curve });
   const real = {
-    ugc: v([100, 91, 73, 53, 31, 19, 13, 9, 7, 0, 0, 0, 0, 0, 0], 0.07),
-    danielle: v([100, 85, 57, 39, 34, 32, 30, 29, 28, 26, 25, 24, 19, 17, 15], 0.05),
-    checkin: v([100, 86, 63, 55, 50, 47, 45, 44, 42, 31, 21, 19, 16, 14, 13], 0.09),
-    stacey: v([100, 93, 71, 56, 49, 43, 39, 31, 27, 24, 22, 21, 20, 19, 18], 0.1),
-    things: v([100, 90, 66, 50, 43, 39, 37, 35, 33, 32, 31, 30, 28, 27, 26], 0.1),
+    short: v([100, 91, 73, 53, 31, 19, 13, 9, 7, 0, 0, 0, 0, 0, 0], 0.07),
+    slowStart: v([100, 85, 57, 39, 34, 32, 30, 29, 28, 26, 25, 24, 19, 17, 15], 0.05),
+    cliff: v([100, 86, 63, 55, 50, 47, 45, 44, 42, 31, 21, 19, 16, 14, 13], 0.09),
+    holder: v([100, 93, 71, 56, 49, 43, 39, 31, 27, 24, 22, 21, 20, 19, 18], 0.1),
+    steady: v([100, 90, 66, 50, 43, 39, 37, 35, 33, 32, 31, 30, 28, 27, 26], 0.1),
   };
   const read = (k: keyof typeof real) => readDropoff(real[k], Object.entries(real).flatMap(([n, w]) => (n === k ? [] : [w])))!;
 
   it("reads five real ads the way a person would", () => {
-    expect(read("ugc")).toMatchObject({ lead: "No single bad moment.", end: 8, ends: true, drop: null });
-    expect(read("ugc").rest).toMatch(/1 in 3 every second\. The video ends at about 9s\.$/);
-    expect(read("danielle")).toMatchObject({ lead: "The opening loses them.", rest: "Half are gone by 2.4s. Typical in this campaign is 3.5s." });
-    expect(read("checkin")).toMatchObject({ lead: "Sharp drop from 8s to 10s.", drop: { from: 8, to: 10 } });
-    expect(read("stacey").lead).toBe("Holds after the opening.");
-    expect(read("things").rest).toBe("Half are gone by 3.0s, then people stay: 26 in 100 are still watching at 14s.");
+    expect(read("short")).toMatchObject({ lead: "No single bad moment.", end: 8, ends: true, drop: null });
+    expect(read("short").rest).toMatch(/1 in 3 every second\. The video ends at about 9s\.$/);
+    expect(read("slowStart")).toMatchObject({ lead: "The opening loses them.", rest: "Half are gone by 2.4s. Typical in this campaign is 3.5s." });
+    expect(read("cliff")).toMatchObject({ lead: "Sharp drop from 8s to 10s.", drop: { from: 8, to: 10 } });
+    expect(read("holder").lead).toBe("Holds after the opening.");
+    expect(read("steady").rest).toBe("Half are gone by 3.0s, then people stay: 26 in 100 are still watching at 14s.");
   });
 
   it("compares only with videos that run at least as long", () => {
-    expect(read("ugc").typicalVideos).toBe(4);
-    expect(read("checkin").typicalVideos).toBe(3); // the 9s one is left out
-    const t = read("checkin").typical!;
+    expect(read("short").typicalVideos).toBe(4);
+    expect(read("cliff").typicalVideos).toBe(3); // the 9s one is left out
+    const t = read("cliff").typical!;
     expect(t.every((x, i) => i === 0 || x <= t[i - 1])).toBe(true);
-    expect(readDropoff(real.checkin, [real.ugc, real.stacey])!.typical).toBeNull();
+    expect(readDropoff(real.cliff, [real.short, real.holder])!.typical).toBeNull();
   });
 
   it("doesn't call a long video nobody finishes a short one", () => {
@@ -68,7 +68,7 @@ describe("where people leave", () => {
   });
 
   it("won't judge a handful of plays", () => {
-    expect(readDropoff(v(real.checkin.curve!, 0.04, 312), [])).toMatchObject({ lead: "Too few plays to judge.", half: null, drop: null, typical: null });
+    expect(readDropoff(v(real.cliff.curve!, 0.04, 312), [])).toMatchObject({ lead: "Too few plays to judge.", half: null, drop: null, typical: null });
   });
 });
 
