@@ -3,7 +3,7 @@
 /**
  * Organic Pipeline tab: the posts Dan makes himself on DreamMe's own social
  * accounts. Top: how the posted ones are doing (views, engagement, posting
- * days), then every live post as a video tile, or the same posts by account or
+ * days), then which accounts have posts ready, then every live post as a video tile, or the same posts by account or
  * story. Below: what is scheduled, then the drafts. A tile opens the post
  * (OrganicPostDialog). Data: /api/organic-pipeline, src/lib/organic-pipeline.ts.
  */
@@ -13,6 +13,7 @@ import { PageHeader } from "./Shell";
 import { Icons, type IconName } from "./Icons";
 import { Card, ErrorBanner, Segmented } from "./porcelain";
 import { OrganicPostDialog } from "./OrganicPostDialog";
+import { OrganicReadiness } from "./OrganicReadiness";
 import { Badge, badgeOf, day, dayOf, ellipsis, label, LineChart, num, orDash, pct, platformName, plural, small, where, type Point } from "./OrganicParts";
 import { useIsMobile } from "@/lib/useIsMobile";
 import { windowRange } from "@/lib/creator-performance-view";
@@ -20,6 +21,7 @@ import {
   engagementRate, ENGAGEMENT_MIN_VIEWS, groupStats, sortPosts, stageOf, typicalViews,
   type OrganicPipelineView, type OrganicPost, type PerfPost, type PerfWindow, type PostSort, type StoryGroup,
 } from "@/lib/organic-pipeline";
+import type { AccountReady } from "@/lib/organic-readiness";
 
 type WinKey = "d14" | "d30";
 type ListKey = "posts" | "accounts" | "stories";
@@ -37,7 +39,7 @@ const big: React.CSSProperties = { font: "650 32px/1.1 var(--font-ui)", letterSp
 const control: React.CSSProperties = { height: 40, boxSizing: "border-box", borderRadius: 10, border: "1px solid var(--line)", background: "var(--surface)", color: "var(--ink)", font: "500 13.5px var(--font-ui)", padding: "0 12px", minWidth: 0 };
 
 export function OrganicPipeline() {
-  const [data, setData] = React.useState<OrganicPipelineView | null>(null);
+  const [data, setData] = React.useState<(OrganicPipelineView & { readiness: AccountReady[] }) | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [win, setWin] = React.useState<WinKey>("d14");
   const [list, setList] = React.useState<ListKey>("posts");
@@ -100,6 +102,7 @@ export function OrganicPipeline() {
       {data && w && (
         <>
           <Summary w={w} days={win === "d14" ? 14 : 30} isPhone={isPhone} />
+          <OrganicReadiness accounts={data.readiness} isPhone={isPhone} titleStyle={sectionTitle} />
 
           <section style={{ marginTop: 32 }}>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
