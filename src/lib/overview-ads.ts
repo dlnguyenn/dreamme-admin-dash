@@ -230,6 +230,9 @@ export function aggregate(meta: AdDayRow[], singular: SingularAdRow[], since: st
   const inside = (d: string) => d >= since && d <= until;
   const videoIds = new Map<string, string>();
   for (const r of meta) if (r.video_id) videoIds.set(r.ad_id, r.video_id);
+  // Meta leaves video_id empty on some video ads (dynamic creatives, some
+  // partnership ads). Plays prove it is a video, so key it by its own ad.
+  for (const r of video) if ((r.plays ?? 0) > 0 && !videoIds.has(r.ad_id)) videoIds.set(r.ad_id, `ad:${r.ad_id}`);
 
   const ads = new Map<string, AdAgg>();
   for (const r of meta) {

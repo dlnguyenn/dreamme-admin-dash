@@ -83,13 +83,23 @@ describe("watch time on the card", () => {
       day({ ad_id: "big", plays: 3000, avg_watch_s: 4 }),
       day({ ad_id: "small", plays: 1000, avg_watch_s: 8 }),
       day({ ad_id: "big", date: "2026-12-18", plays: 9000, avg_watch_s: 20 }),
-      day({ ad_id: "img", plays: 9000, avg_watch_s: 30 }),
+      day({ ad_id: "img", plays: 0, avg_watch_s: 0 }),
     ];
     const c = buildWindow([ad("big", "v1"), ad("small", "v2"), ad("img", null)], [], 14, UNTIL, video).campaigns[0];
     const by = Object.fromEntries(c.ads.map((a) => [a.id, a]));
     expect(by.big.watch).toBeCloseTo(4);
     expect(by.img).toMatchObject({ watch: null, dropoff: null });
     expect(c.total.watch).toBeCloseTo(5);
+  });
+
+  it("treats an ad with plays as a video even when Meta gives no video_id", () => {
+    const video = [day({ ad_id: "noid", plays: 2000, avg_watch_s: 6 })];
+    const c = buildWindow([ad("noid", null), ad("img", null)], [], 14, UNTIL, video).campaigns[0];
+    const by = Object.fromEntries(c.ads.map((a) => [a.id, a]));
+    expect(by.noid).toMatchObject({ video: true });
+    expect(by.noid.watch).toBeCloseTo(6);
+    expect(by.noid.hook).toBeCloseTo(0.4);
+    expect(by.img).toMatchObject({ video: false, watch: null, hook: null });
   });
 
   it("shows no watch time, not zero, when none was read", () => {
