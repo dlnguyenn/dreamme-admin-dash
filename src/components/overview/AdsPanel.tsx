@@ -1,0 +1,607 @@
+"use client";
+
+/**
+ * Overview > Ad performance: every iOS ad with its creative stats beside what
+ * Singular says it produced, grouped by campaign, then "What tracks with
+ * trials" (AdPatterns.tsx). The numbers' rules live in src/lib/overview-ads.ts.
+ *
+ * The five rates are compared with the ad's OWN campaign in a neutral bar:
+ * until a stat tracks with trials, higher is not proven to be better, so it
+ * gets no green or red. Only cost per trial does.
+ */
+
+import * as React from "react";
+import { Icons } from "../Icons";
+import { Card, Segmented, SectionHeader } from "../porcelain";
+import { useIsMobile } from "@/lib/useIsMobile";
+import { useElementWidth } from "@/lib/useElementWidth";
+import {
+  AD_WINDOWS,
+  MIN_ROW_SPEND,
+  MIN_TRIALS,
+  type AdCampaign,
+  type AdRow,
+  type AdStats,
+  type AdWindowData,
+  type OverviewAdsPayload,
+} from "@/lib/overview-ads";
+import { AdPatterns, pct, plural, ui } from "./AdPatterns";
+import { EmptyState, fmtMoney, relTime, shortDay } from "./shared";
+
+type ColKey = "spend" | "hook" | "hold" | "ctr" | "clickToInstall" | "installToTrial" | "costPerTrial";
+
+const COLS: { k: ColKey; title: string; sub: string; phone?: string; width: number; tip: string; fmt: (n: number | null) => string }[] = [
+  { k: "spend", title: "Spend", sub: "", width: 70, tip: "Meta spend in this window", fmt: (n) => fmtMoney(n) },
+  { k: "hook", title: "Hook", sub: "watched 3s", phone: "Hook", width: 88, tip: "Of everyone shown the video, the share who watched 3 seconds", fmt: (n) => pct(n) },
+  { k: "hold", title: "Hold", sub: "stayed on", phone: "Hold", width: 88, tip: "Of those who watched 3 seconds, the share who watched 15 seconds or to the end", fmt: (n) => pct(n) },
+  { k: "ctr", title: "CTR", sub: "clicked", phone: "CTR", width: 72, tip: "Clicks of any kind, out of everyone shown the ad", fmt: (n) => pct(n, 2) },
+  { k: "clickToInstall", title: "Click to install", sub: "of clicks", phone: "To install", width: 108, tip: "Installs Singular counted, out of clicks", fmt: (n) => pct(n) },
+  { k: "installToTrial", title: "Install to trial", sub: "of installs", phone: "To trial", width: 104, tip: "Trials Singular counted, out of installs", fmt: (n) => pct(n) },
+  { k: "costPerTrial", title: "Cost per trial", sub: "spend ÷ trials", width: 134, tip: "Meta spend ÷ Singular trials. Cheapest first when sorted", fmt: (n) => fmtMoney(n, 2) },
+];
+const RATES = COLS.filter((c) => c.phone);
+
+const ellipsis: React.CSSProperties = { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" };
+const sub: React.CSSProperties = { display: "block", font: ui("400 12px"), color: "var(--ink-3)", marginTop: 2, ...ellipsis };
+const quiet: React.CSSProperties = {
+  background: "none",
+  border: "none",
+  padding: "6px 0",
+  font: ui("500 12.5px"),
+  color: "var(--ink-3)",
+  textDecoration: "underline",
+  cursor: "pointer",
+};
+
+// ---------------------------------------------------------------------------
+// Cells
+
+/** Dollars at full strength, cents dimmed. */
+function Cost({ a }: { a: AdStats }) {
+  if (a.trials <= 0 || a.costPerTrial == null) return <>—</>;
+  const [d, c] = fmtMoney(a.costPerTrial, 2).split(".");
+  return (
+    <>
+      {d}
+      <span style={{ color: "var(--ink-3)" }}>.{c}</span>
+    </>
+  );
+}
+
+/** Centre tick = the campaign's own figure; the fill runs to ±50% of it. */
+function Bar({ v, base, left }: { v: number | null; base: number | null; left?: boolean }) {
+  if (v == null || base == null || base <= 0) return null;
+  const diff = v / base - 1;
+  const rel = Math.max(-0.5, Math.min(0.5, diff));
+  const w = Math.max(1, Math.abs(rel) * 44);
+  const p = Math.round(Math.abs(diff) * 100);
+  const say = p < 1 ? "Same as its campaign" : `${p}% ${diff > 0 ? "above" : "below"} its campaign`;
+  return (
+    <span
+      role="img"
+      aria-label={say}
+      title={say}
+      style={{ display: "block", position: "relative", width: 44, height: 4, borderRadius: 2, background: "var(--line-2)", margin: left ? "5px 0 0" : "5px 0 0 auto" }}
+    >
+      <span style={{ position: "absolute", top: 0, height: 4, borderRadius: 2, background: "var(--ink-2)", width: w, left: rel >= 0 ? 22 : 22 - w }} />
+      <span style={{ position: "absolute", left: 21.5, top: -2, width: 1, height: 8, background: "var(--ink-3)" }} />
+    </span>
+  );
+}
+
+function CostChip({ v, base }: { v: number | null; base: number | null }) {
+  if (v == null || base == null || base <= 0) return null;
+  const p = (v / base - 1) * 100;
+  if (Math.abs(p) < 5) return null;
+  const n = Math.abs(p).toFixed(0);
+  const say = `${n}% ${p < 0 ? "cheaper" : "pricier"} than its campaign`;
+  return (
+    <span role="img" aria-label={say} title={say} style={{ marginLeft: 6, font: ui("650 12px"), color: p < 0 ? "var(--success-text)" : "var(--danger-text)" }}>
+      {p < 0 ? "▼" : "▲"}
+      {n}%
+    </span>
+  );
+}
+
+/** Meta's picture links expire, so a dead one falls back to a plain tile. */
+function AdThumb({ ad }: { ad: AdRow }) {
+  const [dead, setDead] = React.useState(false);
+  const Glyph = ad.video ? Icons.Film : Icons.Image;
+  return (
+    <span style={{ width: 36, height: 36, borderRadius: 8, flex: "none", background: "var(--bg-2)", color: "var(--ink-4)", display: "grid", placeItems: "center", overflow: "hidden" }}>
+      {ad.thumb && !dead ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={ad.thumb}
+          alt=""
+          loading="lazy"
+          referrerPolicy="no-referrer"
+          onError={() => setDead(true)}
+          style={{ width: "100%", height: "100%", objectFit: "cover", opacity: ad.thin ? 0.7 : 1 }}
+        />
+      ) : (
+        <Glyph size={15} stroke="currentColor" />
+      )}
+    </span>
+  );
+}
+
+function AdName({ ad, extra }: { ad: AdRow; extra?: string }) {
+  return (
+    <div style={{ minWidth: 0, flex: 1 }}>
+      <div title={ad.name} style={{ font: ui(ad.thin ? "500 13px" : "600 13px"), color: ad.thin ? "var(--ink-2)" : "var(--ink)", ...ellipsis }}>
+        {ad.name}
+      </div>
+      <span style={sub}>
+        {ad.live ? (
+          <span style={{ color: "var(--success-text)", fontWeight: 600 }}>
+            <span aria-hidden style={{ display: "inline-block", width: 6, height: 6, borderRadius: 99, background: "var(--success)", marginRight: 5, verticalAlign: 1 }} />
+            Live
+          </span>
+        ) : (
+          "Off"
+        )}
+        {` · ${ad.video ? "Video" : "Image"}${extra ?? ""}`}
+      </span>
+    </div>
+  );
+}
+
+const trialsLine = (a: AdStats) => (a.trials > 0 ? plural(a.trials, "trial") : "no trials yet");
+
+// ---------------------------------------------------------------------------
+// Which rows show
+
+function sortAds(list: AdRow[], key: ColKey): AdRow[] {
+  const dir = key === "costPerTrial" ? 1 : -1;
+  return [...list].sort((a, b) => {
+    const x = a[key];
+    const y = b[key];
+    if (x == null || y == null) return Number(x == null) - Number(y == null) || b.spend - a.spend;
+    return dir * (x - y) || b.spend - a.spend;
+  });
+}
+
+/** Ads with enough trials first; the rest sink below a label, by spend. */
+function rowsFor(c: AdCampaign, cap: number, key: ColKey, all: boolean) {
+  const fair = sortAds(c.ads.filter((a) => !a.thin), key);
+  const thin = sortAds(c.ads.filter((a) => a.thin && (all || a.spend >= MIN_ROW_SPEND)), "spend");
+  if (all) return { fair, thin, hidden: 0 };
+  const f = fair.slice(0, cap);
+  const t = thin.slice(0, Math.max(0, cap - f.length));
+  return { fair: f, thin: t, hidden: c.ads.length - f.length - t.length };
+}
+
+interface View {
+  sort: ColKey;
+  setSort: (k: ColKey) => void;
+  open: Record<string, boolean>;
+  toggle: (id: string) => void;
+}
+
+function MoreButton({ c, hidden, view, phone }: { c: AdCampaign; hidden: number; view: View; phone?: boolean }) {
+  const all = !!view.open[c.id];
+  if (hidden <= 0 && !all) return null;
+  const small = c.ads.filter((a) => a.spend < MIN_ROW_SPEND).length;
+  return (
+    <>
+      <button type="button" className="dm-tile" aria-expanded={all} onClick={() => view.toggle(c.id)} style={{ ...quiet, minHeight: phone ? 44 : 0 }}>
+        {all ? "Show fewer" : `Show all ${c.ads.length} ads`}
+      </button>
+      {!all && small > 0 && (
+        <span style={{ marginLeft: 8, font: ui("400 12px"), color: "var(--ink-3)" }}>
+          {small} spent under ${MIN_ROW_SPEND}
+        </span>
+      )}
+    </>
+  );
+}
+
+/** Why the campaign row can read higher than the Paid card. */
+function UntiedNote({ c }: { c: AdCampaign }) {
+  if (c.untiedTrials <= 0) return null;
+  return (
+    <span style={{ font: ui("400 12px"), color: "var(--ink-3)", fontVariantNumeric: "tabular-nums" }}>
+      {plural(c.untiedTrials, "more trial")} not tied to one ad. {fmtMoney(c.costWithUntied, 2)} with {c.untiedTrials === 1 ? "it" : "them"}.
+    </span>
+  );
+}
+
+const ThinLabel = () => (
+  <>
+    Too few trials to judge <span style={{ fontWeight: 400 }}>· under {MIN_TRIALS} trials each</span>
+  </>
+);
+
+// ---------------------------------------------------------------------------
+// Table
+
+const td: React.CSSProperties = {
+  padding: "8px 10px",
+  borderBottom: "1px solid var(--line)",
+  font: ui("400 13px"),
+  fontVariantNumeric: "tabular-nums",
+  color: "var(--ink-2)",
+  textAlign: "right",
+  whiteSpace: "nowrap",
+  verticalAlign: "middle",
+};
+const tdName: React.CSSProperties = { ...td, textAlign: "left", padding: "8px 10px 8px 14px" };
+const noVideo: React.CSSProperties = { ...td, textAlign: "center", font: ui("400 12px"), color: "var(--ink-3)" };
+
+function AdTr({ ad, c }: { ad: AdRow; c: AdCampaign }) {
+  const on = !ad.thin;
+  const cell: React.CSSProperties = on ? td : { ...td, color: "var(--ink-3)" };
+  return (
+    <tr>
+      <td style={tdName}>
+        <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
+          <AdThumb ad={ad} />
+          <AdName ad={ad} />
+        </div>
+      </td>
+      {COLS.map((col) => {
+        if (!ad.video && col.k === "hold") return null;
+        if (!ad.video && col.k === "hook") return <td key={col.k} colSpan={2} style={noVideo}>image, no video stats</td>;
+        if (col.k === "costPerTrial") {
+          return (
+            <td key={col.k} style={cell}>
+              <span style={on ? { fontWeight: 650, color: "var(--ink)" } : undefined}>
+                <Cost a={ad} />
+              </span>
+              {on && !c.installGoal && <CostChip v={ad.costPerTrial} base={c.total.costPerTrial} />}
+              <span style={sub}>{trialsLine(ad)}</span>
+            </td>
+          );
+        }
+        return (
+          <td key={col.k} style={cell}>
+            {col.fmt(ad[col.k])}
+            {on && col.phone && <Bar v={ad[col.k]} base={c.total[col.k]} />}
+          </td>
+        );
+      })}
+    </tr>
+  );
+}
+
+function CampaignRows({ c, cap, view }: { c: AdCampaign; cap: number; view: View }) {
+  const { fair, thin, hidden } = rowsFor(c, cap, view.sort, !!view.open[c.id]);
+  const head: React.CSSProperties = { ...td, background: "var(--surface-2)", color: "var(--ink)", font: ui("650 13px"), padding: "10px", borderBottom: "none" };
+  const images = c.total.hook == null;
+  return (
+    <tbody>
+      <tr>
+        <th scope="rowgroup" style={{ ...head, textAlign: "left", padding: "10px 10px 10px 14px", borderRadius: "10px 0 0 10px" }}>
+          <div title={c.name} style={{ font: ui("650 13.5px"), ...ellipsis }}>{c.name}</div>
+          <span style={sub}>
+            {plural(c.ads.length, "ad")}
+            {c.installGoal ? " · aims for installs" : ""}
+          </span>
+        </th>
+        {COLS.map((col) => {
+          if (images && col.k === "hold") return null;
+          if (images && col.k === "hook") return <td key={col.k} colSpan={2} style={{ ...noVideo, background: "var(--surface-2)", borderBottom: "none" }}>images only</td>;
+          if (col.k === "costPerTrial") {
+            return (
+              <td key={col.k} style={{ ...head, borderRadius: "0 10px 10px 0" }}>
+                <Cost a={c.total} />
+                <span style={sub}>{trialsLine(c.total)}</span>
+              </td>
+            );
+          }
+          return <td key={col.k} style={head}>{col.fmt(c.total[col.k])}</td>;
+        })}
+      </tr>
+      {fair.map((a) => <AdTr key={a.id} ad={a} c={c} />)}
+      {thin.length > 0 && (
+        <tr>
+          <td colSpan={8} style={{ ...td, font: ui("600 12px"), color: "var(--ink-3)", padding: "12px 14px 6px", textAlign: "left" }}>
+            <ThinLabel />
+          </td>
+        </tr>
+      )}
+      {thin.map((a) => <AdTr key={a.id} ad={a} c={c} />)}
+      <tr>
+        <td colSpan={8} style={{ ...td, textAlign: "left", borderBottom: "none", padding: "4px 10px 12px 14px" }}>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16 }}>
+            <span><MoreButton c={c} hidden={hidden} view={view} /></span>
+            <UntiedNote c={c} />
+          </div>
+        </td>
+      </tr>
+    </tbody>
+  );
+}
+
+function AdsTable({ campaigns, view, header, cap }: { campaigns: AdCampaign[]; view: View; header: boolean; cap: (i: number) => number }) {
+  const th: React.CSSProperties = { padding: 10, font: ui("600 12.5px"), color: "var(--ink-3)", borderBottom: "1px solid var(--line)", whiteSpace: "nowrap", textAlign: "right", verticalAlign: "bottom" };
+  const small: React.CSSProperties = { font: ui("400 12px"), color: "var(--ink-3)" };
+  return (
+    <table style={{ width: "100%", borderCollapse: "collapse", tableLayout: "fixed", marginTop: header ? 0 : 10 }}>
+      <colgroup>
+        <col />
+        {COLS.map((c) => <col key={c.k} style={{ width: c.width }} />)}
+      </colgroup>
+      {header && (
+        <thead>
+          <tr>
+            <th scope="col" style={{ ...th, textAlign: "left", padding: "10px 10px 10px 14px" }}>
+              Ad <span style={{ ...small, marginLeft: 6 }}>grouped by campaign</span>
+            </th>
+            {COLS.map((c) => {
+              const on = view.sort === c.k;
+              return (
+                <th key={c.k} scope="col" title={c.tip} aria-sort={on ? (c.k === "costPerTrial" ? "ascending" : "descending") : undefined} style={th}>
+                  <button
+                    type="button"
+                    className="dm-tile"
+                    onClick={() => view.setSort(c.k)}
+                    style={{ background: "none", border: "none", padding: 0, minHeight: 0, cursor: "pointer", textAlign: "right", font: "inherit", color: on ? "var(--ink)" : "inherit", borderRadius: 6 }}
+                  >
+                    {c.title}
+                    {on && <span aria-hidden> ▾</span>}
+                    {c.sub && <span style={{ ...small, display: "block", marginTop: 2 }}>{c.sub}</span>}
+                  </button>
+                </th>
+              );
+            })}
+          </tr>
+        </thead>
+      )}
+      {campaigns.map((c, i) => <CampaignRows key={c.id} c={c} cap={cap(i)} view={view} />)}
+    </table>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Phone list
+
+/** `base` is the campaign to compare with; null on the campaign's own row. */
+function PhoneStats({ a, video, base }: { a: AdStats; video: boolean; base: AdStats | null }) {
+  const dim = base != null && a.thin;
+  return (
+    <div style={{ display: "grid", gridTemplateColumns: "repeat(5, minmax(0, 1fr))", gap: 4, marginTop: 10 }}>
+      {RATES.map((c) => {
+        if (!video && c.k === "hold") return null;
+        if (!video && c.k === "hook") {
+          return (
+            <div key={c.k} style={{ gridColumn: "span 2", alignSelf: "end", font: ui("400 12px"), color: "var(--ink-3)" }}>
+              {base ? "image, no video stats" : "images only"}
+            </div>
+          );
+        }
+        return (
+          <div key={c.k} style={{ minWidth: 0 }}>
+            <span style={{ display: "block", font: ui("400 11.5px"), color: "var(--ink-3)", whiteSpace: "nowrap" }}>{c.phone}</span>
+            <span style={{ display: "block", marginTop: 2, font: ui(dim ? "400 13.5px" : "600 13.5px"), fontVariantNumeric: "tabular-nums", color: dim ? "var(--ink-3)" : "var(--ink-2)" }}>
+              {c.fmt(a[c.k])}
+            </span>
+            {base && !a.thin && <Bar v={a[c.k]} base={base[c.k]} left />}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function PhoneCost({ a, chip, dim }: { a: AdStats; chip?: React.ReactNode; dim?: boolean }) {
+  return (
+    <div style={{ flex: "none", textAlign: "right", font: ui(dim ? "400 15px" : "650 15px"), fontVariantNumeric: "tabular-nums", color: dim ? "var(--ink-3)" : "var(--ink)" }}>
+      <Cost a={a} />
+      {chip}
+      <span style={sub}>{trialsLine(a)}</span>
+    </div>
+  );
+}
+
+function PhoneCampaign({ c, cap, view }: { c: AdCampaign; cap: number; view: View }) {
+  const { fair, thin, hidden } = rowsFor(c, cap, view.sort, !!view.open[c.id]);
+  const item = (a: AdRow, first: boolean) => (
+    <div key={a.id} style={{ padding: 12, margin: "0 4px", borderTop: first ? "none" : "1px solid var(--line)" }}>
+      <div style={{ display: "flex", alignItems: "flex-start", gap: 10 }}>
+        <AdThumb ad={a} />
+        <AdName ad={a} extra={` · ${fmtMoney(a.spend)}`} />
+        <PhoneCost a={a} dim={a.thin} chip={!a.thin && !c.installGoal ? <CostChip v={a.costPerTrial} base={c.total.costPerTrial} /> : null} />
+      </div>
+      <PhoneStats a={a} video={a.video} base={c.total} />
+    </div>
+  );
+  return (
+    <div style={{ marginBottom: 14 }}>
+      <div style={{ background: "var(--surface-2)", borderRadius: 12, padding: "12px 12px 10px", margin: "0 4px" }}>
+        <div style={{ display: "flex", alignItems: "flex-start", gap: 10 }}>
+          <div style={{ minWidth: 0, flex: 1 }}>
+            <div title={c.name} style={{ font: ui("650 13.5px"), color: "var(--ink)", ...ellipsis }}>{c.name}</div>
+            <span style={sub}>
+              {plural(c.ads.length, "ad")} · {fmtMoney(c.total.spend)}
+              {c.installGoal ? " · aims for installs" : ""}
+            </span>
+          </div>
+          <PhoneCost a={c.total} />
+        </div>
+        <PhoneStats a={c.total} video={c.total.hook != null} base={null} />
+      </div>
+      {fair.map((a, i) => item(a, i === 0))}
+      {thin.length > 0 && (
+        <div style={{ font: ui("600 12px"), color: "var(--ink-3)", padding: "14px 12px 8px", margin: "0 4px", borderTop: fair.length ? "1px solid var(--line)" : "none" }}>
+          <ThinLabel />
+        </div>
+      )}
+      {thin.map((a) => item(a, false))}
+      <div style={{ padding: "2px 12px 0", margin: "0 4px", borderTop: "1px solid var(--line)" }}>
+        <MoreButton c={c} hidden={hidden} view={view} phone />
+        <div><UntiedNote c={c} /></div>
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// The ads side of the card
+
+function AdsList({ w, phone, syncedAt }: { w: AdWindowData; phone: boolean; syncedAt: string | null }) {
+  const [sort, setSort] = React.useState<ColKey>("spend");
+  const [open, setOpen] = React.useState<Record<string, boolean>>({});
+  const [installsOpen, setInstallsOpen] = React.useState(false);
+  const view: View = { sort, setSort, open, toggle: (id) => setOpen((o) => ({ ...o, [id]: !o[id] })) };
+
+  const main = w.campaigns.filter((c) => !c.installGoal);
+  const installs = w.campaigns.filter((c) => c.installGoal);
+  const installAds = installs.reduce((s, c) => s + c.ads.length, 0);
+  const installSpend = installs.reduce((s, c) => s + c.total.spend, 0);
+
+  const list = (campaigns: AdCampaign[], header: boolean) =>
+    phone ? (
+      <div style={{ marginTop: header ? 0 : 14 }}>
+        {campaigns.map((c, i) => <PhoneCampaign key={c.id} c={c} cap={header && i === 0 ? 4 : 2} view={view} />)}
+      </div>
+    ) : (
+      <AdsTable campaigns={campaigns} view={view} header={header} cap={(i) => (header && i === 0 ? 6 : 3)} />
+    );
+
+  return (
+    <div style={{ minWidth: 0 }}>
+      {phone && (
+        <label style={{ display: "flex", alignItems: "center", gap: 8, padding: "6px 10px 8px", font: ui("500 12.5px"), color: "var(--ink-3)" }}>
+          Sort
+          <select
+            value={sort}
+            onChange={(e) => setSort(e.target.value as ColKey)}
+            style={{ flex: 1, minWidth: 0, minHeight: 44, padding: "8px 10px", font: ui("600 16px"), color: "var(--ink)", background: "var(--surface)", border: "1px solid var(--line-2)", borderRadius: 10 }}
+          >
+            {COLS.map((c) => (
+              <option key={c.k} value={c.k}>{`${c.title}, ${c.k === "costPerTrial" ? "cheapest" : "highest"} first`}</option>
+            ))}
+          </select>
+        </label>
+      )}
+      {main.length > 0 && list(main, true)}
+
+      {installs.length > 0 && (
+        <div style={{ padding: "0 8px" }}>
+          <button
+            type="button"
+            className="dm-tile dm-tile-cell"
+            aria-expanded={installsOpen}
+            onClick={() => setInstallsOpen((o) => !o)}
+            style={{ display: "flex", alignItems: "center", gap: 10, width: "100%", padding: "11px 14px", border: "1px dashed var(--line-2)", borderRadius: 10, textAlign: "left", cursor: "pointer", color: "var(--ink-3)", font: ui("400 12.5px/1.45") }}
+          >
+            <span style={{ minWidth: 0, flex: 1 }}>
+              <span style={{ font: ui("650 13.5px"), color: "var(--ink)", marginRight: 10 }}>{plural(installs.length, "install campaign")}</span>
+              {plural(installAds, "ad")} · {fmtMoney(installSpend)} · they aim for installs, so their trials are not a fair comparison
+            </span>
+            <span aria-hidden style={{ display: "inline-flex", transform: installsOpen ? "rotate(180deg)" : undefined, transition: "transform 150ms ease" }}>
+              <Icons.ChevronDown size={14} stroke="currentColor" />
+            </span>
+          </button>
+        </div>
+      )}
+      {installsOpen && list(installs, false)}
+
+      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "4px 18px", padding: "12px 14px 0", font: ui("400 12px"), color: "var(--ink-3)" }}>
+        <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+          <span aria-hidden style={{ flex: "none", marginTop: -5 }}>
+            <Bar v={1.3} base={1} left />
+          </span>
+          above or below the ad&apos;s own campaign, the tinted row
+        </span>
+        <span>
+          <span aria-hidden style={{ color: "var(--success-text)" }}>▼</span> cheaper than its campaign
+          <span aria-hidden style={{ color: "var(--danger-text)", marginLeft: 14 }}>▲</span> pricier
+        </span>
+      </div>
+      <p style={{ margin: 0, padding: "10px 14px 0", font: ui("400 12px/1.5"), color: "var(--ink-3)" }}>
+        Spend and video stats from Meta, installs and trials from Singular{syncedAt ? ` (synced ${relTime(syncedAt)})` : ""}. The newest 3 days are left out while trials are still arriving.
+      </p>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Card
+
+function Skeleton() {
+  const bar = (width: number | string, height = 12): React.CSSProperties => ({ display: "block", width, height, borderRadius: 6, background: "var(--bg-2)" });
+  return (
+    <div role="status" aria-label="Loading ad performance">
+      {[0, 1, 2, 3, 4, 5].map((i) => (
+        <div key={i} style={{ display: "flex", alignItems: "center", gap: 10, height: i ? 53 : 44, padding: "8px 14px", borderBottom: "1px solid var(--line)" }}>
+          {i > 0 && <span style={{ ...bar(36, 36), borderRadius: 8, flex: "none" }} />}
+          <span style={bar("min(34%, 220px)")} />
+          <span style={{ ...bar("40%"), marginLeft: "auto" }} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function AdsPanel({ data, error, onRetry }: { data: OverviewAdsPayload | null; error: string | null; onRetry: () => void }) {
+  const isMobile = useIsMobile();
+  const [ref, width] = useElementWidth<HTMLDivElement>();
+  const [days, setDays] = React.useState<number>(AD_WINDOWS[0]);
+  const w = data?.windows.find((x) => x.days === days) ?? null;
+
+  // The card's own width, not the window's: the side menu takes about 240px.
+  const phone = width > 0 ? width < 860 : isMobile;
+
+  const link: React.CSSProperties = { ...quiet, marginTop: 6, color: "var(--accent-text)", fontWeight: 600 };
+  let body: React.ReactNode;
+  if (!data && error) {
+    body = (
+      <div role="alert" style={{ padding: "8px 8px 0" }}>
+        <EmptyState title="Couldn't load ad performance">
+          The Meta or Singular read failed. The rest of the page is not affected.
+          <br />
+          <button type="button" className="dm-tile" onClick={onRetry} style={link}>Try again</button>
+        </EmptyState>
+      </div>
+    );
+  } else if (!data || !w) {
+    body = <Skeleton />;
+  } else {
+    body = (
+      <>
+        {w.campaigns.length > 0 ? (
+          <AdsList w={w} phone={phone} syncedAt={data.singularSyncedAt} />
+        ) : (
+          <div style={{ padding: "8px 8px 0" }}>
+            <EmptyState title={`No iOS ads spent money in these ${w.days} days`}>
+              Ads show up here 3 days after they first spend.
+              {w.days !== 56 && (
+                <>
+                  <br />
+                  <button type="button" className="dm-tile" onClick={() => setDays(56)} style={link}>Show 56 days</button>
+                </>
+              )}
+            </EmptyState>
+          </div>
+        )}
+        <AdPatterns list={data.patterns} width={width} />
+      </>
+    );
+  }
+
+  const picker = (
+    <Segmented
+      size="sm"
+      value={String(days)}
+      onChange={(v) => setDays(Number(v))}
+      options={AD_WINDOWS.map((d) => ({ value: String(d), label: `${d} days` }))}
+    />
+  );
+
+  return (
+    <div ref={ref} style={{ minWidth: 0 }}>
+      <SectionHeader
+        family="warning"
+        icon="Chart"
+        title="Ad performance"
+        meta={w ? `iOS · ${shortDay(w.since)} to ${shortDay(w.until)}` : "iOS"}
+        right={isMobile ? undefined : picker}
+      />
+      {isMobile && <div style={{ marginBottom: 12 }}>{picker}</div>}
+      <Card pad="8px 6px 14px" style={{ minWidth: 0 }}>{body}</Card>
+    </div>
+  );
+}
