@@ -526,6 +526,70 @@ export async function fetchAdInsightsWithCreative(params: {
   return out;
 }
 
+export interface AdVideoDay {
+  ad_id: string;
+  date: string; // YYYY-MM-DD
+  plays: number;
+  /** Seconds. Meta rounds to whole seconds. */
+  avg_watch_s: number | null;
+  finished: number;
+  /** % of plays still watching: entries 0-14 are one per second, later ones wider steps. */
+  curve: number[] | null;
+}
+
+interface VideoInsightsRow {
+  ad_id?: string;
+  date_start?: string;
+  video_play_actions?: AdInsightAction[];
+  video_avg_time_watched_actions?: AdInsightAction[];
+  video_p100_watched_actions?: AdInsightAction[];
+  video_play_curve_actions?: { action_type: string; value: number[] }[];
+}
+
+/**
+ * Watch time and drop-off, one row per (ad, day) that had a video play. Kept
+ * apart from fetchAdInsightsWithCreative on purpose: a heavier or failing
+ * request here must not cost us the daily spend and trials.
+ */
+export async function fetchAdVideoDaily(params: {
+  accountId: string;
+  since: string;
+  until: string;
+  maxRetries?: number;
+  accessToken?: string;
+}): Promise<AdVideoDay[]> {
+  const out: AdVideoDay[] = [];
+  for (const window of splitDateRange(params.since, params.until, INSIGHTS_WINDOW_DAYS)) {
+    const qs = new URLSearchParams({
+      level: "ad",
+      fields:
+        "ad_id,video_play_actions,video_avg_time_watched_actions,video_p100_watched_actions,video_play_curve_actions,date_start",
+      time_range: JSON.stringify(window),
+      time_increment: "1",
+    });
+    const rows = await metaFetchAllPages<VideoInsightsRow>(
+      `https://graph.facebook.com/${getApiVersion()}/${params.accountId}/insights?${qs.toString()}`,
+      params.maxRetries ?? 4,
+      params.accessToken,
+    );
+    for (const row of rows) {
+      const plays = Number(row.video_play_actions?.[0]?.value ?? 0);
+      if (!row.ad_id || !row.date_start || !(plays > 0)) continue;
+      const avg = row.video_avg_time_watched_actions?.[0]?.value;
+      const curve = row.video_play_curve_actions?.[0]?.value;
+      out.push({
+        ad_id: String(row.ad_id),
+        date: row.date_start,
+        plays,
+        avg_watch_s: avg == null ? null : Number(avg),
+        finished: Number(row.video_p100_watched_actions?.[0]?.value ?? 0),
+        curve: Array.isArray(curve) && curve.length ? curve.map((v) => Math.round(Number(v) || 0)) : null,
+      });
+    }
+  }
+  return out;
+}
+
 // ---------------------------------------------------------------------------
 // Custom Audience + Lookalike management
 // ---------------------------------------------------------------------------

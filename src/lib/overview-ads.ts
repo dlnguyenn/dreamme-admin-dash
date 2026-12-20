@@ -18,6 +18,7 @@
  */
 
 import type { UrgentAlert } from "@/lib/overview-alerts";
+import { addWatch, readDropoff, toWatch, watchOfDay, zeroWatch, type AdWatch, type DropoffRead, type VideoDayRow, type WatchSums } from "@/lib/ad-watch";
 
 export const AD_WINDOWS = [14, 30, 56] as const;
 export type AdWindow = (typeof AD_WINDOWS)[number];
@@ -70,6 +71,8 @@ export interface AdStats {
   /** Singular trials ÷ Singular installs. */
   installToTrial: number | null;
   costPerTrial: number | null;
+  /** Average seconds watched per play. null for images. */
+  watch: number | null;
   /** Fewer than MIN_TRIALS trials: too few to judge. */
   thin: boolean;
 }
@@ -81,6 +84,8 @@ export interface AdRow extends AdStats {
   live: boolean;
   video: boolean;
   thumb: string | null;
+  /** Drop-off for this ad. null for images and until Meta has plays. */
+  dropoff: (AdWatch & { read: DropoffRead | null }) | null;
 }
 
 export interface AdCampaign {
@@ -190,7 +195,7 @@ function add(a: Sums, b: Sums): Sums {
   return a;
 }
 
-export function toStats(s: Sums): AdStats {
+export function toStats(s: Sums, w?: WatchSums): AdStats {
   return {
     spend: s.spend,
     hook: div(s.v3, s.videoImpressions),
@@ -201,6 +206,7 @@ export function toStats(s: Sums): AdStats {
     clickToInstall: div(s.installs, s.clicks),
     installToTrial: div(s.trials, s.installs),
     costPerTrial: div(s.spend, s.trials),
+    watch: w ? (toWatch(w)?.avg ?? null) : null,
     thin: s.trials < MIN_TRIALS,
   };
 }
@@ -216,10 +222,11 @@ interface AdAgg {
   thumb: string | null;
   last: string;
   sums: Sums;
+  watch: WatchSums;
 }
 
 /** One entry per ad over [since, until], Meta and Singular on the same days. */
-export function aggregate(meta: AdDayRow[], singular: SingularAdRow[], since: string, until: string): AdAgg[] {
+export function aggregate(meta: AdDayRow[], singular: SingularAdRow[], since: string, until: string, video: VideoDayRow[] = []): AdAgg[] {
   const inside = (d: string) => d >= since && d <= until;
   const videoIds = new Map<string, string>();
   for (const r of meta) if (r.video_id) videoIds.set(r.ad_id, r.video_id);
@@ -230,7 +237,7 @@ export function aggregate(meta: AdDayRow[], singular: SingularAdRow[], since: st
     const videoId = videoIds.get(r.ad_id) ?? null;
     let a = ads.get(r.ad_id);
     if (!a) {
-      a = { id: r.ad_id, name: "", adset: null, campaignId: "", campaignName: "", status: "", videoId, thumb: null, last: "", sums: zero() };
+      a = { id: r.ad_id, name: "", adset: null, campaignId: "", campaignName: "", status: "", videoId, thumb: null, last: "", sums: zero(), watch: zeroWatch() };
       ads.set(r.ad_id, a);
     }
     add(a.sums, {
@@ -260,15 +267,34 @@ export function aggregate(meta: AdDayRow[], singular: SingularAdRow[], since: st
     a.sums.installs += num(r.installs);
     a.sums.trials += num(r.trial_starts);
   }
+  for (const r of video) {
+    const a = inside(r.date) ? ads.get(r.ad_id) : undefined;
+    // No stored video means the card treats it as an image, even if Meta counts a few plays.
+    if (a?.videoId) addWatch(a.watch, watchOfDay(r));
+  }
   return [...ads.values()].filter((a) => a.sums.spend > 0);
 }
 
-export function buildWindow(meta: AdDayRow[], singular: SingularAdRow[], days: AdWindow, until: string): AdWindowData {
+/** Each ad's drop-off, read against the campaign's other videos (not other ads: one video often runs as several). */
+function dropoffs(list: AdAgg[]): Map<string, AdRow["dropoff"]> {
+  const byVideo = new Map<string, WatchSums>();
+  for (const a of list) if (a.videoId) byVideo.set(a.videoId, addWatch(byVideo.get(a.videoId) ?? zeroWatch(), a.watch));
+  const videos = [...byVideo].map(([id, s]) => ({ id, watch: toWatch(s) }));
+  return new Map(
+    list.map((a) => {
+      const w = toWatch(a.watch);
+      const others = videos.flatMap((v) => (v.id !== a.videoId && v.watch ? [v.watch] : []));
+      return [a.id, w && { ...w, read: readDropoff(w, others) }];
+    }),
+  );
+}
+
+export function buildWindow(meta: AdDayRow[], singular: SingularAdRow[], days: AdWindow, until: string, video: VideoDayRow[] = []): AdWindowData {
   const since = isoMinus(until, days - 1);
-  const ads = aggregate(meta, singular, since, until);
+  const ads = aggregate(meta, singular, since, until, video);
   const byCampaign = new Map<string, AdAgg[]>();
   for (const a of ads) byCampaign.set(a.campaignId, [...(byCampaign.get(a.campaignId) ?? []), a]);
-  const sumOf = (list: AdAgg[]) => toStats(list.reduce((s, a) => add(s, a.sums), zero()));
+  const sumOf = (list: AdAgg[]) => toStats(list.reduce((s, a) => add(s, a.sums), zero()), list.reduce((s, a) => addWatch(s, a.watch), zeroWatch()));
   const known = new Set(ads.map((a) => a.id));
   const untied = new Map<string, number>();
   for (const r of singular) {
@@ -276,7 +302,9 @@ export function buildWindow(meta: AdDayRow[], singular: SingularAdRow[], days: A
     untied.set(r.campaign_id, (untied.get(r.campaign_id) ?? 0) + num(r.trial_starts));
   }
   const campaigns = [...byCampaign.entries()]
-    .map(([id, list]): AdCampaign => ({
+    .map(([id, list]): AdCampaign => {
+      const drop = dropoffs(list);
+      return {
       id,
       name: list.reduce((n, a) => (a.last >= n.last ? a : n), list[0]).campaignName,
       installGoal: isInstallGoal(list[0].campaignName),
@@ -292,9 +320,11 @@ export function buildWindow(meta: AdDayRow[], singular: SingularAdRow[], days: A
           live: a.status === "ACTIVE",
           video: !!a.videoId,
           thumb: a.thumb,
-          ...toStats(a.sums),
+          ...toStats(a.sums, a.watch),
+          dropoff: drop.get(a.id) ?? null,
         })),
-    }))
+      };
+    })
     .sort((a, b) => Number(a.installGoal) - Number(b.installGoal) || b.total.spend - a.total.spend);
   return { days, since, until, total: sumOf(ads), campaigns };
 }
@@ -459,13 +489,15 @@ export function buildOverviewAds(input: {
   until: string;
   meta: AdDayRow[];
   singular: SingularAdRow[];
+  /** Watch time per ad per day; empty when it could not be read. */
+  video?: VideoDayRow[];
   singularSyncedAt: string | null;
 }): OverviewAdsPayload {
-  const { meta, singular, until } = input;
+  const { meta, singular, until, video = [] } = input;
   const list = creatives(aggregate(meta, singular, isoMinus(until, PATTERN_WINDOW - 1), until));
   return {
     generatedAt: input.now.toISOString(),
-    windows: AD_WINDOWS.map((d) => buildWindow(meta, singular, d, until)),
+    windows: AD_WINDOWS.map((d) => buildWindow(meta, singular, d, until, video)),
     patterns: (["hook", "hold", "ctr"] as const).map((s) => buildPattern(s, list)),
     singularSyncedAt: input.singularSyncedAt,
   };

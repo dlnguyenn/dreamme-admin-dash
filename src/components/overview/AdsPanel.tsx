@@ -25,19 +25,22 @@ import {
   type AdWindowData,
   type OverviewAdsPayload,
 } from "@/lib/overview-ads";
+import { DropoffDetail, Spark, fewPlays, secs } from "./AdDropoff";
 import { AdPatterns, pct, plural, ui } from "./AdPatterns";
 import { EmptyState, fmtMoney, relTime, shortDay } from "./shared";
 
-type ColKey = "spend" | "hook" | "hold" | "ctr" | "clickToInstall" | "installToTrial" | "costPerTrial";
+type ColKey = "spend" | "hook" | "hold" | "watch" | "ctr" | "clickToInstall" | "installToTrial" | "costPerTrial";
 
 const COLS: { k: ColKey; title: string; sub: string; phone?: string; width: number; tip: string; fmt: (n: number | null) => string }[] = [
   { k: "spend", title: "Spend", sub: "", width: 70, tip: "Meta spend in this window", fmt: (n) => fmtMoney(n) },
   { k: "hook", title: "Hook", sub: "watched 3s", phone: "Hook", width: 88, tip: "Of everyone shown the video, the share who watched 3 seconds", fmt: (n) => pct(n) },
   { k: "hold", title: "Hold", sub: "stayed on", phone: "Hold", width: 88, tip: "Of those who watched 3 seconds, the share who watched 15 seconds or to the end", fmt: (n) => pct(n) },
+  // No `phone` label: on a phone this is its own line, not a sixth stat.
+  { k: "watch", title: "Watch", sub: "average", width: 64, tip: "Average time watched, out of everyone who started the video", fmt: secs },
   { k: "ctr", title: "CTR", sub: "clicked", phone: "CTR", width: 72, tip: "Clicks of any kind, out of everyone shown the ad", fmt: (n) => pct(n, 2) },
   { k: "clickToInstall", title: "Click to install", sub: "of clicks", phone: "To install", width: 108, tip: "Installs Singular counted, out of clicks", fmt: (n) => pct(n) },
   { k: "installToTrial", title: "Install to trial", sub: "of installs", phone: "To trial", width: 104, tip: "Trials Singular counted, out of installs", fmt: (n) => pct(n) },
-  { k: "costPerTrial", title: "Cost per trial", sub: "spend ÷ trials", width: 134, tip: "Meta spend ÷ Singular trials. Cheapest first when sorted", fmt: (n) => fmtMoney(n, 2) },
+  { k: "costPerTrial", title: "Cost per trial", sub: "spend ÷ trials", width: 118, tip: "Meta spend ÷ Singular trials. Cheapest first when sorted", fmt: (n) => fmtMoney(n, 2) },
 ];
 const RATES = COLS.filter((c) => c.phone);
 
@@ -177,7 +180,21 @@ interface View {
   setSort: (k: ColKey) => void;
   open: Record<string, boolean>;
   toggle: (id: string) => void;
+  /** The one ad whose drop-off is open. */
+  watching: string | null;
+  setWatching: (id: string | null) => void;
+  /** The card's width. */
+  width: number;
 }
+
+const watchBtn = (id: string) => `ad-watch-${id}`;
+/** Escape closes the drop-off and puts focus back on the control that opened it. */
+const closeOnEscape = (view: View, id: string) => (e: React.KeyboardEvent) => {
+  if (e.key !== "Escape" || view.watching !== id) return;
+  e.stopPropagation();
+  view.setWatching(null);
+  document.getElementById(watchBtn(id))?.focus();
+};
 
 function MoreButton({ c, hidden, view, phone }: { c: AdCampaign; hidden: number; view: View; phone?: boolean }) {
   const all = !!view.open[c.id];
@@ -229,20 +246,26 @@ const td: React.CSSProperties = {
 const tdName: React.CSSProperties = { ...td, textAlign: "left", padding: "8px 10px 8px 14px" };
 const noVideo: React.CSSProperties = { ...td, textAlign: "center", font: ui("400 12px"), color: "var(--ink-3)" };
 
-function AdTr({ ad, c }: { ad: AdRow; c: AdCampaign }) {
+function AdTr({ ad, c, view }: { ad: AdRow; c: AdCampaign; view: View }) {
   const on = !ad.thin;
-  const cell: React.CSSProperties = on ? td : { ...td, color: "var(--ink-3)" };
-  return (
-    <tr>
-      <td style={tdName}>
+  const d = ad.dropoff;
+  const read = d?.read ?? null;
+  const open = read != null && view.watching === ad.id;
+  const flip = () => view.setWatching(open ? null : ad.id);
+  const line = open ? { borderBottom: "none" } : null;
+  const cell: React.CSSProperties = { ...td, ...(on ? null : { color: "var(--ink-3)" }), ...line };
+  const row = (
+    // The row click is a mouse shortcut; the Watch button is the real control.
+    <tr className={read ? "dm-tile-cell" : undefined} onClick={read ? flip : undefined} onKeyDown={closeOnEscape(view, ad.id)} style={read ? { cursor: "pointer" } : undefined}>
+      <td style={{ ...tdName, ...line }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
           <AdThumb ad={ad} />
           <AdName ad={ad} />
         </div>
       </td>
       {COLS.map((col) => {
-        if (!ad.video && col.k === "hold") return null;
-        if (!ad.video && col.k === "hook") return <td key={col.k} colSpan={2} style={noVideo}>image, no video stats</td>;
+        if (!ad.video && (col.k === "hold" || col.k === "watch")) return null;
+        if (!ad.video && col.k === "hook") return <td key={col.k} colSpan={3} style={noVideo}>image, no video stats</td>;
         if (col.k === "costPerTrial") {
           return (
             <td key={col.k} style={cell}>
@@ -254,6 +277,29 @@ function AdTr({ ad, c }: { ad: AdRow; c: AdCampaign }) {
             </td>
           );
         }
+        if (col.k === "watch") {
+          if (!d || !read || !d.curve) return <td key={col.k} style={cell} title={d ? undefined : "Meta has no watch data for this video yet"}>{secs(ad.watch)}</td>;
+          return (
+            <td key={col.k} style={cell}>
+              <button
+                id={watchBtn(ad.id)}
+                type="button"
+                className="dm-tile"
+                aria-expanded={open}
+                aria-controls={open ? `${watchBtn(ad.id)}-detail` : undefined}
+                aria-label={`${ad.name}: ${secs(d.avg)} average watch. Show where people leave.`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  flip();
+                }}
+                style={{ display: "inline-flex", flexDirection: "column", alignItems: "flex-end", gap: 3, background: "none", border: "none", padding: 0, minHeight: 0, borderRadius: 6, cursor: "pointer", font: "inherit", fontVariantNumeric: "inherit", color: fewPlays(d) ? "var(--ink-3)" : "inherit" }}
+              >
+                {secs(d.avg)}
+                <Spark curve={d.curve} end={read.end} color={fewPlays(d) ? "var(--ink-4)" : open ? "var(--ink)" : undefined} />
+              </button>
+            </td>
+          );
+        }
         return (
           <td key={col.k} style={cell}>
             {col.fmt(ad[col.k])}
@@ -262,6 +308,18 @@ function AdTr({ ad, c }: { ad: AdRow; c: AdCampaign }) {
         );
       })}
     </tr>
+  );
+  if (!open || !d) return row;
+  return (
+    <>
+      {row}
+      <tr id={`${watchBtn(ad.id)}-detail`} onKeyDown={closeOnEscape(view, ad.id)}>
+        <td colSpan={COLS.length + 1} style={{ ...td, padding: "2px 14px 16px 60px" }}>
+          {/* Card padding 12, cell padding 74. */}
+          <DropoffDetail d={d} width={view.width - 86} phone={false} />
+        </td>
+      </tr>
+    </>
   );
 }
 
@@ -280,8 +338,8 @@ function CampaignRows({ c, cap, view }: { c: AdCampaign; cap: number; view: View
           </span>
         </th>
         {COLS.map((col) => {
-          if (images && col.k === "hold") return null;
-          if (images && col.k === "hook") return <td key={col.k} colSpan={2} style={{ ...noVideo, background: "var(--surface-2)", borderBottom: "none" }}>images only</td>;
+          if (images && (col.k === "hold" || col.k === "watch")) return null;
+          if (images && col.k === "hook") return <td key={col.k} colSpan={3} style={{ ...noVideo, background: "var(--surface-2)", borderBottom: "none" }}>images only</td>;
           if (col.k === "costPerTrial") {
             return (
               <td key={col.k} style={{ ...head, borderRadius: "0 10px 10px 0" }}>
@@ -293,17 +351,17 @@ function CampaignRows({ c, cap, view }: { c: AdCampaign; cap: number; view: View
           return <td key={col.k} style={head}>{col.fmt(c.total[col.k])}</td>;
         })}
       </tr>
-      {fair.map((a) => <AdTr key={a.id} ad={a} c={c} />)}
+      {fair.map((a) => <AdTr key={a.id} ad={a} c={c} view={view} />)}
       {thin.length > 0 && (
         <tr>
-          <td colSpan={8} style={{ ...td, font: ui("600 12px"), color: "var(--ink-3)", padding: "12px 14px 6px", textAlign: "left" }}>
+          <td colSpan={COLS.length + 1} style={{ ...td, font: ui("600 12px"), color: "var(--ink-3)", padding: "12px 14px 6px", textAlign: "left" }}>
             <ThinLabel />
           </td>
         </tr>
       )}
-      {thin.map((a) => <AdTr key={a.id} ad={a} c={c} />)}
+      {thin.map((a) => <AdTr key={a.id} ad={a} c={c} view={view} />)}
       <tr>
-        <td colSpan={8} style={{ ...td, textAlign: "left", borderBottom: "none", padding: "4px 10px 12px 14px" }}>
+        <td colSpan={COLS.length + 1} style={{ ...td, textAlign: "left", borderBottom: "none", padding: "4px 10px 12px 14px" }}>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16 }}>
             <span><MoreButton c={c} hidden={hidden} view={view} /></span>
             <UntiedNote c={c} />
@@ -385,6 +443,45 @@ function PhoneStats({ a, video, base }: { a: AdStats; video: boolean; base: AdSt
   );
 }
 
+/** The phone's whole Watch line is the button. */
+function PhoneWatch({ ad, view }: { ad: AdRow; view: View }) {
+  const d = ad.dropoff;
+  const read = d?.read;
+  const top: React.CSSProperties = { marginTop: 10, borderTop: "1px solid var(--line)" };
+  if (!d || !read || !d.curve) {
+    return <div style={{ ...top, paddingTop: 10, font: ui("400 12px"), color: "var(--ink-3)" }}>No watch data from Meta yet</div>;
+  }
+  const open = view.watching === ad.id;
+  const few = fewPlays(d);
+  return (
+    <div style={top} onKeyDown={closeOnEscape(view, ad.id)}>
+      <button
+        id={watchBtn(ad.id)}
+        type="button"
+        className="dm-tile"
+        aria-expanded={open}
+        onClick={() => view.setWatching(open ? null : ad.id)}
+        style={{ display: "flex", alignItems: "center", gap: 10, width: "100%", minHeight: 44, padding: 0, background: "none", border: "none", borderRadius: 8, textAlign: "left", cursor: "pointer", color: "var(--ink-3)" }}
+      >
+        <span style={{ flex: "none", font: ui("400 11.5px") }}>
+          Watch <span style={{ marginLeft: 4, font: ui(few ? "400 13.5px" : "600 13.5px"), fontVariantNumeric: "tabular-nums", color: few ? "var(--ink-3)" : "var(--ink-2)" }}>{secs(d.avg)}</span>
+        </span>
+        <Spark curve={d.curve} end={read.end} color={few ? "var(--ink-4)" : undefined} />
+        <span style={{ flex: 1, minWidth: 0, font: ui("400 12.5px"), color: few ? "var(--ink-3)" : "var(--ink-2)", ...ellipsis }}>{read.lead.replace(/\.$/, "")}</span>
+        <span aria-hidden style={{ display: "inline-flex", flex: "none", transform: open ? "rotate(180deg)" : undefined, transition: "transform 150ms ease" }}>
+          <Icons.ChevronDown size={14} stroke="currentColor" />
+        </span>
+      </button>
+      {open && (
+        <div style={{ padding: "4px 0 6px" }}>
+          {/* Card padding 12, row margin 8, row padding 24. */}
+          <DropoffDetail d={d} width={view.width - 44} phone />
+        </div>
+      )}
+    </div>
+  );
+}
+
 function PhoneCost({ a, chip, dim }: { a: AdStats; chip?: React.ReactNode; dim?: boolean }) {
   return (
     <div style={{ flex: "none", textAlign: "right", font: ui(dim ? "400 15px" : "650 15px"), fontVariantNumeric: "tabular-nums", color: dim ? "var(--ink-3)" : "var(--ink)" }}>
@@ -405,6 +502,7 @@ function PhoneCampaign({ c, cap, view }: { c: AdCampaign; cap: number; view: Vie
         <PhoneCost a={a} dim={a.thin} chip={!a.thin && !c.installGoal ? <CostChip v={a.costPerTrial} base={c.total.costPerTrial} /> : null} />
       </div>
       <PhoneStats a={a} video={a.video} base={c.total} />
+      {a.video && <PhoneWatch ad={a} view={view} />}
     </div>
   );
   return (
@@ -415,6 +513,7 @@ function PhoneCampaign({ c, cap, view }: { c: AdCampaign; cap: number; view: Vie
             <div title={c.name} style={{ font: ui("650 13.5px"), color: "var(--ink)", ...ellipsis }}>{c.name}</div>
             <span style={sub}>
               {plural(c.ads.length, "ad")} · {fmtMoney(c.total.spend)}
+              {c.total.watch != null ? ` · ${secs(c.total.watch)} average watch` : ""}
               {c.installGoal ? " · aims for installs" : ""}
             </span>
           </div>
@@ -440,16 +539,19 @@ function PhoneCampaign({ c, cap, view }: { c: AdCampaign; cap: number; view: Vie
 // ---------------------------------------------------------------------------
 // The ads side of the card
 
-function AdsList({ w, phone, syncedAt }: { w: AdWindowData; phone: boolean; syncedAt: string | null }) {
+function AdsList({ w, phone, width, syncedAt }: { w: AdWindowData; phone: boolean; width: number; syncedAt: string | null }) {
   const [sort, setSort] = React.useState<ColKey>("spend");
   const [open, setOpen] = React.useState<Record<string, boolean>>({});
+  const [watching, setWatching] = React.useState<string | null>(null);
   const [installsOpen, setInstallsOpen] = React.useState(false);
-  const view: View = { sort, setSort, open, toggle: (id) => setOpen((o) => ({ ...o, [id]: !o[id] })) };
+  const view: View = { sort, setSort, open, toggle: (id) => setOpen((o) => ({ ...o, [id]: !o[id] })), watching, setWatching, width };
 
   const main = w.campaigns.filter((c) => !c.installGoal);
   const installs = w.campaigns.filter((c) => c.installGoal);
   const installAds = installs.reduce((s, c) => s + c.ads.length, 0);
   const installSpend = installs.reduce((s, c) => s + c.total.spend, 0);
+
+  const sample = w.campaigns.flatMap((c) => c.ads).find((a) => a.dropoff?.read && !fewPlays(a.dropoff));
 
   const list = (campaigns: AdCampaign[], header: boolean) =>
     phone ? (
@@ -506,6 +608,12 @@ function AdsList({ w, phone, syncedAt }: { w: AdWindowData; phone: boolean; sync
           </span>
           above or below the ad&apos;s own campaign, the tinted row
         </span>
+        {sample?.dropoff?.curve && (
+          <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+            <Spark curve={sample.dropoff.curve} end={sample.dropoff.read?.end ?? 14} />
+            still watching over the first 14 seconds. {phone ? "Tap a video's Watch line" : "Click a video"} to see where people leave
+          </span>
+        )}
         <span>
           <span aria-hidden style={{ color: "var(--success-text)" }}>▼</span> cheaper than its campaign
           <span aria-hidden style={{ color: "var(--danger-text)", marginLeft: 14 }}>▲</span> pricier
@@ -543,7 +651,7 @@ export function AdsPanel({ data, error, onRetry }: { data: OverviewAdsPayload | 
   const w = data?.windows.find((x) => x.days === days) ?? null;
 
   // The card's own width, not the window's: the side menu takes about 240px.
-  const phone = width > 0 ? width < 860 : isMobile;
+  const phone = width > 0 ? width < 908 : isMobile;
 
   const link: React.CSSProperties = { ...quiet, marginTop: 6, color: "var(--accent-text)", fontWeight: 600 };
   let body: React.ReactNode;
@@ -563,7 +671,7 @@ export function AdsPanel({ data, error, onRetry }: { data: OverviewAdsPayload | 
     body = (
       <>
         {w.campaigns.length > 0 ? (
-          <AdsList w={w} phone={phone} syncedAt={data.singularSyncedAt} />
+          <AdsList w={w} phone={phone} width={width} syncedAt={data.singularSyncedAt} />
         ) : (
           <div style={{ padding: "8px 8px 0" }}>
             <EmptyState title={`No iOS ads spent money in these ${w.days} days`}>
