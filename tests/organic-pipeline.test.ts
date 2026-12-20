@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildView, columns, dailyGains, parsePostInput, parseStatInput, perfWindow, type OrganicPost, type OrganicStat } from "@/lib/organic-pipeline";
+import { buildView, columns, dailyGains, engagementRate, groupStats, parseInsights, parsePostInput, parseStatInput, perfWindow, sortPosts, toolOf, typicalViews, type OrganicPost, type OrganicStat } from "@/lib/organic-pipeline";
 import { organicAnswer } from "@/lib/dad-mcp/organic-answer";
 
 const NOW = Date.parse("2026-12-20T15:00:00Z");
@@ -23,6 +23,73 @@ describe("columns", () => {
   });
 });
 
+describe("buildView lists", () => {
+  it("puts every live post in the window's list and the rest under scheduled or drafts", () => {
+    const v = buildView([
+      post({ post_id: "1", account_name: "B", video: "x-r2", repost_of: "x" }),
+      post({ post_id: "2", account_name: "B", video: "x" }),
+      post({ post_id: "3", account_name: "A" }),
+      post({ post_id: "4", status: "posted", posted_at: "2026-12-15T00:00:00Z" }),
+      post({ post_id: "5", status: "posted", posted_at: "2026-12-19T00:00:00Z", source: "pamba" }),
+      post({ post_id: "6", status: "posting" }),
+      post({ post_id: "7", status: "cancelled" }),
+    ], [], NOW);
+    expect(v.windows.d14.live.map((p) => p.post_id)).toEqual(["5", "4"]); // no reading yet, still listed
+    expect(v.columns.flatMap((c) => c.posts)).toHaveLength(6); // the sync script needs every tracked post
+    expect(v.scheduled.map((p) => p.post_id)).toEqual(["6"]);
+    expect(v.drafts.map((p) => p.post_id)).toEqual(["3", "2", "1"]);
+  });
+});
+
+describe("post statistics", () => {
+  const live = (id: string, views: number | null, likes = 0, o: Partial<OrganicPost> = {}) => ({
+    p: post({ post_id: id, status: "posted", posted_at: "2026-12-18T12:00:00Z", ...o }),
+    s: { post_id: id, day: "2026-12-19", views, likes: views == null ? null : likes, comments: 0, shares: 0 } as OrganicStat,
+  });
+  const rows = [
+    live("hit", 800, 32, { platform: "tiktok", account_id: "t" }),
+    live("tiny", 10, 1),
+    live("mid", 100, 1),
+    live("unread", null),
+  ];
+  const w = perfWindow(rows.map((r) => r.p), [...rows.map((r) => r.s), { post_id: "hit", day: "2026-12-18", views: 300, likes: 5, comments: 0, shares: 0 }], NOW, 14);
+
+  it("leaves unread posts out of the rate and the typical post", () => {
+    expect(engagementRate(w.live)).toBeCloseTo((34 / 910) * 100);
+    expect(typicalViews(w.live)).toBe(100);
+    expect(engagementRate(w.live.filter((p) => p.post_id === "unread"))).toBeNull();
+    expect(typicalViews([])).toBeNull();
+  });
+  it("sorts by engagement with barely seen posts after the rest, unread last", () => {
+    expect(sortPosts(w.live, "engagement").map((p) => p.post_id)).toEqual(["hit", "mid", "tiny", "unread"]);
+    expect(sortPosts(w.live, "views").map((p) => p.post_id)).toEqual(["hit", "mid", "tiny", "unread"]);
+  });
+  it("groups by platform and keeps each post's readings in order", () => {
+    expect(groupStats(w.live, "platform").map((g) => [g.key, g.posts, g.read, g.views])).toEqual([["tiktok", 1, 1, 800], ["facebook", 3, 2, 110]]);
+    expect(w.live.find((p) => p.post_id === "hit")?.history).toEqual([{ day: "2026-12-18", views: 300 }, { day: "2026-12-19", views: 800 }]);
+  });
+});
+
+describe("parseInsights", () => {
+  it("keeps known fields, drops the rest, and needs a read day", () => {
+    const r = parseInsights({ read_on: "2026-12-20", avg_watch_seconds: 6.2, retention: [{ second: 0, percent: 100 }, { second: "x" }], age: [{ label: "35-44", percent: 42 }], frames: ["big"] });
+    expect(r).toMatchObject({ read_on: "2026-12-20", avg_watch_seconds: 6.2, skip_percent: null, retention: [{ second: 0, percent: 100 }], age: [{ label: "35-44", percent: 42 }] });
+    expect(r).not.toHaveProperty("frames");
+    expect(parseInsights({ avg_watch_seconds: 6 })).toBeNull();
+    expect(parsePostInput({ post_id: "a", insights: {} })).toHaveProperty("error");
+    expect(parsePostInput({ post_id: "a", status: "posted" })).toEqual({ row: { post_id: "a", status: "posted" } });
+  });
+});
+
+describe("toolOf", () => {
+  it("names the tool, including a DAD draft that was queued in Pamba", () => {
+    expect(toolOf({ source: "pamba", notes: null })).toBe("Pamba");
+    expect(toolOf({ source: "dad", notes: "Pamba post be869ed8" })).toBe("Pamba");
+    expect(toolOf({ source: "humanpost", notes: null })).toBe("HumanPost");
+    expect(toolOf({ source: "dad", notes: "Not in HumanPost" })).toBeNull();
+  });
+});
+
 describe("dailyGains", () => {
   it("counts day-over-day gains, the first reading only on its posting day, and null with no reading", () => {
     const posts = [post({ post_id: "1", status: "posted", posted_at: "2026-12-18T10:00:00Z" }), post({ post_id: "2", status: "posted", posted_at: "2026-12-01T10:00:00Z" })];
@@ -38,6 +105,14 @@ describe("dailyGains", () => {
       { date: "2026-12-19", gained: 150 },
       { date: "2026-12-20", gained: null },
     ]);
+  });
+});
+
+describe("dailyGains, first read the morning after", () => {
+  it("counts the first reading of a post that went up the evening before", () => {
+    const posts = [post({ post_id: "1", status: "posted", posted_at: "2026-12-18T23:39:00Z" })];
+    const d = dailyGains(posts, [{ post_id: "1", day: "2026-12-19", views: 500, likes: 0, comments: 0, shares: 0 }], NOW, 3);
+    expect(d.map((x) => x.gained)).toEqual([null, 500, null]);
   });
 });
 

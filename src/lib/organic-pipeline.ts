@@ -12,6 +12,28 @@ export const STATUSES: readonly OrganicStatus[] = [
 ];
 export const PLATFORMS = ["facebook", "instagram", "tiktok", "youtube"] as const;
 
+export interface Share { label: string; percent: number }
+
+/** A deep read of one post from the posting tool (migration 0172). Every field can be missing: each platform shows different ones. */
+export interface PostInsights {
+  /** Day it was read. */
+  read_on: string;
+  views_at_read: number | null;
+  /** Viewers the platform based it on. */
+  viewers: number | null;
+  avg_watch_seconds: number | null;
+  watched_full_percent: number | null;
+  /** Gone in the first 3 seconds. */
+  skip_percent: number | null;
+  saves: number | null;
+  new_followers: number | null;
+  /** Percent still watching at each second. */
+  retention: { second: number; percent: number }[];
+  age: Share[];
+  gender: Share[];
+  locations: Share[];
+}
+
 export interface OrganicPost {
   post_id: string;
   source: string;
@@ -34,6 +56,7 @@ export interface OrganicPost {
   notes?: string | null;
   /** Set = do not post, and why. */
   hold_reason?: string | null;
+  insights?: PostInsights | null;
   post_url: string | null;
   posted_at: string | null;
   created_at: string;
@@ -67,6 +90,9 @@ export interface AccountColumn {
 }
 
 /**
+ * The page no longer draws these, but the daily sync script outside this repo
+ * (organic-sync.js) reads every tracked post from the API's `columns`: keep it.
+ *
  * One column per account a post is meant for, accounts with the most posts
  * going out first. In a column: posts still going out first, then the
  * posted ones newest first; inside a story the first telling before its reposts.
@@ -100,6 +126,32 @@ export function columns(posts: OrganicPost[]): AccountColumn[] {
   return [...by.values()].sort((a, b) => pending(b) - pending(a) || a.account_name.localeCompare(b.account_name));
 }
 
+export type Tool = "Pamba" | "HumanPost";
+
+/**
+ * Which tool posts it, or null while it only exists in the DAD. A draft made in
+ * the DAD and queued in Pamba keeps source "dad"; the sync finds it by the
+ * "Pamba post <id>" line in its notes, so this reads the same line.
+ */
+export function toolOf(p: Pick<OrganicPost, "source" | "notes">): Tool | null {
+  if (p.source === "humanpost") return "HumanPost";
+  if (p.source === "pamba" || /\bPamba post\b/i.test(p.notes ?? "")) return "Pamba";
+  return null;
+}
+
+/** The posts in one stage, by account, then by story with the first telling before its reposts. */
+export function waiting(posts: OrganicPost[], stage: Stage): OrganicPost[] {
+  return posts
+    .filter((p) => stageOf(p.status) === stage)
+    .sort(
+      (a, b) =>
+        (a.account_name ?? "").localeCompare(b.account_name ?? "") ||
+        (a.story ?? "").localeCompare(b.story ?? "") ||
+        Number(!!a.repost_of) - Number(!!b.repost_of) ||
+        (a.video ?? a.post_id).localeCompare(b.video ?? b.post_id),
+    );
+}
+
 const DAY = 86_400_000;
 export const isoDay = (t: number) => new Date(t).toISOString().slice(0, 10);
 
@@ -110,6 +162,67 @@ export interface PerfPost extends OrganicPost {
   shares: number | null;
   /** Day of the latest reading. */
   readAt: string | null;
+  /** Total views at each reading, oldest first. */
+  history: { day: string; views: number }[];
+}
+
+type Counts = Pick<PerfPost, "views" | "likes" | "comments" | "shares">;
+const interactions = (p: Counts) => (p.likes ?? 0) + (p.comments ?? 0) + (p.shares ?? 0);
+
+/**
+ * Likes, comments and shares as a percent of views, over the posts that have
+ * views. Null when none has, so an unread post is never shown as 0%.
+ */
+export function engagementRate(posts: Counts[]): number | null {
+  const read = posts.filter((p) => (p.views ?? 0) > 0);
+  const views = read.reduce((n, p) => n + (p.views ?? 0), 0);
+  return views ? (read.reduce((n, p) => n + interactions(p), 0) / views) * 100 : null;
+}
+
+/** The middle post by views: one hit doesn't move it. Null with no readings. */
+export function typicalViews(posts: Counts[]): number | null {
+  const v = posts.map((p) => p.views).filter((x): x is number => x != null).sort((a, b) => a - b);
+  if (!v.length) return null;
+  const m = v.length >> 1;
+  return v.length % 2 ? v[m] : Math.round((v[m - 1] + v[m]) / 2);
+}
+
+export type PostSort = "views" | "newest" | "engagement" | "likes" | "comments";
+/** Under this many views one like swings the rate, so the engagement sort lists those posts after the rest. */
+export const ENGAGEMENT_MIN_VIEWS = 50;
+
+export function sortPosts(posts: PerfPost[], by: PostSort): PerfPost[] {
+  const newest = (a: PerfPost, b: PerfPost) => (b.posted_at ?? "").localeCompare(a.posted_at ?? "");
+  const key = (p: PerfPost): number => {
+    if (by === "newest") return 0;
+    if (by !== "engagement") return p[by] ?? -1;
+    const rate = engagementRate([p]);
+    return rate == null ? -1 : (p.views ?? 0) >= ENGAGEMENT_MIN_VIEWS ? 1000 + rate : rate / 1000;
+  };
+  return [...posts].sort((a, b) => key(b) - key(a) || newest(a, b));
+}
+
+export interface GroupStats { key: string; name: string; platform: string; posts: number; read: number; views: number; typical: number | null; engagement: number | null }
+
+/** The same numbers per account or per platform, most views first. */
+export function groupStats(posts: PerfPost[], by: "account" | "platform"): GroupStats[] {
+  const groups = new Map<string, PerfPost[]>();
+  for (const p of posts) {
+    const key = by === "platform" ? p.platform : p.account_id ?? "none";
+    groups.set(key, [...(groups.get(key) ?? []), p]);
+  }
+  return [...groups]
+    .map(([key, g]) => ({
+      key,
+      name: by === "platform" ? key : g[0].account_name ?? "No account",
+      platform: g[0].platform,
+      posts: g.length,
+      read: g.filter((p) => p.views != null).length,
+      views: sum(g.map((p) => p.views)),
+      typical: typicalViews(g),
+      engagement: engagementRate(g),
+    }))
+    .sort((a, b) => b.views - a.views || b.posts - a.posts);
 }
 
 export interface StoryGroup {
@@ -128,7 +241,8 @@ export interface PerfWindow {
   shares: number;
   /** Views gained each day over all live posts; null on a day with no reading. */
   daily: { date: string; gained: number | null }[];
-  top: PerfPost[];
+  /** Every post that went live in these days, newest first. */
+  live: PerfPost[];
   stories: StoryGroup[];
 }
 
@@ -145,8 +259,9 @@ export function latestStats(stats: OrganicStat[]): Map<string, OrganicStat> {
 /**
  * Views gained per day across every live post. A post's gain on a day is its
  * views that day less its views the day before; its first reading counts in
- * full only when it was taken on the day it went up (otherwise the views it
- * gathered earlier would land on one day). A day where no post had a
+ * full only when it was taken on the day it went up or the day after (a post
+ * that goes up in the evening is first read the next morning); later than
+ * that, the views it gathered earlier would all land on one day. A day where no post had a
  * reading to compare is null, so the chart breaks there instead of dipping to 0.
  */
 export function dailyGains(posts: OrganicPost[], stats: OrganicStat[], now: number, days: number): { date: string; gained: number | null }[] {
@@ -171,7 +286,7 @@ export function dailyGains(posts: OrganicPost[], stats: OrganicStat[], now: numb
       if (before != null) {
         total += Math.max(0, v - before);
         seen = true;
-      } else if (postedDay.get(id) === date) {
+      } else if (postedDay.get(id) === date || postedDay.get(id) === prev) {
         total += v;
         seen = true;
       }
@@ -187,11 +302,13 @@ const sum = (xs: (number | null)[]) => xs.reduce<number>((n, x) => n + (x ?? 0),
 export function perfWindow(posts: OrganicPost[], stats: OrganicStat[], now: number, days: number): PerfWindow {
   const since = isoDay(now - (days - 1) * DAY);
   const latest = latestStats(stats);
+  const history = new Map<string, { day: string; views: number }[]>();
+  for (const s of stats) if (s.views != null) history.set(s.post_id, [...(history.get(s.post_id) ?? []), { day: s.day, views: s.views }]);
   const live: PerfPost[] = posts
     .filter((p) => stageOf(p.status) === "live" && p.posted_at && p.posted_at.slice(0, 10) >= since)
     .map((p) => {
       const s = latest.get(p.post_id);
-      return { ...p, views: s?.views ?? null, likes: s?.likes ?? null, comments: s?.comments ?? null, shares: s?.shares ?? null, readAt: s?.day ?? null };
+      return { ...p, views: s?.views ?? null, likes: s?.likes ?? null, comments: s?.comments ?? null, shares: s?.shares ?? null, readAt: s?.day ?? null, history: (history.get(p.post_id) ?? []).sort((a, b) => a.day.localeCompare(b.day)) };
     });
   const groups = new Map<string, StoryGroup>();
   for (const p of live) {
@@ -210,7 +327,7 @@ export function perfWindow(posts: OrganicPost[], stats: OrganicStat[], now: numb
     comments: sum(live.map((p) => p.comments)),
     shares: sum(live.map((p) => p.shares)),
     daily: dailyGains(posts.filter((p) => stageOf(p.status) === "live"), stats, now, days),
-    top: [...live].sort((a, b) => (b.views ?? -1) - (a.views ?? -1)).slice(0, 5),
+    live: [...live].sort((a, b) => (b.posted_at ?? "").localeCompare(a.posted_at ?? "")),
     stories: [...groups.values()].sort((a, b) => b.views - a.views),
   };
 }
@@ -218,6 +335,8 @@ export function perfWindow(posts: OrganicPost[], stats: OrganicStat[], now: numb
 export interface OrganicPipelineView {
   ok: true;
   columns: AccountColumn[];
+  scheduled: OrganicPost[];
+  drafts: OrganicPost[];
   windows: Record<"d14" | "d30", PerfWindow>;
   /** Newest reading of any post, or null before the first one. */
   lastRead: string | null;
@@ -231,6 +350,8 @@ export function buildView(posts: OrganicPost[], stats: OrganicStat[], now: numbe
   return {
     ok: true,
     columns: columns(posts.filter((p) => stageOf(p.status) !== "stopped")),
+    scheduled: waiting(posts, "scheduled"),
+    drafts: waiting(posts, "draft"),
     windows: { d14: perfWindow(posts, stats, now, 14), d30: perfWindow(posts, stats, now, 30) },
     lastRead,
     totals,
@@ -248,6 +369,39 @@ const POST_KEYS = [
 const str = (v: unknown, max = 2000) => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : null);
 const int = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? Math.round(v) : null);
 
+/** Keeps only the known fields, so a caller can't store a whole API answer. Null when there is no read day. */
+export function parseInsights(v: unknown): PostInsights | null {
+  if (!v || typeof v !== "object") return null;
+  const o = v as Record<string, unknown>;
+  const read_on = str(o.read_on, 10);
+  if (!read_on || !/^\d{4}-\d{2}-\d{2}$/.test(read_on)) return null;
+  const n = (x: unknown) => (typeof x === "number" && Number.isFinite(x) && x >= 0 ? x : null);
+  const rows = (x: unknown) => (Array.isArray(x) ? x.slice(0, 200).filter((r) => r && typeof r === "object") : []) as Record<string, unknown>[];
+  const shares = (x: unknown): Share[] => rows(x).flatMap((r) => {
+    const label = str(r.label, 60);
+    const percent = n(r.percent);
+    return label && percent != null ? [{ label, percent }] : [];
+  });
+  return {
+    read_on,
+    views_at_read: n(o.views_at_read),
+    viewers: n(o.viewers),
+    avg_watch_seconds: n(o.avg_watch_seconds),
+    watched_full_percent: n(o.watched_full_percent),
+    skip_percent: n(o.skip_percent),
+    saves: n(o.saves),
+    new_followers: n(o.new_followers),
+    retention: rows(o.retention).flatMap((r) => {
+      const second = n(r.second);
+      const percent = n(r.percent);
+      return second != null && percent != null ? [{ second, percent }] : [];
+    }),
+    age: shares(o.age),
+    gender: shares(o.gender),
+    locations: shares(o.locations),
+  };
+}
+
 export function parsePostInput(b: unknown): { row: Record<string, unknown> } | { error: string } {
   if (!b || typeof b !== "object") return { error: "post must be an object" };
   const o = b as Record<string, unknown>;
@@ -257,6 +411,10 @@ export function parsePostInput(b: unknown): { row: Record<string, unknown> } | {
   for (const k of POST_KEYS) {
     if (!(k in o)) continue;
     row[k] = str(o[k]);
+  }
+  if (o.insights != null) {
+    row.insights = parseInsights(o.insights);
+    if (!row.insights) return { error: `insights needs read_on (YYYY-MM-DD) for ${id}` };
   }
   if ("status" in row && !(STATUSES as readonly string[]).includes(String(row.status))) return { error: `bad status for ${id}` };
   if ("platform" in row && row.platform != null && !(PLATFORMS as readonly string[]).includes(String(row.platform))) return { error: `bad platform for ${id}` };
