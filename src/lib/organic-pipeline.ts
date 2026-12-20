@@ -57,6 +57,9 @@ export interface OrganicPost {
   /** Set = do not post, and why. */
   hold_reason?: string | null;
   insights?: PostInsights | null;
+  /** When it is booked to go out (Pamba), and when it was queued (HumanPost, which picks the time itself). Migration 0173. */
+  scheduled_for?: string | null;
+  queued_at?: string | null;
   post_url: string | null;
   posted_at: string | null;
   created_at: string;
@@ -364,6 +367,7 @@ export function buildView(posts: OrganicPost[], stats: OrganicStat[], now: numbe
 const POST_KEYS = [
   "source", "platform", "account_id", "account_name", "story", "story_label", "video", "repost_of", "first_line",
   "clip", "media_url", "thumbnail_url", "status", "caption", "full_text", "notes", "hold_reason", "post_url", "posted_at",
+  "scheduled_for", "queued_at",
 ] as const;
 
 const str = (v: unknown, max = 2000) => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : null);
@@ -418,7 +422,9 @@ export function parsePostInput(b: unknown): { row: Record<string, unknown> } | {
   }
   if ("status" in row && !(STATUSES as readonly string[]).includes(String(row.status))) return { error: `bad status for ${id}` };
   if ("platform" in row && row.platform != null && !(PLATFORMS as readonly string[]).includes(String(row.platform))) return { error: `bad platform for ${id}` };
-  if (row.posted_at != null && Number.isNaN(Date.parse(String(row.posted_at)))) return { error: `bad posted_at for ${id}` };
+  for (const k of ["posted_at", "scheduled_for", "queued_at"] as const) {
+    if (row[k] != null && Number.isNaN(Date.parse(String(row[k])))) return { error: `bad ${k} for ${id}` };
+  }
   for (const k of ["media_url", "thumbnail_url", "post_url"] as const) {
     if (row[k] != null && !/^https:\/\//.test(String(row[k]))) return { error: `${k} must be an https link for ${id}` };
   }
