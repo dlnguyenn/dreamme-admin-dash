@@ -16,7 +16,7 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 /** Versioned so a shape change never serves an old copy. */
-const KEY = "overview-ads:v2";
+const KEY = "overview-ads:v4";
 const POLICY: CachePolicy = { freshMs: 30 * MIN, maxStaleMs: 12 * HOUR };
 
 export async function GET(req: Request) {
