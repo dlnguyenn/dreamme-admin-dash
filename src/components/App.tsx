@@ -15,6 +15,7 @@ import {
 import { useIsMobile } from "@/lib/useIsMobile";
 import { canSeeTab, parseRole, type DadRole } from "@/lib/dad-roles";
 import { resolveTabLink, type CreatorsView, type PipelineView } from "@/lib/creator-tabs";
+import { localDay } from "@/lib/waiting-on-you";
 import { Overview } from "./Overview";
 import { ComingSoon } from "./ComingSoon";
 import { TweaksPanel, type Tweaks } from "./TweaksPanel";
@@ -67,6 +68,7 @@ const Integrations = dynamic(() => import("./Integrations").then((m) => m.Integr
 const McpConnectors = dynamic(() => import("./McpConnectors").then((m) => m.McpConnectors), { ssr: false, loading: TabLoading });
 const ClipperAdmin = dynamic(() => import("./ClipperAdmin").then((m) => m.ClipperAdmin), { ssr: false, loading: TabLoading });
 const SupportInbox = dynamic(() => import("./SupportInbox").then((m) => m.SupportInbox), { ssr: false, loading: TabLoading });
+const WaitingOnYou = dynamic(() => import("./WaitingOnYou").then((m) => m.WaitingOnYou), { ssr: false, loading: TabLoading });
 
 
 const TWEAK_DEFAULTS: Tweaks = { theme: "light", gridSize: 4 };
@@ -81,6 +83,8 @@ export function App() {
   const [accountKind, setAccountKind] = React.useState<string | null>(null);
   const [googleReady, setGoogleReady] = React.useState(true);
   const [viewAs, setViewAs] = React.useState<DadRole>("user");
+  // The owner (DAD_OWNER_EMAILS, or localhost): sees the "Waiting on you" tab.
+  const [owner, setOwner] = React.useState(false);
 
   const [state, setState] = React.useState<DashState>({
     items: [],
@@ -110,6 +114,8 @@ export function App() {
   const [creatorReview, setCreatorReview] = React.useState(0);
   const [adComments, setAdComments] = React.useState(0);
   const [adCommentsStale, setAdCommentsStale] = React.useState(false);
+  // "Waiting on you": open items and the oldest, null when the list is missing or over 48 hours old.
+  const [waiting, setWaiting] = React.useState<{ open: number; oldest: number } | null>(null);
 
   // Hydrate from storage after mount to avoid SSR/CSR mismatch
   React.useEffect(() => {
@@ -157,7 +163,7 @@ export function App() {
           | {
               ok?: boolean;
               googleConfigured?: boolean;
-              account?: { kind: string; role: DadRole };
+              account?: { kind: string; role: DadRole; owner?: boolean };
             }
           | null;
         if (cancelled) return;
@@ -174,6 +180,7 @@ export function App() {
           const savedView = sessionStorage.getItem("dreamme.viewAs");
           setViewAs(r === "admin" && (savedView === "admin" || savedView === "user") ? savedView : r);
           setAccountKind(body.account.kind);
+          setOwner(r === "admin" && body.account.owner === true);
           setAuthed(true);
         } else {
           setGoogleReady(body?.googleConfigured !== false);
@@ -213,9 +220,9 @@ export function App() {
     // hydration. Nothing is visible before auth anyway, so deferring the
     // bounce costs nothing.
     if (!hydrated || !authed) return;
-    const allowed = visibleNavItems(viewAs).map((n) => n.id);
+    const allowed = visibleNavItems(viewAs, owner).map((n) => n.id);
     if (!allowed.includes(current)) setCurrent(allowed[0]);
-  }, [viewAs, current, hydrated, authed]);
+  }, [viewAs, owner, current, hydrated, authed]);
 
   React.useEffect(() => {
     if (!hydrated) return;
@@ -303,6 +310,28 @@ export function App() {
     };
   }, [authed, role]);
 
+  // The owner's "Waiting on you" count, for the menu and Overview. The tab itself reports changes as they happen.
+  React.useEffect(() => {
+    if (!authed || !owner) return;
+    let cancelled = false;
+    const poll = async () => {
+      try {
+        const res = await fetch(`/api/waiting-on-you?today=${localDay()}`, { cache: "no-store" });
+        const body = (await res.json().catch(() => null)) as { ok?: boolean; old?: boolean; view?: { counts: { open: number; oldest_days: number } } | null } | null;
+        if (cancelled || !body?.ok) return;
+        setWaiting(!body.old && body.view ? { open: body.view.counts.open, oldest: body.view.counts.oldest_days } : null);
+      } catch {}
+    };
+    poll();
+    const id = setInterval(() => {
+      if (!document.hidden) poll();
+    }, 300000);
+    return () => {
+      cancelled = true;
+      clearInterval(id);
+    };
+  }, [authed, owner]);
+
   // Keyboard shortcut: Cmd/Ctrl+. to toggle Tweaks panel
   React.useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -373,7 +402,7 @@ export function App() {
     // Defense-in-depth: nav hides it for non-admins, but the dash id persists
     // in localStorage so re-check the role at render time.
     screen = role === "admin"
-      ? <Overview onNavigate={setCurrent} counts={{ supportUnread, supportAttention, creatorReview, adComments, adCommentsStale }} />
+      ? <Overview onNavigate={setCurrent} counts={{ supportUnread, supportAttention, creatorReview, adComments, adCommentsStale, waitingOpen: waiting?.open ?? null, waitingOldest: waiting?.oldest ?? null }} />
       : <ComingSoon item={currentItem} />;
   } else if (current === "content") {
     screen = (
@@ -441,6 +470,8 @@ export function App() {
     screen = role === "admin" ? <AppAnalytics /> : <ComingSoon item={currentItem} />;
   } else if (current === "requests") {
     screen = <FeatureRequestsDashboard />;
+  } else if (current === "waiting") {
+    screen = role === "admin" && owner ? <WaitingOnYou onCounts={setWaiting} /> : <ComingSoon item={currentItem} />;
   } else if (current === "knowledge") {
     screen = role === "admin" ? <Knowledge /> : <ComingSoon item={currentItem} />;
   } else if (current === "resources") {
@@ -521,7 +552,8 @@ export function App() {
         setViewAs={setViewAs}
         mobilePipelineMode={mobilePipelineMode}
         setMobilePipelineMode={setMobilePipelineMode}
-        badges={{ support: supportUnread, creators: creatorReview, comments: adComments }}
+        badges={{ support: supportUnread, creators: creatorReview, comments: adComments, ...(owner && waiting ? { waiting: waiting.open } : {}) }}
+        owner={owner}
         alerts={supportAttention > 0 || adCommentsStale ? { support: supportAttention > 0, comments: adCommentsStale } : undefined}
       >
         {screen}
@@ -549,6 +581,7 @@ function AppShell({
   setMobilePipelineMode,
   badges,
   alerts,
+  owner,
   children,
 }: {
   current: DashId;
@@ -563,6 +596,7 @@ function AppShell({
   setMobilePipelineMode: (v: "after" | "before") => void;
   badges?: Partial<Record<DashId, number>>;
   alerts?: Partial<Record<DashId, boolean>>;
+  owner: boolean;
   children: React.ReactNode;
 }) {
   const isMobile = useIsMobile();
@@ -637,6 +671,7 @@ function AppShell({
           setViewAs={setViewAs}
           onLogout={logout}
           excludeIds={supportInBar ? ["overview", "support"] : []}
+          owner={owner}
         />
       </div>
     );
@@ -661,6 +696,7 @@ function AppShell({
         setViewAs={setViewAs}
         badges={badges}
         alerts={alerts}
+        owner={owner}
       />
       <main
         key={current}

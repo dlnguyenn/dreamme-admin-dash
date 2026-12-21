@@ -1,5 +1,5 @@
 import { managerMayReach } from "./dad-roles";
-import { devBypassActive, getRequestAccount, type DadAccount } from "./dad-session";
+import { devBypassActive, getRequestAccount, isOwnerEmail, type DadAccount } from "./dad-session";
 
 function headerToken(req: Request): string {
   return (
@@ -62,6 +62,26 @@ export function requestAccount(req: Request): DadAccount | null {
   if (a) return a;
   if (devBypassActive(req)) return { kind: "dev", name: "localhost", role: "admin" };
   return null;
+}
+
+/**
+ * Is this account the owner? A Google sign-in listed in DAD_OWNER_EMAILS, or the localhost dev bypass. A Claude
+ * key is never the owner: it says which computer is asking, not who (as with private vault pages).
+ */
+export function isOwnerAccount(a: DadAccount | null, env: Record<string, string | undefined> = process.env): boolean {
+  if (!a) return false;
+  if (a.kind === "dev") return true;
+  return a.kind === "google" && isOwnerEmail(a.name, env);
+}
+
+/**
+ * The owner-only routes ("Waiting on you"): 200 for the owner, 403 for anyone else signed in, 401 for nobody.
+ * No server-token path: the vault job has its own route.
+ */
+export function ownerAuthStatus(req: Request): 200 | 401 | 403 {
+  const a = requestAccount(req);
+  if (!a) return 401;
+  return isOwnerAccount(a) ? 200 : 403;
 }
 
 export function checkCronAuth(req: Request): boolean {

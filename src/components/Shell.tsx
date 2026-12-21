@@ -18,6 +18,7 @@ import {
 export type DashId =
   | "overview"
   | "knowledge"
+  | "waiting"
   | "content"
   | "captions"
   | "analytics"
@@ -65,6 +66,8 @@ export interface NavItem {
   status: "live" | "soon";
   desc: string;
   adminOnly?: boolean;
+  /** Only the owner (DAD_OWNER_EMAILS) sees it, and only in the admin view. */
+  ownerOnly?: boolean;
   /** Porcelain: quiet group label rendered above this item */
   group?: string;
 }
@@ -76,6 +79,8 @@ export const NAV_ITEMS: NavItem[] = [
   { id: "overview", label: "Overview", icon: "Sparkles", status: "live", desc: "Everything at a glance", adminOnly: true },
   // adminOnly, and its API routes also check a passphrase of their own (the vault holds private notes).
   { id: "knowledge", label: "Knowledge", icon: "BookmarkFilled", status: "live", desc: "Playbooks, research and notes from the vault", adminOnly: true },
+  // ownerOnly: the owner's own to-do list, pushed daily from the vault (src/lib/waiting-on-you.ts).
+  { id: "waiting", label: "Waiting on you", icon: "Clock", status: "live", desc: "Everything that waits for your answer, in one list", adminOnly: true, ownerOnly: true },
   { id: "spend", label: "Spend", icon: "Dollar", status: "live", desc: "AI + business expenses", adminOnly: true, group: "Money and ads" },
   { id: "marketing", label: "Marketing Efficiency", icon: "Trend", status: "live", desc: "Blended CAC / MER · paid vs revenue", adminOnly: true },
   { id: "mmp", label: "MMP", icon: "Link", status: "live", desc: "In-house AppsFlyer: what it does, what we have, what's left", adminOnly: true },
@@ -124,8 +129,9 @@ export const NAV_ITEMS: NavItem[] = [
   { id: "comments", label: "Ad comments", icon: "ChatLines", status: "live", desc: "Comments on our Meta ads that need a reply or hiding", adminOnly: true },
 ];
 
-export function visibleNavItems(viewAs: DadRole): NavItem[] {
-  return NAV_ITEMS.filter((n) => canSeeTab(viewAs, n));
+/** owner: the signed-in person is the owner (see /api/auth/me). Owner-only tabs need it and the admin view. */
+export function visibleNavItems(viewAs: DadRole, owner = false): NavItem[] {
+  return NAV_ITEMS.filter((n) => canSeeTab(viewAs, n) && (!n.ownerOnly || (owner && viewAs === "admin")));
 }
 
 /** Count pill on a nav row or group heading, capped at 99+. */
@@ -322,6 +328,7 @@ export function Sidebar({
   setViewAs,
   badges,
   alerts,
+  owner = false,
 }: {
   current: DashId;
   setCurrent: (id: DashId) => void;
@@ -338,9 +345,11 @@ export function Sidebar({
    * get a red "!" and lead the "Waiting on you" block until cleared.
    */
   alerts?: Partial<Record<DashId, boolean>>;
+  /** The owner is signed in: shows the owner-only tabs. */
+  owner?: boolean;
 }) {
   const w = collapsed ? 76 : 236;
-  const visible = visibleNavItems(viewAs);
+  const visible = visibleNavItems(viewAs, owner);
   const [query, setQuery] = React.useState("");
   const searching = !collapsed && query.trim() !== "";
   const results = searching ? searchNavItems(visible, query) : [];

@@ -11,7 +11,7 @@
  */
 import { createHash, randomBytes } from "node:crypto";
 import { mayConnectClaude, type DadRole } from "@/lib/dad-roles";
-import { parseEmailList, roleForEmail } from "@/lib/dad-session";
+import { isOwnerEmail, roleForEmail } from "@/lib/dad-session";
 import { SUPABASE_URL } from "@/lib/supabase";
 
 export const DAD_MCP_PATH = "/api/dad-mcp/mcp";
@@ -21,9 +21,8 @@ const REFRESH_SECONDS = 60 * 60 * 24 * 90;
 
 type Env = Record<string, string | undefined>;
 
-export function isOwnerEmail(email: string, env: Env = process.env): boolean {
-  return roleForEmail(email, env) === "admin" && parseEmailList(env.DAD_OWNER_EMAILS).includes(email.trim().toLowerCase());
-}
+/** Moved to dad-session.ts so the "Waiting on you" tab can use it too. */
+export { isOwnerEmail };
 
 /** Is this authorization request for the DAD MCP? `resource` decides when sent; the scope only when it isn't. */
 export function wantsDadMcp(p: { resource?: string | null; scope?: string | null }, origin: string): boolean {

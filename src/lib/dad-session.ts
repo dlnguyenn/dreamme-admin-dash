@@ -163,6 +163,14 @@ export function roleForEmail(email: string, env: Env = process.env): DadRole | n
   return null;
 }
 
+/**
+ * The owner: an admin also listed in DAD_OWNER_EMAILS (Vercel env, comma-separated). Private vault pages and the
+ * "Waiting on you" tab are theirs. With the variable unset, nobody is the owner.
+ */
+export function isOwnerEmail(email: string, env: Env = process.env): boolean {
+  return roleForEmail(email, env) === "admin" && parseEmailList(env.DAD_OWNER_EMAILS).includes(email.trim().toLowerCase());
+}
+
 export function claudeRole(env: Env = process.env): DadRole {
   return env.DAD_CLAUDE_ROLE === "user" ? "user" : "admin";
 }

@@ -242,6 +242,7 @@ export function MoreSheet({
   setViewAs,
   onLogout,
   excludeIds = [],
+  owner = false,
 }: {
   open: boolean;
   onClose: () => void;
@@ -253,11 +254,13 @@ export function MoreSheet({
   onLogout: () => void;
   /** ids that already have a bottom-bar slot (e.g. support for admins) */
   excludeIds?: DashId[];
+  /** The owner is signed in: shows the owner-only tabs. */
+  owner?: boolean;
 }) {
   // Secondary destinations = everything the user can see except the primary
   // tabs we already surface at the bottom.
   const PRIMARY_IDS: DashId[] = ["content", "captions", "hooks", ...excludeIds];
-  const secondary = visibleNavItems(viewAs).filter(
+  const secondary = visibleNavItems(viewAs, owner).filter(
     (n) => !PRIMARY_IDS.includes(n.id),
   );
   // Same groups and the same saved fold state as the desktop sidebar.

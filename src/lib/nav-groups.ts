@@ -178,6 +178,9 @@ export function searchNavItems<T extends SearchableItem>(items: readonly T[], qu
     .map((x) => x.item);
 }
 
+/** Tabs never listed in the "Waiting on you" block: the "Waiting on you" tab itself sits under Knowledge. */
+export const NOT_IN_WAITING_BLOCK: readonly string[] = ["waiting"];
+
 /**
  * "Waiting on you": visible tabs with a count above 0 or an alert, alerted
  * ones first, otherwise in nav order. Built from `visible` so a tab hidden in
@@ -190,8 +193,9 @@ export function waitingNavItems<T extends { id: string }>(
 ): T[] {
   const alerted = (i: T) => !!alerts?.[i.id as T["id"]];
   const counted = (i: T) => (badges?.[i.id as T["id"]] ?? 0) > 0;
+  const listed = visible.filter((i) => !NOT_IN_WAITING_BLOCK.includes(i.id));
   return [
-    ...visible.filter(alerted),
-    ...visible.filter((i) => !alerted(i) && counted(i)),
+    ...listed.filter(alerted),
+    ...listed.filter((i) => !alerted(i) && counted(i)),
   ];
 }
