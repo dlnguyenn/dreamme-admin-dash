@@ -11,7 +11,7 @@ import { Button } from "./ui";
 import { ErrorBanner, InfoWell, InitialsAvatar, Segmented, hueFromName } from "./porcelain";
 import { SOURCE_LABEL } from "./creator-parts";
 import { useIsMobile } from "@/lib/useIsMobile";
-import { NEED_LABEL, NEED_ORDER, inProgram, isShortReply, type ContractState, type NeedRow, type NeedStatus } from "@/lib/creator-needs";
+import { NEED_LABEL, NEED_ORDER, inProgram, type ContractState, type NeedRow, type NeedStatus } from "@/lib/creator-needs";
 import type { NeedsPayload } from "@/lib/creator-needs-db";
 import type { Team } from "@/lib/creator-team";
 
@@ -212,18 +212,21 @@ export function CreatorNeeds({ data, error, now, onClear, onReview }: { data: Ne
   const [current, setCurrent] = React.useState<string | null>(null);
   const [menu, setMenu] = React.useState<string | null>(null);
   const [undo, setUndo] = React.useState<{ text: string; back: () => void } | null>(null);
+  const [quietOpen, setQuietOpen] = React.useState(false);
 
   const all = data?.rows ?? [];
   const mine = all.filter((r) => inProgram(r, program));
-  const of = (s: NeedStatus) => mine.filter((r) => r.status === s);
+  // They wrote last, but only a thanks or a sign-off, and nothing else is open: folded away under Reply, not hidden.
+  // Display only: they are their_turn in the data, but listed and counted here once, in their own group.
+  const quiet = mine.filter((r) => r.no_reply_needed && r.status === "their_turn");
+  const of = (s: NeedStatus) => mine.filter((r) => r.status === s && !(s === "their_turn" && r.no_reply_needed));
   const groups = (status ? [status] : NEED_ORDER.filter((s) => s !== "their_turn"))
-    .flatMap((s): { s: NeedStatus; rows: NeedRow[]; dense: boolean; short: boolean }[] => {
-      const rows = of(s);
-      if (s !== "reply") return [{ s, rows, dense: s === "their_turn", short: false }];
-      return [{ s, rows: rows.filter((r) => !isShortReply(r)), dense: false, short: false }, { s, rows: rows.filter(isShortReply), dense: true, short: true }];
+    .flatMap((s): { s: NeedStatus; rows: NeedRow[]; dense: boolean; quiet: boolean }[] => {
+      const g = { s, rows: of(s), dense: s === "their_turn", quiet: false };
+      return s === "reply" || s === "their_turn" ? [g, { s, rows: quiet, dense: true, quiet: true }] : [g];
     })
     .filter((g) => g.rows.length);
-  const flat = groups.flatMap((g) => g.rows);
+  const flat = groups.flatMap((g) => (g.quiet && !quietOpen ? [] : g.rows));
 
   const clear = async (r: NeedRow, how: Parameters<ClearFn>[1]) => {
     // The keyboard stays where it was: on the row that moves up into this one's place.
@@ -278,10 +281,9 @@ export function CreatorNeeds({ data, error, now, onClear, onReview }: { data: Ne
     return since.length ? `oldest ${ago(new Date(Math.min(...since)).toISOString(), now).replace(" ago", "")}` : "none";
   };
   const videos = of("review").reduce((n, r) => n + r.pending_videos.length, 0);
-  const short = of("reply").filter(isShortReply).length;
   const hint: Record<NeedStatus, string> = {
     review: videos ? `${videos} video${videos === 1 ? "" : "s"} in To review` : "none",
-    reply: of("reply").length ? `${short} ${short === 1 ? "is" : "are"} short` : "none",
+    reply: quiet.length ? `${quiet.length} more need${quiet.length === 1 ? "s" : ""} no reply` : of("reply").length ? "newest first" : "none",
     do: oldest("do"),
     nudge: oldest("nudge"),
     their_turn: "their move",
@@ -323,18 +325,30 @@ export function CreatorNeeds({ data, error, now, onClear, onReview }: { data: Ne
         </InfoWell>
       )}
       {groups.map((g) => (
-        <section key={`${g.s}${g.short}`} style={{ marginTop: g.short ? 18 : 22 }}>
-          <div style={{ display: "flex", alignItems: "baseline", gap: "4px 12px", flexWrap: "wrap", marginBottom: 10 }}>
-            <h2 style={{ margin: 0, font: `650 ${g.short ? 14 : 16}px var(--font-ui)` }}>
-              {g.short ? "Short ones" : NEED_LABEL[g.s]} <span style={{ color: "var(--ink-3)" }}>{g.rows.length}</span>
+        <section key={`${g.s}${g.quiet}`} style={{ marginTop: g.quiet ? 18 : 22 }}>
+          <div style={{ display: "flex", alignItems: "baseline", gap: "4px 12px", flexWrap: "wrap", marginBottom: g.quiet && !quietOpen ? 0 : 10 }}>
+            <h2 style={{ margin: 0, font: `650 ${g.quiet ? 14 : 16}px var(--font-ui)` }}>
+              {g.quiet ? (
+                <button
+                  type="button"
+                  aria-expanded={quietOpen}
+                  onClick={() => setQuietOpen(!quietOpen)}
+                  style={{ display: "inline-flex", alignItems: "baseline", gap: 6, border: "none", background: "none", padding: 0, font: "inherit", color: "inherit", cursor: "pointer" }}
+                >
+                  <span aria-hidden style={{ display: "inline-block", width: "1ch", color: "var(--ink-3)" }}>{quietOpen ? "\u25BE" : "\u25B8"}</span>
+                  No reply needed <span style={{ color: "var(--ink-3)" }}>({g.rows.length})</span>
+                </button>
+              ) : (
+                <>{NEED_LABEL[g.s]} <span style={{ color: "var(--ink-3)" }}>{g.rows.length}</span></>
+              )}
             </h2>
-            <p style={{ margin: 0, font: "400 13px var(--font-ui)", color: "var(--ink-3)" }}>{g.short ? "Five words or fewer, with no question, link or number. Read it, press Done." : HINT[g.s]}</p>
+            <p style={{ margin: 0, font: "400 13px var(--font-ui)", color: "var(--ink-3)" }}>{g.quiet ? "They wrote last, but only a thanks or a sign-off. Not counted under Reply." : HINT[g.s]}</p>
           </div>
-          <ul style={list}>
+          {(!g.quiet || quietOpen) && <ul style={list}>
             {g.rows.map((r, i) => (
               <Row key={r.key} r={r} now={now} first={i === 0} current={r.key === current} dense={g.dense} stale={staleText(r)} menu={menu === r.key} onMenu={(open) => setMenu(open ? r.key : null)} onClear={clear} onReview={onReview} />
             ))}
-          </ul>
+          </ul>}
         </section>
       ))}
       {!status && (

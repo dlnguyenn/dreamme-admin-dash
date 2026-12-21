@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { InboxCheck } from "@/lib/creator-inbox";
-import { afterClear, creatorNeeds, isShortReply, needsFreshness, type NeedInput, type NeedRow, type NeedThread } from "@/lib/creator-needs";
+import { afterClear, creatorNeeds, needsFreshness, type NeedInput, type NeedRow, type NeedThread } from "@/lib/creator-needs";
 import type { Submission } from "@/lib/creator-review";
 import type { TeamMember } from "@/lib/creator-team";
 import { age, creatorsNeedsMeAnswer, type NeedsFilter } from "@/lib/dad-mcp/creator-needs-answer";
@@ -150,13 +150,56 @@ describe("creatorNeeds", () => {
   });
 });
 
-describe("the Needs you view", () => {
-  it("only folds away messages with nothing to answer", () => {
-    const short = (text: string | null, p: Partial<NeedInput> = {}) => isShortReply(one({ threads: [theirs(d(1), { last_text: text })], ...p }));
-    expect(["Thank you!", "Ok", "Sounds good 👍"].map((t) => short(t))).toEqual([true, true, true]);
-    expect(["When?", "https://example.com/me", "@ana.testa", "555 0100", "I can film three more next week", null].map((t) => short(t))).toEqual([false, false, false, false, false, false]);
-    expect(short("Ok", { subs: [sub()] })).toBe(false);
+describe("no reply needed", () => {
+  const said = (text: string | null, p: Partial<NeedInput> = {}) => one({ threads: [theirs(d(1), { last_text: text })], ...p });
+
+  it("still asks for a reply when there is something to answer", () => {
+    const stay = [
+      "555 0100 2233", "Should I reshoot?", "I don't think I can keep going with this campaign, please take me off it",
+      "How does the process work from here", "My other campaign is still showing as pending", "I rescheduled my call to Thursday",
+      "Already had my call!", "no", "yes", "can't do it", "🙏", "thanks, when do I get paid", null,
+    ];
+    for (const t of stay) expect(said(t), String(t)).toMatchObject({ status: "reply", no_reply_needed: false });
   });
+
+  it("drops a thanks or a sign-off out of Reply, and marks it", () => {
+    const drop = [
+      "Thank you", "Perfect!", "Sounds good. Thanks!", "Gotcha lol", "Ok", "Thanks! Have a great night!", "Fabulous! Thank you!!!",
+      "Thanks so much! Really looking forward to it 🥰",
+    ];
+    for (const t of drop) expect(said(t), t).toMatchObject({ status: "their_turn", reasons: [], no_reply_needed: true, last_message: { from: "creator", text: t } });
+  });
+
+  it("keeps every other reason", () => {
+    const r = said("Thank you!", { subs: [sub()], members: [member({ pending: 1 })] });
+    expect(r).toMatchObject({ status: "review", no_reply_needed: true });
+    expect(kinds(r)).toEqual(["review"]);
+    const briefed = one({ threads: [theirs(d(3.5), { brief_at: d(4), us_at: d(4), last_text: "Got it, thanks!" })], members: [member()] });
+    expect(briefed).toMatchObject({ status: "nudge", no_reply_needed: true });
+  });
+
+  it("is not marked once Done, or while snoozed", () => {
+    const at = d(1);
+    expect(one({ threads: [theirs(at, { last_text: "Thanks!", done_at: at })] })).toMatchObject({ status: "their_turn", no_reply_needed: false });
+    const zzz = { snoozed_until: new Date(NOW + 86_400_000).toISOString(), snoozed_at: d(0.5) };
+    expect(one({ threads: [theirs(d(1), { ...zzz, last_text: "Thanks!" })] })).toMatchObject({ status: "their_turn", no_reply_needed: false });
+  });
+
+  it("never counts as a reply in the tool's answer", () => {
+    const rows = list({ threads: [theirs(d(1), { last_text: "Thanks!" }), theirs(d(1), { thread_id: "t2", member_id: "m2", name: "Bo Sample", last_text: "Should I reshoot?" })] });
+    const a = creatorsNeedsMeAnswer({ as_of: new Date(NOW).toISOString(), rows, freshness: [], not_covered: [] }, { program: "all", status: "needs_me", platform: "all", limit: 60 });
+    expect(a.counts).toMatchObject({ reply: 1, their_turn: 1 });
+    expect(a.no_reply_needed).toBe(1);
+    expect(a.notes).toHaveLength(1);
+    expect(a.creators.map((c) => c.creator)).toEqual(["Bo Sample"]);
+    const reply = creatorsNeedsMeAnswer({ as_of: new Date(NOW).toISOString(), rows, freshness: [], not_covered: [] }, { program: "all", status: "reply", platform: "all", limit: 60 });
+    expect(reply.found).toBe(1);
+    const theirTurn = creatorsNeedsMeAnswer({ as_of: new Date(NOW).toISOString(), rows, freshness: [], not_covered: [] }, { program: "all", status: "their_turn", platform: "all", limit: 60 });
+    expect(theirTurn.creators[0]).toMatchObject({ creator: "Ana Testa", no_reply_needed: true });
+  });
+});
+
+describe("the Needs you view", () => {
   it("shows at once what Done and Snooze will leave", () => {
     const at = d(3.5);
     const briefed = { brief_at: d(4), us_at: d(4) };

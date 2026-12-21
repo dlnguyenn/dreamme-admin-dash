@@ -35,6 +35,7 @@ export function creatorsNeedsMeAnswer(p: NeedsPayload, f: NeedsFilter) {
     return r.status === f.status || r.reasons.some((x) => x.status === f.status);
   });
   const platforms = p.freshness.filter((s) => f.platform === "all" || s.source === f.platform);
+  const noReply = scope.filter((r) => r.no_reply_needed).length;
   return {
     problems: platforms.flatMap((s) => s.problems), // first on purpose
     last_read: platforms.map((s) => ({
@@ -45,6 +46,11 @@ export function creatorsNeedsMeAnswer(p: NeedsPayload, f: NeedsFilter) {
     })),
     not_covered: p.not_covered,
     counts: Object.fromEntries(NEED_ORDER.map((s) => [s, scope.filter((r) => r.status === s).length])),
+    /** Not a status: these are already counted under their_turn, or under another status that still applies. */
+    no_reply_needed: noReply,
+    notes: noReply
+      ? [`${noReply} creator${noReply === 1 ? " wrote" : "s wrote"} last with only a thanks or a sign-off (like "Thanks, have a great night!"), so ${noReply === 1 ? "it is" : "they are"} not counted under reply: nothing in it needs an answer.`]
+      : [],
     found: found.length,
     shown: Math.min(found.length, f.limit),
     creators: found.slice(0, f.limit).map((r) => ({
@@ -63,6 +69,7 @@ export function creatorsNeedsMeAnswer(p: NeedsPayload, f: NeedsFilter) {
       ...(r.contract ? { contract: r.contract } : {}),
       ...(r.note ? { our_note: r.note } : {}),
       ...(r.snoozed_until ? { snoozed_until: r.snoozed_until } : {}),
+      ...(r.no_reply_needed ? { no_reply_needed: true } : {}),
       chat: r.chat_url,
       reply_ids: { thread_id: r.source === "trybe" && r.thread_id ? `conversation_${r.thread_id}` : r.thread_id, member_id: r.member_id },
     })),

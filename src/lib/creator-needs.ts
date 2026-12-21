@@ -8,6 +8,7 @@ import { INBOX_SOURCES, isWaiting, type InboxCheck, type InboxSource, type Inbox
 import type { CreatorMark } from "./creator-ratings";
 import { isToReview, reviewState, type Submission } from "./creator-review";
 import { daysSince, UGC_QUIET_DAYS, type Team, type TeamCheck, type TeamMember } from "./creator-team";
+import { isNoReplyNeeded } from "./no-reply-needed";
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -96,6 +97,8 @@ export interface NeedRow {
   /** Someone pressed Done on the last message. */
   done: boolean;
   snoozed_until: string | null;
+  /** They wrote last, but only a thanks or a sign-off (no-reply-needed.ts), so it is not counted as Reply. */
+  no_reply_needed: boolean;
 }
 
 const ms = (s: string | null | undefined) => (s ? Date.parse(s) : NaN);
@@ -174,8 +177,10 @@ function judge(p: Person, now: number): NeedRow {
     if (missing > 0) add("review", `${missing === 1 ? "A video is" : `${missing} videos are`} on the platform but not in To review yet`, m.oldest_pending_at);
   }
 
-  // Reply
-  if (chat && isWaiting(chat)) add("reply", `They wrote${ago(chat.last_at, now)}`, chat.last_at);
+  // Reply, unless all they wrote is a thanks or a sign-off. Every other reason still counts.
+  const waiting = chat && isWaiting(chat) ? chat : null;
+  const noReplyNeeded = !!waiting && isNoReplyNeeded(waiting.last_text ?? "");
+  if (waiting && !noReplyNeeded) add("reply", `They wrote${ago(waiting.last_at, now)}`, waiting.last_at);
 
   // Do something
   const stuck = p.subs.filter((s) => s.status === "pending" && !handled(s) && (reviewState(s) === "send_failed" || (reviewState(s) === "to_send" && now - ms(s.decided_at) > SEND_LATE_HOURS * HOUR)));
@@ -259,6 +264,7 @@ function judge(p: Person, now: number): NeedRow {
     chat_url: chat?.url ?? null,
     done: !!chat?.done_at && ms(chat.done_at) >= ms(chat.last_at),
     snoozed_until: snoozed?.snoozed_until ?? null,
+    no_reply_needed: noReplyNeeded && !snoozed,
   };
 }
 
@@ -278,12 +284,6 @@ export function creatorNeeds(input: NeedInput, now: number): NeedRow[] {
 /** A creator on no list yet counts for both programs, so nobody disappears behind a filter. */
 export const inProgram = (r: Pick<NeedRow, "programs">, program: "all" | Team) => program === "all" || !r.programs.length || r.programs.includes(program);
 
-/** "Thank you!", "Ok": nothing to answer. Never a question, a link, a handle or a number, and never when something else is open. */
-export function isShortReply(r: Pick<NeedRow, "status" | "reasons" | "last_message">): boolean {
-  const text = r.last_message?.text?.trim();
-  return r.status === "reply" && r.reasons.length === 1 && !!text && text.split(/\s+/).length <= 5 && !/[?@\d]|https?:|www\./i.test(text);
-}
-
 /**
  * The row as it will read once Done or Snooze is saved, so the page changes at once. The next load has the final say.
  * null when only a fresh read can tell (putting someone back on the list).
@@ -299,6 +299,7 @@ export function afterClear(r: NeedRow, how: { done: boolean } | { snooze: string
     reasons,
     status: reasons[0]?.status ?? "their_turn",
     since: reasons[0]?.since ?? r.last_message?.at ?? null,
+    no_reply_needed: false,
     ...("snooze" in how ? { snoozed_until: how.snooze } : { done: true }),
   };
 }
