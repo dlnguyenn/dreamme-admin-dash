@@ -352,7 +352,7 @@ export const GROWTH_READ_TOOLS = [
 const CREATORS: DadTool = {
   name: "creators_needs_me",
   description:
-    "Who needs something from us, across the creators on SideShift, Trybe and Kora (paid ads and UGC). One status per creator, highest first: review (a video to review), reply (they wrote last), do (we owe a step: approve a contract, send a brief, re-send a review), nudge (waiting on them too long), their_turn. Every reason that applies is listed, with their last message word for word, who sent it and when, videos to review, the contract step, the chat link and the ids needed to reply. Says when each platform was last read. Read-only: it never replies or approves.",
+    "Who needs something from us, across the creators on SideShift, Trybe and Kora (paid ads and UGC). One status per creator, highest first: review (a video to review), reply (they wrote last, unless it was only a thanks or a sign-off: those are counted as no_reply_needed), do (we owe a step: approve a contract, send a brief, re-send a review), nudge (waiting on them too long), their_turn. Every reason that applies is listed, with their last message word for word, who sent it and when, videos to review, the contract step, the chat link and the ids needed to reply. Says when each platform was last read. Read-only: it never replies or approves.",
   shape: {
     program: z.enum(["all", "paid", "ugc"]).default("all").describe("paid = paid ads, ugc = posting on their own accounts. A creator on no list yet shows under both."),
     status: z.enum(["needs_me", "review", "reply", "do", "nudge", "their_turn", "all"]).default("needs_me").describe("needs_me = everything except their_turn. One status also finds creators for whom it is a second reason."),
