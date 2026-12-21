@@ -149,6 +149,11 @@ describe("words and links", () => {
     expect(wentAheadLink(pr.text)?.label).toBe("Open PR");
     expect(wentAheadLink(page.text)).toEqual({ href: "/?tab=knowledge&page=example-g3", label: "Open page" });
     expect(splitLine("Short line with no full stop")).toEqual({ title: "Short line with no full stop", rest: "" });
+    // The vault log's own shape: "<name>: went ahead by default, <what happened> -> [[page]]".
+    expect(splitLine("Streak badge colour: went ahead by default after the review. B of three. -> [[example-page]]")).toEqual({
+      title: "Streak badge colour",
+      rest: "After the review. B of three.",
+    });
   });
 });
 

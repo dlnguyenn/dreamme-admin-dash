@@ -189,8 +189,16 @@ export function plainLine(text: string): string {
     .trim();
 }
 
-/** A went-ahead line split into its name (the first sentence) and the rest. */
+/**
+ * A went-ahead line split into its name and the rest. The vault log writes "<name>: went ahead by default ...";
+ * other lines split at their first full stop.
+ */
 export function splitLine(text: string): { title: string; rest: string } {
+  const named = /^(.{3,140}?):\s*went ahead by default\b[\s,.:;-]*(.*)$/i.exec(text.trim());
+  if (named) {
+    const rest = plainLine(named[2]);
+    return { title: plainLine(named[1]), rest: rest.charAt(0).toUpperCase() + rest.slice(1) };
+  }
   const plain = plainLine(text);
   const m = /^(.{6,140}?[^\s.])\.\s+(.+)$/.exec(plain);
   return m ? { title: m[1], rest: m[2] } : { title: plain, rest: "" };
