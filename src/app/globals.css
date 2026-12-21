@@ -456,6 +456,12 @@ select {
 .dm-tile-cell:focus:not(:focus-visible) { outline: none; }
 @media (prefers-reduced-motion: reduce) { .dm-tile { transition: none; } .dm-tile-hero:hover { transform: none; } }
 
+/* "Waiting on you" rows (WaitingOnYou.tsx): the keyboard ring of a row head, and the fold mark's turn. */
+.wy-head:focus-visible { outline: none; border-radius: 10px; box-shadow: inset 0 0 0 2px var(--accent); }
+.wy-mark svg { transition: transform 160ms ease; }
+.wy-switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .wy-mark svg, .wy-switch, .wy-switch span { transition: none !important; } }
+
 /* Organic Pipeline: video tiles and the post window. */
 .op-tile img { transition: transform 260ms ease; }
 .op-tile:hover img { transform: scale(1.025); }

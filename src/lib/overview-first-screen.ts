@@ -39,6 +39,9 @@ export interface NeedsYouCounts {
   adCommentsStale?: boolean | null;
   /** Experiments that need a decision (experiment check). */
   experimentsNeedYou?: number | null;
+  /** The owner's "Waiting on you" list: open items and the oldest in days. null when missing or old. */
+  waitingOpen?: number | null;
+  waitingOldest?: number | null;
 }
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -106,6 +109,19 @@ export function countRows(counts: NeedsYouCounts, alerts: readonly UrgentAlert[]
       title: `${plural(tests, listed > 0 ? "more test" : "test", listed > 0 ? "more tests" : "tests")} need${tests === 1 ? "s" : ""} a decision`,
       detail: "From the latest experiment check.",
       link: { tab: "experiments", label: "Experiments" },
+    });
+  }
+
+  const open = pos(counts.waitingOpen);
+  if (open > 0) {
+    const oldest = pos(counts.waitingOldest);
+    out.push({
+      id: "count:waiting",
+      fingerprint: `${open}:${oldest}`,
+      level: "warning",
+      title: `${open} waiting on you, oldest ${plural(oldest, "day")}`,
+      detail: "Decisions only you can make, oldest first.",
+      link: { tab: "waiting", label: "Waiting on you" },
     });
   }
 

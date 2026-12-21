@@ -5,7 +5,7 @@
  * least every two months never has to sign in again.
  */
 import { NextResponse } from "next/server";
-import { requestAccount } from "@/lib/auth-ingest";
+import { isOwnerAccount, requestAccount } from "@/lib/auth-ingest";
 import {
   GOOGLE_RENEW_BELOW_SECONDS,
   GOOGLE_SESSION_SECONDS,
@@ -32,7 +32,7 @@ export async function GET(req: Request) {
     );
   }
   const res = NextResponse.json(
-    { ok: true, signedIn: true, account: { kind: account.kind, name: account.name, role: account.role } },
+    { ok: true, signedIn: true, account: { kind: account.kind, name: account.name, role: account.role, owner: isOwnerAccount(account) } },
     { headers: { "Cache-Control": "no-store" } },
   );
   const session = getRequestSession(req);

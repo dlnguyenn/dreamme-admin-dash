@@ -1,0 +1,272 @@
+{
+ "note": "Invented items for tests and local checks. None is a real item, person, pull request or number.",
+ "built": "2026-12-20T07:40:00-05:00",
+ "default_go_ahead": true,
+ "items": [
+  {
+   "id": "pr:example/app#101",
+   "kind": "build",
+   "title": "Weekly recap email: send on Sunday evening, not Monday morning",
+   "since": "2026-11-16",
+   "context": "A draft since Nov 16. The Monday send lands after most people have opened the app for the week.",
+   "recommend": "Say merge. It only moves the send time, and one setting moves it back.",
+   "link": "https://github.com/example/app/pull/101",
+   "source": "invented",
+   "private": false,
+   "stale": false
+  },
+  {
+   "id": "log:a1b2c30001",
+   "kind": "design",
+   "title": "Water ring on Home: pick one of three looks",
+   "since": "2026-11-19",
+   "context": "Three versions are on the review page. B is the thin ring that matches the other Home rings.",
+   "recommend": "Pick B. It reads at a glance and looks like it belongs next to the rings already there.",
+   "link": "wiki/example-w02.md",
+   "source": "invented",
+   "private": false,
+   "stale": true
+  },
+  {
+   "id": "log:a1b2c30002",
+   "kind": "money",
+   "title": "Renew the stock photo plan for another year?",
+   "since": "2026-11-21",
+   "context": "The plan ends Jan 3 and costs $348 a year. 14 photos came from it this year.",
+   "recommend": "Let it end and buy photos one at a time. 14 a year costs less that way.",
+   "link": "wiki/example-w03.md",
+   "source": "invented",
+   "private": false,
+   "stale": false
+  },
+  {
+   "id": "pr:example/app#102",
+   "kind": "build",
+   "title": "Let people change their weight unit after sign-up",
+   "since": "2026-11-23",
+   "context": "Built and tested on both phones. 11 support emails asked for it in November.",
+   "recommend": "Say ship it in the next release. It is small and people keep asking.",
+   "link": "https://github.com/example/app/pull/102",
+   "source": "invented",
+   "private": false,
+   "stale": false
+  },
+  {
+   "id": "log:a1b2c30004",
+   "kind": "design",
+   "title": "Goal screen in onboarding: six choices or three?",
+   "since": "2026-11-26",
+   "context": "Two versions. One keeps today's six goals, the other shows three and a Something else row.",
+   "recommend": "Pick the three-goal version and run it as a test, so the numbers decide.",
+   "link": "wiki/example-w05.md",
+   "source": "invented",
+   "private": false,
+   "stale": false
+  },
+  {
+   "id": "log:a1b2c30005",
+   "kind": "copy",
+   "title": "Evening reminder: new wording for the push",
+   "since": "2026-11-28",
+   "context": "Five lines passed the copy check. Today's line is opened about 4 times in 100.",
+   "recommend": "Pick line 2, the one that says the check-in takes 20 seconds. It is the only one that says how long.",
+   "link": "wiki/example-w06.md",
+   "source": "invented",
+   "private": false,
+   "stale": false
+  },
+  {
+   "id": "handoff:100000000000000006",
+   "kind": "creator",
+   "title": "Ana Testa asks for a second month",
+   "since": "2026-12-01",
+   "context": "Her four videos brought 31 trials for $420. Her first month ended Dec 1.",
+   "recommend": "Say yes to one more month at the same rate. Sending her the offer stays your yes.",
+   "link": "https://claude.ai/chat/example-w07",
+   "source": "invented",
+   "private": false,
+   "stale": false
+  },
+  {
+   "id": "pr:example/app#103",
+   "kind": "build",
+   "title": "Food search: show recent foods first",
+   "since": "2026-12-03",
+   "context": "Behind a switch that is off. In the test build, logging a repeat meal took half the taps.",
+   "recommend": "Turn it on for 1 in 10 people for a week, then decide.",
+   "link": "https://github.com/example/app/pull/103",
+   "source": "invented",
+   "private": false,
+   "stale": false
+  },
+  {
+   "id": "log:a1b2c30008",
+   "kind": "design",
+   "title": "Share card for a 30 day streak",
+   "since": "2026-12-05",
+   "context": "Three versions, all sized for Instagram Stories. C shows the streak number largest.",
+   "recommend": "Pick C. The number is the thing people want to show.",
+   "link": "wiki/example-w09.md",
+   "source": "invented",
+   "private": false,
+   "stale": false
+  },
+  {
+   "id": "handoff:200000000000000009",
+   "kind": "other",
+   "title": "Podcast invite from Bo Sample: send the reply?",
+   "since": "2026-12-07",
+   "context": "He asked for a 30 minute recording in January. A yes is drafted and not sent.",
+   "recommend": "Send the drafted yes with the two January dates in it. Sending stays your yes.",
+   "link": "https://discord.com/channels/1/2/309",
+   "source": "invented",
+   "private": false,
+   "stale": false
+  },
+  {
+   "id": "pr:example/app#104",
+   "kind": "build",
+   "title": "Fix: weekly chart starts on the wrong day in some time zones",
+   "since": "2026-12-09",
+   "context": "6 people reported it to support. The fix is ready and has tests.",
+   "recommend": "Say merge. It fixes a bug and changes nothing on screen.",
+   "link": "https://github.com/example/app/pull/104",
+   "source": "invented",
+   "private": false,
+   "stale": false
+  },
+  {
+   "id": "log:a1b2c3000b",
+   "kind": "design",
+   "title": "Empty state for the progress photos tab",
+   "since": "2026-12-11",
+   "context": "Three versions. Today the tab is a blank white screen until the first photo.",
+   "recommend": "Pick A, the single line and one button. The other two explain more than the screen needs.",
+   "link": "wiki/example-w12.md",
+   "source": "invented",
+   "private": false,
+   "stale": false
+  },
+  {
+   "id": "log:a1b2c3000c",
+   "kind": "copy",
+   "title": "What's new text for the next release",
+   "since": "2026-12-12",
+   "context": "Written from the release list, 312 characters. It passed the copy check.",
+   "recommend": "Approve it as written. It names the two changes people asked for and nothing else.",
+   "link": "wiki/example-w13.md",
+   "source": "invented",
+   "private": false,
+   "stale": false
+  },
+  {
+   "id": "handoff:2000000000000000013",
+   "kind": "money",
+   "title": "Refund over the usual limit for Cleo Example",
+   "since": "2026-12-14",
+   "context": "She asks for a full year back, $59.99, after 40 days. The usual limit is 30.",
+   "recommend": "Refund it. She was charged twice in October and one of those is still owed to her.",
+   "link": "https://discord.com/channels/1/2/313",
+   "source": "invented",
+   "private": true,
+   "stale": false
+  },
+  {
+   "id": "pr:example/app#105",
+   "kind": "build",
+   "title": "Reminder time: keep the last time picked",
+   "since": "2026-12-15",
+   "context": "Draft since Dec 15. A new reminder would start at the time picked last, not at 8 AM.",
+   "recommend": "Park it. Nothing this month asked for it.",
+   "link": "https://github.com/example/app/pull/105",
+   "source": "invented",
+   "private": false,
+   "stale": false
+  },
+  {
+   "id": "log:a1b2c3000f",
+   "kind": "design",
+   "title": "Settings: new order for the first screen",
+   "since": "2026-12-16",
+   "context": "Two versions. B moves Reminders and Units to the top, where most taps go.",
+   "recommend": "Pick B. It follows what people open most.",
+   "link": "wiki/example-w16.md",
+   "source": "invented",
+   "private": false,
+   "stale": false
+  },
+  {
+   "id": "handoff:2000000000000000016",
+   "kind": "creator",
+   "title": "Dee Placeholder sent a reshoot of video 2",
+   "since": "2026-12-17",
+   "context": "The first take opened with the wrong line. The reshoot fixes it and runs 24 seconds.",
+   "recommend": "Approve it. Approving starts her pay, so the press stays yours.",
+   "link": "https://discord.com/channels/1/2/316",
+   "source": "invented",
+   "private": false,
+   "stale": false
+  },
+  {
+   "id": "pr:example/app#106",
+   "kind": "build",
+   "title": "Admin page: download the waitlist as a file",
+   "since": "2026-12-18",
+   "context": "Built this week. It adds one button and no new data.",
+   "recommend": "Say merge after a look at the screenshot in the PR.",
+   "link": "https://github.com/example/app/pull/106",
+   "source": "invented",
+   "private": false,
+   "stale": false
+  },
+  {
+   "id": "log:a1b2c30012",
+   "kind": "design",
+   "title": "Streak badge: two colours for day 100",
+   "since": "2026-12-19",
+   "context": "Gold or blue. Both are on the review page next to the day 30 and day 60 badges.",
+   "recommend": "Pick gold. Blue is already the colour for day 30.",
+   "link": "wiki/example-w19.md",
+   "source": "invented",
+   "private": false,
+   "stale": false
+  },
+  {
+   "id": "handoff:2000000000000000019",
+   "kind": "other",
+   "title": "Pick a date for the January planning call",
+   "since": "2026-12-20",
+   "context": "Three people answered the poll. Jan 8 and Jan 12 both work for everyone.",
+   "recommend": "Say Jan 8, so the plan is set before the next release.",
+   "link": "https://discord.com/channels/1/2/319",
+   "source": "invented",
+   "private": false,
+   "stale": false
+  }
+ ],
+ "problems": [
+  "The support inbox has not been read for about 26 hours. New support items are missing from this list until its login is reconnected."
+ ],
+ "creators": [
+  "2 videos to review, the oldest 3 days.",
+  "1 creator waiting on a reply."
+ ],
+ "went_ahead": [
+  {
+   "date": "2026-12-18",
+   "kind": "copy",
+   "text": "Went ahead by default: Reminder sheet: shorter helper line. The 9 word line passed the copy check and is in the draft build. -> https://github.com/example/app/pull/140"
+  },
+  {
+   "date": "2026-12-16",
+   "kind": "design",
+   "text": "Went ahead by default: Progress chart: thicker goal line. B of three after the review. It is in the draft build, not released. -> https://github.com/example/app/pull/141"
+  },
+  {
+   "date": "2026-12-14",
+   "kind": "design",
+   "text": "Went ahead by default: Log sheet: bigger Save button. A of three after the review. Handed over with the next release notes. -> [[example-g3]]"
+  }
+ ],
+ "snoozed": 0
+}
