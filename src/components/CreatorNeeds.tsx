@@ -216,13 +216,14 @@ export function CreatorNeeds({ data, error, now, onClear, onReview }: { data: Ne
 
   const all = data?.rows ?? [];
   const mine = all.filter((r) => inProgram(r, program));
-  const of = (s: NeedStatus) => mine.filter((r) => r.status === s);
   // They wrote last, but only a thanks or a sign-off, and nothing else is open: folded away under Reply, not hidden.
+  // Display only: they are their_turn in the data, but listed and counted here once, in their own group.
   const quiet = mine.filter((r) => r.no_reply_needed && r.status === "their_turn");
+  const of = (s: NeedStatus) => mine.filter((r) => r.status === s && !(s === "their_turn" && r.no_reply_needed));
   const groups = (status ? [status] : NEED_ORDER.filter((s) => s !== "their_turn"))
     .flatMap((s): { s: NeedStatus; rows: NeedRow[]; dense: boolean; quiet: boolean }[] => {
       const g = { s, rows: of(s), dense: s === "their_turn", quiet: false };
-      return s === "reply" ? [g, { s, rows: quiet, dense: true, quiet: true }] : [g];
+      return s === "reply" || s === "their_turn" ? [g, { s, rows: quiet, dense: true, quiet: true }] : [g];
     })
     .filter((g) => g.rows.length);
   const flat = groups.flatMap((g) => (g.quiet && !quietOpen ? [] : g.rows));

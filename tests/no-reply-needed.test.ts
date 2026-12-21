@@ -8,13 +8,15 @@ describe("isNoReplyNeeded", () => {
       "Thank you", "Perfect!", "Sounds good. Thanks!", "Gotcha lol", "Ok", "Thanks! Have a great night!", "Fabulous! Thank you!!!",
       "Thanks so much! Really looking forward to it 🥰", "THANK YOU SO MUCH", "You’re welcome!", "ty", "k", "Awesome, thanks again team",
       "Thanks girl, have a good weekend", "okie", "Cheers and take care",
+      "Hi! Thank you for the update!!", "Hey, thanks for letting me know", "Hello! Thanks for the info",
     ];
     expect(yes.filter((t) => !isNoReplyNeeded(t))).toEqual([]);
   });
 
   it("keeps anything that may need an answer", () => {
     const no = [
-      "no", "yes", "Yep", "sure", "done", "Sent!", "posted", "hi", "Hello", "can't do it", "😊", "🙏🙏", "", "   ", "!!!",
+      "no", "yes", "Yep", "sure", "done", "Sent!", "posted", "Hi", "Hey", "Hello", "Hi!!", "hey hello", "for the update",
+      "Thank you, I'm happy to be back", "can't do it", "😊", "🙏🙏", "", "   ", "!!!",
       "thanks, when do I get paid", "Thanks?", "thanks @someone", "Thanks for the 2 videos", "thanks https://example.com", "thanks www.example.com",
       "so much", "lol", "haha love", "dan", "ok but I need more time", "Thanks I will reshoot tomorrow",
     ];

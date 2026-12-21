@@ -1,8 +1,8 @@
 /**
  * Whether a creator's message is only a thanks or a sign-off ("Thank you!", "Sounds good. Thanks!", "Have a great
  * night!"), so nobody has to answer it. Used by judge() in creator-needs.ts. It errs towards "needs a reply": the whole
- * message has to be made of the phrases below, so an answer ("yes", "no"), a status update ("sent", "posted") or
- * anything with a question, a handle, a number or a link still needs a look.
+ * message has to be made of the phrases below, so an answer ("yes", "no"), a status update ("sent", "posted"), a bare
+ * greeting ("hi") or anything with a question, a handle, a number or a link still needs a look.
  */
 
 const CORE = [
@@ -20,7 +20,10 @@ const CORE = [
   "take care", "cheers", "bye",
 ];
 /** Allowed around the phrases above, never enough on their own. */
-const FILLER = ["so much", "very much", "again", "too", "as well", "really", "and", "lol", "haha", "hahaha", "hehe", "dan", "team", "girl", "love"];
+const FILLER = [
+  "so much", "very much", "again", "too", "as well", "really", "and", "lol", "haha", "hahaha", "hehe", "dan", "team", "girl", "love",
+  "hi", "hey", "hello", "for the update", "for letting me know", "for the info",
+];
 
 const PHRASES = [...CORE.map((p) => ({ words: p.split(" "), core: true })), ...FILLER.map((p) => ({ words: p.split(" "), core: false }))];
 
