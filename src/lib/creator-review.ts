@@ -95,6 +95,18 @@ export function checkTable(s: Pick<Submission, "status" | "sent_at" | "decision"
 }
 
 /** Waits on a review now: no decision yet and not tabled. The sidebar count and the To review list both use this. */
+/**
+ * Which team a video came in for. The campaign name decides ("DreamMe UGC - GLP1 App", "DreamMe Paid Ads",
+ * "DreamMe Ad Creators"), since the loader leaves `team` empty on every Trybe upload; `team` is the fallback.
+ * Null when neither says, and such a video shows only under All.
+ */
+export function teamOf(s: Pick<Submission, "team" | "campaign">): "paid" | "ugc" | null {
+  const c = (s.campaign ?? "").toLowerCase();
+  if (/\bugc\b/.test(c)) return "ugc";
+  if (/\bpaid\b|\bads?\b/.test(c)) return "paid";
+  return s.team ?? null;
+}
+
 export function isToReview(s: Submission, now: number): boolean {
   return reviewState(s) === "to_review" && !isTabled(s, now);
 }
