@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkDecision, checkTable, isTabled, isToReview, noCopyText, reviewQueue, reviewState, SOURCE_DECISIONS, versionLabel, withDecisions, type Submission } from "@/lib/creator-review";
+import { checkDecision, checkTable, isTabled, isToReview, noCopyText, reviewQueue, reviewState, SOURCE_DECISIONS, teamOf, versionLabel, withDecisions, type Submission } from "@/lib/creator-review";
 import { resolveTabLink } from "@/lib/creator-tabs";
 import { teamGroup, type TeamMember } from "@/lib/creator-team";
 
@@ -166,5 +166,20 @@ describe("tabling", () => {
     expect(checkTable(sub({}))).toBeNull();
     expect(checkTable(sub({ decision: "approve" }))).toMatch(/Undo first/);
     expect(checkTable(sub({ status: "rejected" }))).toMatch(/already reviewed/);
+  });
+});
+
+describe("teamOf", () => {
+  it("reads the campaign name first, so empty and stale team fields still sort right", () => {
+    expect(teamOf(sub({ team: null, campaign: "DreamMe UGC - GLP1 App" }))).toBe("ugc");
+    expect(teamOf(sub({ team: "paid", campaign: "DreamMe UGC - GLP1 App" }))).toBe("ugc");
+    expect(teamOf(sub({ team: null, campaign: "DreamMe Ad Creators" }))).toBe("paid");
+    expect(teamOf(sub({ team: null, campaign: "DreamMe Paid Ads (Invited Creators)" }))).toBe("paid");
+    expect(teamOf(sub({ team: null, campaign: "DreamMe Ad Campaign" }))).toBe("paid");
+  });
+  it("falls back to the team field, and says nothing when neither knows", () => {
+    expect(teamOf(sub({ team: "ugc", campaign: null }))).toBe("ugc");
+    expect(teamOf(sub({ team: null, campaign: null }))).toBeNull();
+    expect(teamOf(sub({ team: null, campaign: "Holiday push" }))).toBeNull();
   });
 });
