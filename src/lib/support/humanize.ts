@@ -48,6 +48,9 @@ export const AI_TELLS = [
   "really appreciate",
   "appreciate your patience",
   "appreciate you ",
+  "for understanding",
+  "for your understanding",
+  "for being so understanding",
   // support-desk and AI vocabulary (skill §7, §23, §27, §28, §33)
   "dig into",
   "dive into",
@@ -137,6 +140,8 @@ export async function humanizeDrafts(params: {
   voiceSample: string;
   /** The customer's latest message, so the edit keeps answering it. */
   latestMessage: string;
+  /** Dan has already replied: the "I read every email" line is not said again. */
+  followUp?: boolean;
 }): Promise<string[]> {
   const drafts = params.drafts.filter((d) => d.trim());
   if (!drafts.length) return params.drafts;
@@ -152,7 +157,8 @@ Rules for the edit:
 - Rewrite, don't delete: keep every fact, step, link, amount, date and promise, and whatever the reply asks the customer for. Change the wording, never what Dan is telling them or what he has done. Never add a claim that something is being fixed, added or worked on.
 - Keep numbered steps as numbered steps, plain text.
 - Keep the greeting ("Hi <name>!" or "Hi <name>,") and the sign-off line exactly: "${params.signoff}".
-- Keep the line near the end telling them they can message Dan anytime and that he reads every email himself. Dan wants it in every reply; reword it if it sounds stiff, never drop it. If the draft ends with a question containing "one thing we could improve", that closing is Dan's exact wording: keep it word for word and add no other closing line.
+${params.followUp ? `- This is a follow-up in a conversation Dan is already in. Add no closing line, and don't add that he reads every email or that they can message him anytime. Keep the draft's own warm line: here it is not filler.` : `- Keep the line near the end telling them they can message Dan anytime and that he reads every email himself. Dan wants it in every reply; reword it if it sounds stiff, never drop it. If the draft ends with a question containing "one thing we could improve", that closing is Dan's exact wording: keep it word for word and add no other closing line.`}
+- When the customer has let something go or been kind about a problem, one short line that shares the feeling they named is Dan's real voice, not performed empathy or an echo: keep it, and keep a thank-you for being nice about it.
 - Keep it warm: at least one "!" or ":)" somewhere, never on an apology or bad news.
 - No em dashes or en dashes anywhere.
 - Keep the two drafts different from each other (one is usually shorter).
