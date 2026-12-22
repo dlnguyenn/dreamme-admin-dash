@@ -16,8 +16,9 @@ export interface DriveFolder {
   checked_at: string;
 }
 
-/** After this long without a successful read, the cards say "not checked" rather than claim there are no raws. */
-export const RAWS_STALE_HOURS = 3;
+/** After this long without a successful read, a card with no raws says "not checked" rather than claim there are none.
+ *  Raws already found stay on the card: an old read is still proof they are there. Reads run every 3 h, 9 AM to 9 PM. */
+export const RAWS_STALE_HOURS = 4;
 
 const FOLDER_SOURCE: Record<string, Submission["source"]> = { trybe: "trybe", sideshift: "sideshift", kora: "kora" };
 
@@ -64,11 +65,11 @@ export type RawsState =
 
 /**
  * What the card says for one video. null: no line at all (UGC creators send raws by message, not the brief).
- * `checkedAt` is the last successful read of the drop-off folder; null or old means "not checked".
+ * `checkedAt` is the last successful read of the drop-off folder; null or old means "not checked", unless raws were found.
  */
 export function rawsFor(s: Pick<Submission, "source" | "team" | "creator_name">, folders: DriveFolder[] | null, checkedAt: string | null, now: number): RawsState | null {
   if (s.team === "ugc") return null;
-  if (!folders || !checkedAt || now - Date.parse(checkedAt) > RAWS_STALE_HOURS * 3600e3) return { state: "unchecked" };
+  if (!folders || !checkedAt) return { state: "unchecked" };
   const want = normName(s.creator_name);
   const mine = folders
     .map((f) => ({ f, p: parseFolder(f.folder_name) }))
@@ -80,6 +81,7 @@ export function rawsFor(s: Pick<Submission, "source" | "team" | "creator_name">,
     const biggest = [...exact].sort((a, b) => b.file_count - a.file_count)[0];
     return { state: "found", files: exact.reduce((n, f) => n + f.file_count, 0), latest, url: folderUrl(biggest.folder_id) };
   }
+  if (now - Date.parse(checkedAt) > RAWS_STALE_HOURS * 3600e3) return { state: "unchecked" };
   // Closest folder on the same platform, only when it shares a name word or is nearly the same spelling.
   const near = mine
     .map((x) => ({ f: x.f, score: similarity(want, normName(x.p.name)) }))
