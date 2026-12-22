@@ -32,6 +32,7 @@ import {
   dsPosts,
 } from "@/lib/viewsources/doublespeed";
 import { DOUBLESPEED_PAUSED } from "@/lib/doublespeedPause";
+import { REAL_TRIAL_FILTER } from "@/lib/creator-trials";
 import { fetchPaidDaily, type PaidDaily } from "@/lib/overview-paid";
 import { collectUrgentAlerts, type UrgentAlert } from "@/lib/overview-alerts";
 import { errorOpsRows, loadErrorWatch } from "@/lib/errors/watch";
@@ -404,6 +405,7 @@ async function fetchTrialStarts(): Promise<TrialStartsRow[]> {
  * Definition lifted verbatim from the rc_trial_starts_daily view so the panel
  * and the Trials tile can never drift apart on what a trial IS:
  *   type = 'INITIAL_PURCHASE' AND period_type = 'TRIAL' AND environment <> 'SANDBOX'
+ *   AND not a creator offer (creator-trials.ts)
  *
  * Deliberately NOT the consumer `subscriptions` table, which looks like the
  * obvious source and is wrong twice over: original_purchased_at is populated
@@ -703,7 +705,7 @@ async function fetchTrialStartUsers(sinceIso: string): Promise<TrialStartRow[]> 
   const filter =
     `rc_events?select=app_user_id,event_at` +
     `&type=eq.INITIAL_PURCHASE&period_type=eq.TRIAL` +
-    `&or=(environment.is.null,environment.neq.SANDBOX)` +
+    `&${REAL_TRIAL_FILTER}` +
     `&event_at=gte.${encodeURIComponent(sinceIso)}`;
   return fetchAllPages<TrialStartRow>({
     count: async () => {
