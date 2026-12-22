@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   PATTERN_MIN_VIDEOS,
+  UNTIL_LAG_DAYS,
   aggregate,
   buildOverviewAds,
   buildPattern,
@@ -9,11 +10,13 @@ import {
   isInstallGoal,
   isIosCampaign,
   patternAlerts,
+  payerDays,
   permutationP,
   spearman,
   type AdDayRow,
   type SingularAdRow,
 } from "@/lib/overview-ads";
+import { SINGULAR_MATURE_DAYS } from "@/lib/overview-paid";
 
 const UNTIL = "2026-12-17";
 const ad = (o: Partial<AdDayRow> & { ad_id: string }): AdDayRow => ({
@@ -55,6 +58,43 @@ describe("campaign names", () => {
   it("spots install-goal campaigns", () => {
     expect(isInstallGoal("FB_iOS_US_Install · C")).toBe(true);
     expect(isInstallGoal("SCALING Campaign (iOS)")).toBe(false);
+  });
+});
+
+describe("payers", () => {
+  // UNTIL is 3 days back, so installs 14 days old end on Dec 6.
+  const paid = (ad_id: string, date: string, o: Partial<SingularAdRow>): SingularAdRow => ({ ...sng(ad_id, 10, 40, date), ...o });
+
+  it("uses the same number of days, ending 14 days ago, never before payments were tracked", () => {
+    expect(UNTIL_LAG_DAYS).toBe(SINGULAR_MATURE_DAYS);
+    expect(payerDays(14, UNTIL)).toEqual({ since: "2026-11-23", until: "2026-12-06" });
+    expect(payerDays(56, UNTIL)).toEqual({ since: "2026-10-30", until: "2026-12-06" });
+    expect(payerDays(14, "2026-11-01")).toBeNull();
+  });
+
+  it("divides spend and revenue on those days only, and counts direct buyers", () => {
+    const w = buildWindow(
+      [ad({ ad_id: "a" }), ad({ ad_id: "a", date: "2026-12-01", spend: 600 }), ad({ ad_id: "new" }), ad({ ad_id: "off", date: "2026-12-01", spend: 100 })],
+      [
+        paid("a", "2026-12-01", { paid_conversions: 9, subscribes: 1, revenue: "300" }),
+        paid("a", "2026-12-10", { paid_conversions: 50, revenue: 999 }),
+        paid("off", "2026-12-01", { paid_conversions: 4, revenue: 40 }),
+      ],
+      14,
+      UNTIL,
+    );
+    const c = w.campaigns[0];
+    const by = (id: string) => c.ads.find((x) => x.id === id);
+    expect(by("a")!.pay).toMatchObject({ spend: 600, payers: 10, costPerPayer: 60, revenuePerPayer: 30, thin: false });
+    expect(by("a")!.spend).toBe(200);
+    expect(by("new")!.pay).toBeNull();
+    expect(by("off")).toBeUndefined();
+    expect(c.pay).toMatchObject({ spend: 700, payers: 14, costPerPayer: 50 });
+  });
+
+  it("ignores subscribes from before they meant a direct purchase, and never divides by zero", () => {
+    const w = buildWindow([ad({ ad_id: "a", date: "2026-11-20" }), ad({ ad_id: "a" })], [paid("a", "2026-11-20", { paid_conversions: 0, subscribes: 8, revenue: 0 })], 30, UNTIL);
+    expect(w.campaigns[0].ads[0].pay).toMatchObject({ payers: 0, costPerPayer: null, revenuePerPayer: null, thin: true });
   });
 });
 
