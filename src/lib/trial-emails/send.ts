@@ -39,6 +39,12 @@ export function assetsFor(base = publicBase(), theme: EmailTheme = LIVE_THEME): 
       rough: `${base}/email/mood-rough-${theme}.png`,
       tired: `${base}/email/mood-tired-${theme}.png`,
     },
+    foods: {
+      eggs: `${base}/email/food-eggs-${theme}.png`,
+      yogurt: `${base}/email/food-yogurt-${theme}.png`,
+      salmon: `${base}/email/food-salmon-${theme}.png`,
+      chicken: `${base}/email/food-chicken-${theme}.png`,
+    },
     font: `${base}/email/jellee.ttf`,
     stars: `${base}/email/stars-${theme}.png`,
   };

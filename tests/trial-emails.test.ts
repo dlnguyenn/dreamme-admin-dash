@@ -180,6 +180,7 @@ describe("trial-emails: copy rules", () => {
         icon: "https://x/i.png",
         font: "https://x/f.ttf",
         moods: { great: "https://x/g.png", okay: "https://x/o.png", rough: "https://x/r.png", tired: "https://x/t.png" },
+        foods: { eggs: "https://x/e.png", yogurt: "https://x/y.png", salmon: "https://x/s.png", chicken: "https://x/c.png" },
       },
     }),
   );
@@ -188,12 +189,19 @@ describe("trial-emails: copy rules", () => {
       for (const part of [e.subject, e.preview, e.text, e.html]) expect(part).not.toMatch(/—/);
       expect(e.text).toContain("Co-founder, DreamMe");
       expect(e.html).toContain("https://x/unsub");
-      // button + P.S. link, plus four mood tiles on the day-1 "how are you feeling" version
+      // button + P.S. link, plus four mood tiles (day-1 "how are you feeling") or four food tiles (day-0 food)
       expect([2, 6]).toContain(e.html.split("https://x/go").length - 1);
       // A double quote inside style="..." ends the attribute and drops every style after it.
       for (const m of e.html.matchAll(/style="([^"]*)"/g)) expect(m[1]).not.toMatch(/font:[^;]*$/);
       expect(e.html).not.toContain('"Segoe');
     }
+  });
+  it("the day-0 food email, and only that one, has the protein row", () => {
+    allVariants().forEach((v, n) => {
+      const has = v.kind === "day0" && v.cta === "food";
+      expect(all[n].html.includes("https://x/e.png")).toBe(has);
+      expect(all[n].text.includes("- 2 eggs: 13g")).toBe(has);
+    });
   });
   it("the auto-renew-off version says they won't be charged; the active one gives the end date", () => {
     const v = allVariants();
@@ -226,6 +234,7 @@ describe("trial-emails: themes", () => {
         icon: "i",
         font: "f",
         moods: { great: "g", okay: "o", rough: "r", tired: "t" },
+        foods: { eggs: "e", yogurt: "y", salmon: "s", chicken: "c" },
       },
     };
     const blue = renderEmail({ ...base, theme: "blue" }).html;
