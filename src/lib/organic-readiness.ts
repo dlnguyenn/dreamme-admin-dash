@@ -6,6 +6,10 @@
  * the time itself, so its waiting posts are counted one a day from the first
  * open day. A post that should have gone out already is late, and late posts
  * never count as covering a day.
+ *
+ * HumanPost can leave a post on "posting" for days after it is live (12 of 12
+ * checked on Facebook, Dec 22 2026), so an old "posting" post is unconfirmed,
+ * not late.
  */
 import { stageOf, toolOf, type OrganicPost, type Tool } from "./organic-pipeline";
 
@@ -24,6 +28,8 @@ export interface AccountReady {
   through: string | null;
   late: number;
   late_since: string | null;
+  /** Old HumanPost posts still on "posting": probably live, not confirmed. They cover nothing. */
+  unconfirmed: number;
   /** Drafts not marked "don't post". */
   drafts: number;
   last_posted: string | null;
@@ -53,6 +59,7 @@ export function accountReadiness(posts: OrganicPost[], now: number): AccountRead
     const waiting = all.filter((p) => stageOf(p.status) === "scheduled");
     const late: string[] = [];
     let undated = 0;
+    let unconfirmed = 0;
     for (const p of waiting) {
       if (p.scheduled_for) {
         if (now - Date.parse(p.scheduled_for) > LATE_BOOKED_MS) late.push(p.scheduled_for);
@@ -60,7 +67,10 @@ export function accountReadiness(posts: OrganicPost[], now: number): AccountRead
           const d = days.find((x) => x.day === nyDay(p.scheduled_for as string)); // past the strip: not shown
           if (d && (d.state === "empty" || (d.state === "booked" && (d.at as string) > p.scheduled_for))) Object.assign(d, { state: "booked", at: p.scheduled_for });
         }
-      } else if (p.queued_at && now - Date.parse(p.queued_at) > LATE_QUEUED_MS) late.push(p.queued_at);
+      } else if (p.queued_at && now - Date.parse(p.queued_at) > LATE_QUEUED_MS) {
+        if (p.status === "posting") unconfirmed++;
+        else late.push(p.queued_at);
+      }
       else undated++;
     }
     for (const d of days) if (undated > 0 && d.state === "empty") { d.state = "queued"; undated--; }
@@ -74,10 +84,11 @@ export function accountReadiness(posts: OrganicPost[], now: number): AccountRead
       platform: all[0].platform,
       tool: all.map(toolOf).find(Boolean) ?? null,
       days,
-      state: open === -1 || open >= 2 ? "ready" : late.length ? "late" : ahead ? "gap" : "empty",
+      state: open === -1 || open >= 2 ? "ready" : late.length || unconfirmed ? "late" : ahead ? "gap" : "empty",
       through: open === -1 ? days[days.length - 1].day : open > 0 ? days[open - 1].day : null,
       late: late.length,
       late_since: late.sort()[0] ?? null,
+      unconfirmed,
       drafts: all.filter((p) => stageOf(p.status) === "draft" && !p.hold_reason).length,
       last_posted,
     };

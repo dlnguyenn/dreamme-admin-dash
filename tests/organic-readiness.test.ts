@@ -31,8 +31,15 @@ describe("accountReadiness", () => {
     expect([r.state, r.through, strip(r)]).toEqual(["ready", "2026-12-22", "pqqeeee"]);
   });
   it("a post stuck in the queue is late and covers nothing", () => {
-    const r = one({ status: "posting", queued_at: "2026-12-18T01:21:00Z" });
+    const r = one({ status: "queued", queued_at: "2026-12-18T01:21:00Z" });
     expect([r.state, r.late, r.late_since, strip(r)]).toEqual(["late", 1, "2026-12-18T01:21:00Z", "eeeeeee"]);
+  });
+  it("an old post on posting is unconfirmed, not stuck, and covers nothing", () => {
+    const old = { status: "posting", queued_at: "2026-12-18T01:21:00Z" } as const;
+    const r = one(old, old);
+    expect([r.state, r.late, r.late_since, r.unconfirmed, strip(r)]).toEqual(["late", 0, null, 2, "eeeeeee"]);
+    const mixed = one(old, { status: "queued", queued_at: "2026-12-18T02:00:00Z" });
+    expect([mixed.late, mixed.unconfirmed]).toEqual([1, 1]);
   });
   it("a booked time that passed hours ago is late; one that just passed is not", () => {
     expect(one({ scheduled_for: "2026-12-20T13:00:00Z" }).state).toBe("late");

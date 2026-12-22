@@ -32,8 +32,8 @@ export function badgeOf(p: OrganicPost): { text: string; bg: string; fg: string 
   return { text: "Draft", bg: "var(--neutral-soft)", fg: "var(--neutral-text)" };
 }
 
-export function Badge({ text, bg, fg }: { text: string; bg: string; fg: string }) {
-  return <span style={{ display: "inline-block", padding: "4px 8px", borderRadius: 7, background: bg, color: fg, font: "650 11.5px/1.2 var(--font-ui)", whiteSpace: "nowrap" }}>{text}</span>;
+export function Badge({ text, bg, fg, wrap }: { text: string; bg: string; fg: string; wrap?: boolean }) {
+  return <span style={{ display: "inline-block", padding: "4px 8px", borderRadius: 7, background: bg, color: fg, font: "650 11.5px/1.2 var(--font-ui)", whiteSpace: wrap ? "normal" : "nowrap" }}>{text}</span>;
 }
 
 function useWidth<T extends HTMLElement>(): [React.RefObject<T>, number] {
