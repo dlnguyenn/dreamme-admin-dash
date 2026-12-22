@@ -1,7 +1,8 @@
 /**
  * The AI's grade (1 to 10) on each video a creator sent, and the creator's grade: the average of their videos.
  * Written by grade_videos.py on the PC (creator_ai_grades, migration 0171) before Dan watches. Advice only:
- * it never decides, sends or reorders anything. Pure helpers shared by the page and tests.
+ * it never decides or sends anything, and it reorders To review only when Dan picks "Best grade first".
+ * Pure helpers shared by the page and tests.
  */
 import type { Submission } from "./creator-review";
 
@@ -41,4 +42,13 @@ export function creatorGrade(source: string, memberId: string, grades: AiGrade[]
 
 export function partsLine(parts: AiGrade["parts"]): string {
   return GRADE_PARTS.filter(([k]) => parts[k] != null).map(([k, name]) => `${name} ${parts[k]}`).join(", ");
+}
+
+/** Best grade first, for clearing the strongest videos first. Ungraded videos go last; the given order breaks ties. */
+export function byBestGrade<T extends Graded>(rows: T[], grades: AiGrade[]): T[] {
+  const score = (s: T) => {
+    const g = gradeOf(s, grades);
+    return "grade" in g ? g.grade.score : -1;
+  };
+  return rows.map((s, i) => ({ s, i, n: score(s) })).sort((a, b) => b.n - a.n || a.i - b.i).map((x) => x.s);
 }
