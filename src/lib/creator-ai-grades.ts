@@ -6,7 +6,7 @@
  */
 import type { Submission } from "./creator-review";
 
-export const GRADE_PARTS = [["natural", "Natural"], ["voice", "Voice"], ["hook", "Opening"], ["picture", "Picture"], ["text", "Text"]] as const;
+export const GRADE_PARTS = [["hook", "Opening"], ["payoff", "App answers it"], ["natural", "Natural"], ["voice", "Voice"], ["picture", "Picture"], ["text", "Text"]] as const;
 export type GradePart = (typeof GRADE_PARTS)[number][0];
 
 export interface AiGrade {
@@ -17,9 +17,26 @@ export interface AiGrade {
   score: number;
   why: string;
   fixes: string[];
-  parts: Partial<Record<GradePart, number | null>>;
+  parts: Partial<Record<GradePart, number | null>> & { app_at?: number | null };
+  /** Rubric 2 on: what stops it running as it is. Empty when nothing does, or on a rubric 1 grade. */
+  blockers?: string[];
+  rubric?: number;
   graded_at: string;
 }
+
+export const BLOCKER_LABEL: Record<string, string> = {
+  bad_picture: "Bad picture", bad_sound: "Bad sound", no_captions: "No captions", text_over_face: "Text over the face",
+  no_app: "App never shown", name_wrong: "Name wrong on screen",
+};
+
+const mean = (xs: (number | null | undefined)[]) => {
+  const n = xs.filter((x): x is number => typeof x === "number");
+  return n.length ? Math.round((n.reduce((a, b) => a + b, 0) / n.length) * 10) / 10 : null;
+};
+/** Will it work as an ad: the opening and whether the app answers it. Null on rubric 1 grades, which had no payoff. */
+export const adPotential = (g: AiGrade) => (g.parts.payoff == null ? null : mean([g.parts.hook, g.parts.payoff]));
+/** How they come across on camera. Null when nobody talks. */
+export const creatorOnCamera = (g: AiGrade) => mean([g.parts.natural, g.parts.voice]);
 
 type Graded = Pick<Submission, "source" | "submission_id" | "version" | "video_url" | "trimmed">;
 

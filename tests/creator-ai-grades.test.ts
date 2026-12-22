@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { byBestGrade, creatorGrade, gradeOf, partsLine, type AiGrade } from "@/lib/creator-ai-grades";
+import { adPotential, byBestGrade, creatorGrade, creatorOnCamera, gradeOf, partsLine, type AiGrade } from "@/lib/creator-ai-grades";
 import { raterFor } from "@/lib/creator-ratings";
 
 const g = (over: Partial<AiGrade>): AiGrade => ({ source: "trybe", submission_id: "a", version: 1, member_id: "m1", score: 8, why: "w", fixes: [], parts: {}, graded_at: "2026-01-01T00:00:00Z", ...over });
@@ -42,8 +42,21 @@ describe("creatorGrade", () => {
   });
 });
 
+describe("ad potential and creator", () => {
+  it("average the opening with the payoff, and natural with voice", () => {
+    const x = g({ parts: { hook: 8, payoff: 5, natural: 7, voice: 6, picture: 9, text: 4 } });
+    expect(adPotential(x)).toBe(6.5);
+    expect(creatorOnCamera(x)).toBe(6.5);
+  });
+  it("a silent clip has no creator score; a rubric 1 grade has no ad potential", () => {
+    expect(creatorOnCamera(g({ parts: { hook: 8, payoff: 9, natural: null, voice: null } }))).toBeNull();
+    expect(adPotential(g({ parts: { hook: 8, natural: 7 } }))).toBeNull();
+  });
+});
+
 it("leaves out parts that weren't scored", () => {
   expect(partsLine({ natural: null, voice: null, hook: 7, picture: 8, text: 5 })).toBe("Opening 7, Picture 8, Text 5");
+  expect(partsLine({ hook: 7, payoff: 4, natural: 8 })).toBe("Opening 7, App answers it 4, Natural 8");
 });
 
 describe("whose rating a save changes", () => {
