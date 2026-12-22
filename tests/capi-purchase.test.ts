@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   APPLICATION_TRACKING_ENABLED,
   MAX_ATTEMPTS,
+  RETRY_BACKOFF_MS,
   STALE_CLAIM_MS,
   TOO_OLD_MS,
   claimDecision,
@@ -248,18 +249,34 @@ describe("claimDecision", () => {
     [log("gave_up", MAX_ATTEMPTS), "skip"],
     [log("too_old", 0), "skip"],
     [log("no_match_key", 0), "skip"],
-    [log("send_failed", MAX_ATTEMPTS - 1), "retry"],
-    [log("send_failed", MAX_ATTEMPTS), "give_up"],
+    [log("send_failed", 1, 15 * 60_000 - 1), "skip"],
+    [log("send_failed", 1, 15 * 60_000), "retry"],
+    [log("send_failed", 2, HOUR - 1), "skip"],
+    [log("send_failed", 2, HOUR), "retry"],
+    [log("send_failed", 3, 4 * HOUR - 1), "skip"],
+    [log("send_failed", 3, 4 * HOUR), "retry"],
+    [log("send_failed", 4, 12 * HOUR - 1), "skip"],
+    [log("send_failed", 4, 12 * HOUR), "retry"],
+    [log("send_failed", MAX_ATTEMPTS, 0), "give_up"],
+    [{ ...log("send_failed"), claimed_at: null }, "retry"],
+    [{ ...log("send_failed"), claimed_at: "nonsense" }, "retry"],
     [log("claimed", 1, STALE_CLAIM_MS), "skip"],
     [log("claimed", MAX_ATTEMPTS, 0), "skip"],
     [log("claimed", 1, STALE), "retry"],
     [log("claimed", MAX_ATTEMPTS, STALE), "give_up"],
   ])("%o → %s", (l, want) => expect(claimDecision(l, NOW)).toBe(want));
 
+  it("has a wait for every attempt that can be retried", () => {
+    expect(RETRY_BACKOFF_MS).toHaveLength(MAX_ATTEMPTS);
+  });
+
   it("never sends a payment that can't be sent", () => {
     expect(nextStep("too_old", undefined, NOW)).toBe("close");
     expect(nextStep("no_match_key", undefined, NOW)).toBe("close");
+    // Aged out: given up on at once, even inside the backoff.
     expect(nextStep("too_old", log("send_failed"), NOW)).toBe("give_up");
+    expect(nextStep("too_old", log("claimed", 1, STALE), NOW)).toBe("give_up");
+    expect(nextStep("too_old", log("claimed"), NOW)).toBe("skip");
     expect(nextStep("too_old", log("sent"), NOW)).toBe("skip");
     expect(nextStep("send", undefined, NOW)).toBe("claim_new");
   });
@@ -273,13 +290,21 @@ describe("the route", () => {
   let logRows: PurchaseLogRow[];
   let claimWon: boolean;
   let meta: () => Response;
+  let status: number;
 
   const run = async (query = "") => {
     vi.resetModules();
     const { GET } = await import("@/app/api/cron/capi-purchase/route");
     const res = await GET(new Request(`http://localhost/api/cron/capi-purchase${query}`, { headers: { authorization: "Bearer cron" } }));
+    status = res.status;
     return (await res.json()) as Record<string, unknown>;
   };
+  const failedRow = (attempts: number, ageMs: number): PurchaseLogRow => ({
+    original_transaction_id: "9000001",
+    status: "send_failed",
+    attempts,
+    claimed_at: iso(Date.now() - ageMs),
+  });
   const writes = () => calls.filter((c) => c.method !== "GET");
   const metaCalls = () => calls.filter((c) => c.url.includes("graph.facebook.com"));
 
@@ -334,13 +359,28 @@ describe("the route", () => {
   });
 
   it("retries a failed send only against the row as it last saw it", async () => {
-    logRows = [{ original_transaction_id: "9000001", status: "send_failed", attempts: 2, claimed_at: iso(Date.now()) }];
+    logRows = [failedRow(2, HOUR)];
     expect(await run()).toMatchObject({ claimed: 1, retried: 1, sent: 1 });
     expect(writes()[0].url).toContain("status=eq.send_failed&attempts=eq.2");
     expect(writes()[0].body).toMatchObject({ status: "claimed", attempts: 3 });
   });
 
-  it("keeps the token out of the log and the response when Meta fails", async () => {
+  it("leaves a retry that is not due yet alone", async () => {
+    logRows = [failedRow(2, HOUR / 2)];
+    expect(await run()).toMatchObject({ ok: true, claimed: 0, skipped_logged: 1 });
+    expect(status).toBe(200);
+    expect(writes()).toHaveLength(0);
+  });
+
+  it("answers 502 when it gives up on a payment", async () => {
+    logRows = [failedRow(MAX_ATTEMPTS, 0)];
+    expect(await run()).toMatchObject({ ok: false, gave_up: 1, claimed: 0 });
+    expect(status).toBe(502);
+    expect(writes()).toHaveLength(1);
+    expect(writes()[0].body).toMatchObject({ status: "gave_up" });
+  });
+
+  it("a failed send answers 200, not ok, with no token in the log or the response", async () => {
     for (const fail of [
       () => Response.json({ error: { message: `Malformed access token ${TOKEN}` } }, { status: 400 }),
       () => {
@@ -351,15 +391,17 @@ describe("the route", () => {
       meta = fail;
       const out = await run();
       expect(out).toMatchObject({ ok: false, sent: 0, failed: 1 });
+      expect(status).toBe(200);
       const patch = writes().at(-1)!;
       expect(patch.body).toMatchObject({ status: "send_failed" });
       expect(JSON.stringify([out, patch])).not.toContain(TOKEN);
     }
   });
 
-  it("claims nothing without a Meta token", async () => {
+  it("claims nothing and answers 502 without a Meta token", async () => {
     resolveMeta.mockResolvedValue(null);
     expect(await run()).toMatchObject({ ok: false, claimed: 0, send_error: "no Meta token (OAuth connection or META_ACCESS_TOKEN)" });
+    expect(status).toBe(502);
     expect(writes()).toHaveLength(0);
   });
 

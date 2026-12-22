@@ -28,6 +28,11 @@ export const APPLICATION_TRACKING_ENABLED = 1;
 /** One too-old event makes Meta reject the request, so stop an hour early. */
 export const TOO_OLD_MS = MAX_EVENT_AGE_MS - 3_600_000;
 export const MAX_ATTEMPTS = 5;
+/**
+ * Wait after attempt N (the index) before the next one: 5 attempts over about
+ * 17 h, so an outage or an expired token doesn't use them all up in minutes.
+ */
+export const RETRY_BACKOFF_MS = [0, 15 * 60_000, 3_600_000, 4 * 3_600_000, 12 * 3_600_000];
 /** Longer than the route can run (300 s), so a stale claim means a crashed run. */
 export const STALE_CLAIM_MS = 15 * 60_000;
 
@@ -179,22 +184,31 @@ export interface PurchaseLogRow {
 
 export type ClaimDecision = "claim_new" | "retry" | "give_up" | "skip";
 
-/** Retrying a stale claim is safe: event_id is stable and Meta dedupes on name + id. */
+/**
+ * A failed send waits out its backoff (no readable claimed_at counts as due); a
+ * claim is retried once stale. That is safe: event_id is stable and Meta
+ * dedupes on name + id. Giving up needs no wait.
+ */
 export function claimDecision(log: PurchaseLogRow | undefined, now: number): ClaimDecision {
   if (!log) return "claim_new";
   if (log.status !== "send_failed" && log.status !== "claimed") return "skip";
-  if (log.status === "claimed" && now - Date.parse(log.claimed_at ?? "") <= STALE_CLAIM_MS) return "skip";
-  return log.attempts < MAX_ATTEMPTS ? "retry" : "give_up";
+  const age = now - Date.parse(log.claimed_at ?? "");
+  if (log.status === "claimed" && age <= STALE_CLAIM_MS) return "skip";
+  if (log.attempts >= MAX_ATTEMPTS) return "give_up";
+  if (log.status === "send_failed" && age < RETRY_BACKOFF_MS[log.attempts]) return "skip";
+  return "retry";
 }
 
 /**
  * claimDecision plus the verdict. A payment that can't be sent is closed with
- * its verdict if it was never tried, or given up on if it aged out mid-retry.
+ * its verdict if it was never tried, or given up on if it aged out mid-retry
+ * (at once, not after the backoff: by then it may be past the route's lookback).
  */
 export function nextStep(verdict: Verdict, log: PurchaseLogRow | undefined, now: number): ClaimDecision | "close" {
   const d = claimDecision(log, now);
   if (verdict === "send") return d;
   if (d === "claim_new") return "close";
+  if (log?.status === "send_failed") return "give_up";
   return d === "retry" ? "give_up" : d;
 }
 

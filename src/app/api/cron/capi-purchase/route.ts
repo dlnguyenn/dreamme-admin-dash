@@ -8,7 +8,8 @@
  *
  * Each event is claimed in capi_purchase_log before it is sent, so overlapping
  * ticks can't both send it. Errors and responses never carry the Meta token or
- * anything that identifies a person.
+ * anything that identifies a person. Payments whose webhook arrives more than 7
+ * days after the payment are never fetched and so never logged.
  *
  * Query params: ?dry_run=1 (writes and sends nothing, works with the switch
  * off) and, for dry runs only, ?hours=N (default 24, max 336). There is no
@@ -247,11 +248,17 @@ async function handleGET(req: Request) {
   }
 
   const noToken = !meta && steps.some((s) => s.step === "claim_new" || s.step === "retry");
-  return NextResponse.json({
-    ok: !noToken && counts.failed === 0,
-    ...counts,
-    ...(noToken ? { send_error: "no Meta token (OAuth connection or META_ACCESS_TOKEN)" } : {}),
-  });
+  // withErrorReport reports 5xx answers: 502 when a purchase was lost for good or
+  // nothing can be sent. A failed send that will be retried stays 200.
+  const alert = noToken || counts.gave_up > 0;
+  return NextResponse.json(
+    {
+      ok: !alert && counts.failed === 0,
+      ...counts,
+      ...(noToken ? { send_error: "no Meta token (OAuth connection or META_ACCESS_TOKEN)" } : {}),
+    },
+    { status: alert ? 502 : 200 },
+  );
 }
 
 export const GET = withErrorReport("/api/cron/capi-purchase", handleGET);
