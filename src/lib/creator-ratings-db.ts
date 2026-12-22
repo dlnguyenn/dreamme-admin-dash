@@ -22,7 +22,7 @@ export async function listMarks(rater: Rater = "dan"): Promise<CreatorMark[]> {
 
 /** Written by grade_videos.py on the PC; the page only reads. */
 export async function listAiGrades(): Promise<AiGrade[]> {
-  return (await sb("creator_ai_grades?select=source,submission_id,version,member_id,score,why,fixes,parts,graded_at&order=graded_at.desc&limit=1000")) as AiGrade[];
+  return (await sb("creator_ai_grades?select=source,submission_id,version,member_id,score,why,fixes,parts,blockers,rubric,graded_at&order=graded_at.desc&limit=1000")) as AiGrade[];
 }
 
 /**

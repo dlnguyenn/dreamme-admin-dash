@@ -7,7 +7,7 @@
  */
 
 import * as React from "react";
-import { creatorGrade, gradeOf, partsLine, type AiGrade } from "@/lib/creator-ai-grades";
+import { BLOCKER_LABEL, adPotential, creatorGrade, creatorOnCamera, gradeOf, partsLine, type AiGrade } from "@/lib/creator-ai-grades";
 import { MARK_NOTE_MAX, RATINGS, type CreatorMark, type Rater } from "@/lib/creator-ratings";
 import type { Submission } from "@/lib/creator-review";
 
@@ -96,6 +96,27 @@ const quiet = { font: "400 12.5px/1.5 var(--font-ui)", color: "var(--ink-3)", fo
 const bodyText = { font: "400 13px/1.5 var(--font-ui)", color: "var(--ink-2)", overflowWrap: "anywhere" as const };
 const times = (n: number) => `${n} graded video${n === 1 ? "" : "s"}`;
 
+const chip = (bg: string, fg: string) => ({ display: "inline-block", padding: "2px 8px", borderRadius: 999, background: bg, color: fg, font: "600 12px/1.5 var(--font-ui)" });
+
+/** The grade at a glance: will it work as an ad, how they come across, and what stops it running. */
+function GradeSummary({ g }: { g: AiGrade }) {
+  const ad = adPotential(g);
+  if (ad == null) return null; // a rubric 1 grade: no payoff part, no blockers
+  const cam = creatorOnCamera(g);
+  const blockers = g.blockers ?? [];
+  const num = { font: "650 13px var(--font-ui)", color: "var(--ink)", fontVariantNumeric: "tabular-nums" as const };
+  return (
+    <div style={{ display: "flex", gap: 14, flexWrap: "wrap", alignItems: "center" }}>
+      <span style={quiet}>Ad potential <span style={num}>{ad}</span></span>
+      <span style={quiet}>Creator <span style={num}>{cam ?? "silent"}</span></span>
+      {blockers.length
+        ? blockers.map((b) => <span key={b} style={chip("var(--danger-soft)", "var(--danger-text)")}>{BLOCKER_LABEL[b] ?? b}</span>)
+        : <span style={chip("var(--success-soft)", "var(--success-text)")}>No blockers</span>}
+      {g.parts.app_at != null && <span style={quiet}>App at {Math.round(g.parts.app_at)} s</span>}
+    </div>
+  );
+}
+
 /** In To review the grade is this video's; in Team (no `video`) it is the creator's average. */
 function AiRow({ source, memberId, video, grades }: { source: string; memberId: string; video?: Submission; grades: AiGrade[] }) {
   const all = creatorGrade(source, memberId, grades);
@@ -111,6 +132,7 @@ function AiRow({ source, memberId, video, grades }: { source: string; memberId: 
   if ("none" in g) return <ScoreRow who="AI grade" first score={<Score value="No grade" />}><div style={quiet}>{g.none}</div></ScoreRow>;
   return (
     <ScoreRow who="AI grade for this video" first score={<Score value={`${g.grade.score}/10`} strong title="A guess to help you, made from frames, the words and voice measurements. It decides nothing." />}>
+      <GradeSummary g={g.grade} />
       <div style={bodyText}>{g.grade.why}</div>
       {g.grade.fixes.length > 0 && (
         <div style={bodyText}>
