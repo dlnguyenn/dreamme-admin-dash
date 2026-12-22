@@ -8,6 +8,7 @@ import { spGet } from "@/lib/support/db";
 import { dailyUniques, mixpanelConfigured } from "@/lib/vendors/mixpanel";
 import { easternDate, easternDateOffset } from "@/lib/socialViews";
 import { cached } from "@/lib/dad-cache";
+import { REAL_TRIAL_FILTER } from "@/lib/creator-trials";
 import {
   PACE_BASIS_DAYS,
   buildTrialInsights,
@@ -23,12 +24,11 @@ import type { AttributionSeries } from "@/lib/overview";
 async function fetchTrialEvents(now: Date): Promise<TrialEvent[]> {
   // One day of slack on top of the basis window, for the Eastern offset.
   const since = new Date(now.getTime() - (PACE_BASIS_DAYS + 3) * 86_400_000).toISOString();
-  // Same definition as rc_trial_starts_daily: environment NULL counts too,
-  // which a plain environment=neq.SANDBOX would silently drop.
+  // Same definition as rc_trial_starts_daily: no sandbox, no creator offers.
   return sbAll<TrialEvent>(
     "internal",
     `rc_events?select=event_at,store&type=eq.INITIAL_PURCHASE&period_type=eq.TRIAL` +
-      `&or=(environment.is.null,environment.neq.SANDBOX)&event_at=gte.${since}&order=event_at.asc,id.asc`,
+      `&${REAL_TRIAL_FILTER}&event_at=gte.${since}&order=event_at.asc,id.asc`,
   );
 }
 
