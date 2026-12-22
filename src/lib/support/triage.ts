@@ -519,7 +519,9 @@ export function reopensMoney(text: string): boolean {
  * (agent-departments/departments/support.md) has the same rule; change both.
  */
 export const UNCONFIRMED_WORK_GUIDANCE = `WORK ON THE APP: you do not know what is being built, fixed or added, and nobody has started on this because they wrote in. Never say or imply that something has been, is being or will be fixed, added, improved or built, that the team is on it, or that it has been passed to anyone, and never confirm that a problem is widespread or already known. This covers soft versions too: "we're filling the gaps", "we're working on it", "it's on our list", "coming soon". The only exception is something Dan already said himself earlier in this conversation.
-What a draft can say: that Dan will look into it, what he needs from them to do that, and how to do it in the app today if you were told how. For an idea, thank them for it and say he'll think about it.
+What a draft can say: that Dan will look into it, what he needs from them to do that, and how to do it in the app today if you were told how.
+IDEAS: when they suggest or ask for something DreamMe doesn't have, react to the idea itself, then say you'll see, the way a person would: "we'll see if we can make this work!", "we'll see what we can come up with!". Word it differently in each draft. "We'll see" is as far as it goes: no promise, no date. Never "I've noted it", "noted", "I'll pass it along" or "I'll think about it".
+SEVERAL IDEAS OR QUESTIONS in one message: answer every one, even in the shorter draft. For each, say what the app does today and the closest thing they can already use if these instructions tell you, and for anything the app doesn't have, the "we'll see" line (once can cover several ideas). Number the answers if they numbered theirs.
 This is about the app only. Cancelling and refunding follow the platform guidance.`;
 
 /**
@@ -532,14 +534,32 @@ This is about the app only. Cancelling and refunding follow the platform guidanc
  */
 const SERVING_FACT = `- Logging less than half a serving, or any exact amount: the minus button stops at 0.5, but any amount can be typed. 1. Open the food you want to log. 2. At the bottom, tap the number between the minus and plus buttons. 3. Type the amount. 4. Tap Done, then Log Food. If the food lists a weight, grams or ounces can be picked in the same spot. If they told you the amount they ate and the serving size, work out the number for them (1/4 cup of a food whose serving is 3/4 cup is 0.33).`;
 const PHOTO_FACT = `- Progress photos: a photo added from the phone's library is always saved as a Body photo. Only a photo taken with the camera inside the app can be a Face photo, and there is no way to change it afterwards. Say so plainly, with no steps. An older photo can't be retaken, so don't suggest taking a new one in its place.`;
+const LOGGED_SERVING_FACT = `- Changing the servings of a food that is already logged: not possible. They can delete it and log it again: 1. On Home, tap the Today's Log card. 2. Swipe left on the food and tap the trash icon. 3. Log it again with the right amount. (The pencil icon there only corrects the calories and nutrients.)`;
+const RECIPE_FACT = `- Recipes: there is no "makes 4 servings" setting. They can save the whole recipe and log a share of it: 1. Tap + on Home, then Add Food, My Meals, Create custom meal. 2. Add the ingredients for the whole recipe, then tap Save Meal. 3. When they eat some, open it in My Meals and tap the number of servings. 4. Type their share, like 0.25 if it makes 4 servings, then tap Log Meal.`;
+const DOCTOR_REPORT_FACT = `- A summary for their doctor or provider: 1. Go to the Treatment tab. 2. Tap Doctor Visit Report. 3. Pick how far back to go, like 30 days. 4. Tap Create PDF. It is part of the paid plan, so say that if they aren't subscribed.`;
+// iPhone only: Android didn't have version 1.7.0 yet on 2026-12-22. Give it to everyone once it does.
+const CARBS_FAT_FACT = `- Carbs and fat, on an iPhone: they show on Home right under calories and add up from the food they log. If they don't see them: 1. Update DreamMe in the App Store. 2. On Home, tap the gear icon at the top right. 3. Tap Daily Lifestyle Goals. 4. Under DAILY LIMITS, turn on Show carbs and fat. The limits can be changed on that screen too. This is for iPhone only: if you don't know which phone they have, say it's on iPhone.`;
+const NOT_IN_APP_FACT = `- Not in the app today, so treat a request for one as an idea: a daily total for sugar, choosing your own injection spots (the list is fixed), adding friends, and having the scanner open on Barcode (it always opens on Food).`;
 // Take out once davngu28/DreamMe#182 is released.
 const LARGE_TEXT_FACT = `- Food names cut off or squeezed in Today's Log, on an iPhone: this happens when the iPhone's text size is set large. What they logged is still saved. They can make the text smaller in DreamMe only: 1. Open the iPhone's Settings and tap Accessibility. 2. Scroll down and tap Per-App Settings. 3. Tap Add App and choose DreamMe. 4. Tap DreamMe, then Larger Text, and pick a smaller size. 5. Close DreamMe fully and open it again. Don't say whether a fix is planned.`;
 
 export function appStepsGuidance(platform: "ios" | "android" | null): string {
-  return `HOW TO DO IT IN THE APP: when one of the facts below answers them, or gives a way around their problem, both drafts give it, as numbered steps with one tap per step and the button names exactly as written here, then one short line on what to do if it doesn't work. Steps can make a draft longer than usual.
+  return `HOW TO DO IT IN THE APP: when one of the facts below answers them, or gives a way around their problem, both drafts give it, as numbered steps, each on its own line, with one tap per step and the button names exactly as written here, then one short line on what to do if it doesn't work. Steps can make a draft longer than usual.
 Only give steps for the app that are written in these instructions. For anything else, never guess a button, menu or screen name: say Dan will check.
-${[SERVING_FACT, PHOTO_FACT, ...(platform === "android" ? [] : [LARGE_TEXT_FACT])].join("\n")}`;
+${[SERVING_FACT, LOGGED_SERVING_FACT, RECIPE_FACT, DOCTOR_REPORT_FACT, PHOTO_FACT, NOT_IN_APP_FACT, ...(platform === "android" ? [] : [CARBS_FAT_FACT, LARGE_TEXT_FACT])].join("\n")}`;
 }
+
+/**
+ * "Delete my account" from an address with no account (Dan, 2026-12-22). Used
+ * only when nothing matched the sender. The Discord support agent has the same
+ * lesson; change both.
+ */
+export const DELETE_ACCOUNT_GUIDANCE = `DELETING AN ACCOUNT WE CAN'T FIND: no DreamMe account matches this email address. If they ask to delete their account, both drafts:
+- give the steps, each on its own line: 1. Open DreamMe and tap the gear icon at the top right of Home. 2. Scroll to the bottom and tap Delete Account. 3. Type DELETE, then tap Delete Account.
+- say to cancel any subscription first, because deleting the account doesn't stop billing, with the cancel steps from the platform guidance below.
+- offer to delete it for them if they reply with the email they signed up with.
+- ask, in one short friendly question, what made them decide to leave, unless they already said.
+Never say the account has been deleted, and never guess which account is theirs or name another email address.`;
 
 /** Never ask for what they already sent (Dan, 2026-12-21). */
 export const ATTACHMENT_GUIDANCE = `ATTACHMENTS: the conversation says when a message came with a screenshot or image. Any screenshots shown to you are theirs: read them, and use what they show instead of asking for it. Never ask for a screenshot, or a detail visible in one, when they already sent one.
@@ -627,7 +647,7 @@ ${PRICE_OFFER_GUIDANCE}
 ${appStepsGuidance(reviewPlatform(params.userContext, params.platform))}
 
 ${ATTACHMENT_GUIDANCE}
-
+${!params.userContext || params.userContext.noAccount ? `\n${DELETE_ACCOUNT_GUIDANCE}\n` : ""}
 ${FREE_VERSION_GUIDANCE}
 
 Voice examples. Copy the tone and length only: the names and facts in them are made up, never reuse them.

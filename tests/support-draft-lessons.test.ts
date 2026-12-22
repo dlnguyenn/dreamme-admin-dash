@@ -14,7 +14,8 @@ vi.mock("@/lib/anthropic", () => ({
 
 import { aiTells } from "@/lib/support/humanize";
 import { attachmentNote, imageType, isFeedbackImageUrl } from "@/lib/support/screenshots";
-import { appStepsGuidance, ATTACHMENT_GUIDANCE, cleanDraft, reopensMoney, triageThread } from "@/lib/support/triage";
+import { appStepsGuidance, ATTACHMENT_GUIDANCE, cleanDraft, DELETE_ACCOUNT_GUIDANCE, reopensMoney, triageThread } from "@/lib/support/triage";
+import type { UserContext } from "@/lib/support/types";
 
 const SIGNOFF = "Dan, co-founder of DreamMe";
 const BASE = "https://example.supabase.co";
@@ -88,6 +89,33 @@ describe("steps in the app", () => {
     expect(appStepsGuidance("android")).toContain("never guess a button");
     await run(null, "android");
     expect(model.calls[0].system).toContain(appStepsGuidance("android"));
+  });
+});
+
+describe("ideas, app facts and deletions (Dan, 2026-12-22)", () => {
+  it("answers an idea with we'll see, never noted", async () => {
+    await run(null);
+    expect(model.calls[0].system).toContain("we'll see if we can make this work!");
+    expect(model.calls[0].system).not.toContain("say he'll think about it");
+    expect(aiTells("Love it, I've noted the idea")).toHaveLength(1);
+    expect(aiTells("We'll see if we can make this work!")).toHaveLength(0);
+  });
+  it("tells Android nothing about carbs and fat yet", () => {
+    expect(appStepsGuidance("ios")).toContain("Show carbs and fat");
+    expect(appStepsGuidance(null)).toContain("say it's on iPhone");
+    expect(appStepsGuidance("android")).not.toContain("Show carbs and fat");
+    expect(appStepsGuidance("android")).toContain("Doctor Visit Report");
+  });
+  it("gives the deletion steps only when no account matched", async () => {
+    await run(null);
+    expect(model.calls[0].system).toContain(DELETE_ACCOUNT_GUIDANCE);
+    model.calls = [];
+    await triageThread({
+      subject: "Help", fromEmail: "jo@example.com", fromName: "Jo", source: "email",
+      userContext: { name: "Jo", email: "jo@example.com", subscriptions: [], totalSpentUsd: 0 } as unknown as UserContext,
+      messages: [{ direction: "inbound", body_text: "Delete my account", body_html: null, sent_at: "2026-12-01T00:00:00Z" }],
+    });
+    expect(model.calls[0].system).not.toContain(DELETE_ACCOUNT_GUIDANCE);
   });
 });
 
