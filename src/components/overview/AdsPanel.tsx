@@ -17,6 +17,7 @@ import { useIsMobile } from "@/lib/useIsMobile";
 import { useElementWidth } from "@/lib/useElementWidth";
 import {
   AD_WINDOWS,
+  MIN_PAYERS,
   MIN_ROW_SPEND,
   MIN_TRIALS,
   type AdCampaign,
@@ -24,25 +25,39 @@ import {
   type AdStats,
   type AdWindowData,
   type OverviewAdsPayload,
+  type PayStats,
 } from "@/lib/overview-ads";
 import { DropoffDetail, Spark, fewPlays, secs } from "./AdDropoff";
 import { AdPatterns, pct, plural, ui } from "./AdPatterns";
 import { EmptyState, fmtMoney, relTime, shortDay } from "./shared";
 
-type ColKey = "spend" | "hook" | "hold" | "watch" | "ctr" | "clickToInstall" | "installToTrial" | "costPerTrial";
+type StatKey = "spend" | "hook" | "hold" | "watch" | "ctr" | "clickToInstall" | "installToTrial" | "costPerTrial";
+type PayKey = "costPerPayer" | "revenuePerPayer";
+type ColKey = StatKey | PayKey;
 
-const COLS: { k: ColKey; title: string; sub: string; phone?: string; width: number; tip: string; fmt: (n: number | null) => string }[] = [
-  { k: "spend", title: "Spend", sub: "", width: 70, tip: "Meta spend in this window", fmt: (n) => fmtMoney(n) },
-  { k: "hook", title: "Hook", sub: "watched 3s", phone: "Hook", width: 88, tip: "Of everyone shown the video, the share who watched 3 seconds", fmt: (n) => pct(n) },
-  { k: "hold", title: "Hold", sub: "stayed on", phone: "Hold", width: 88, tip: "Of those who watched 3 seconds, the share who watched 15 seconds or to the end", fmt: (n) => pct(n) },
+interface Col<K> { k: K; title: string; sub: string; phone?: string; width: number; tight: number; tip: string; fmt: (n: number | null) => string }
+const STAT_COLS: Col<StatKey>[] = [
+  { k: "spend", title: "Spend", sub: "", width: 70, tight: 70, tip: "Meta spend in this window", fmt: (n) => fmtMoney(n) },
+  { k: "hook", title: "Hook", sub: "watched 3s", phone: "Hook", width: 88, tight: 64, tip: "Of everyone shown the video, the share who watched 3 seconds", fmt: (n) => pct(n) },
+  { k: "hold", title: "Hold", sub: "stayed on", phone: "Hold", width: 88, tight: 64, tip: "Of those who watched 3 seconds, the share who watched 15 seconds or to the end", fmt: (n) => pct(n) },
   // No `phone` label: on a phone this is its own line, not a sixth stat.
-  { k: "watch", title: "Watch", sub: "average", width: 64, tip: "Average time watched, out of everyone who started the video. Meta gives whole seconds a day, so read it to about half a second", fmt: secs },
-  { k: "ctr", title: "CTR", sub: "clicked", phone: "CTR", width: 72, tip: "Clicks of any kind, out of everyone shown the ad", fmt: (n) => pct(n, 2) },
-  { k: "clickToInstall", title: "Click to install", sub: "of clicks", phone: "To install", width: 108, tip: "Installs Singular counted, out of clicks", fmt: (n) => pct(n) },
-  { k: "installToTrial", title: "Install to trial", sub: "of installs", phone: "To trial", width: 104, tip: "Trials Singular counted, out of installs", fmt: (n) => pct(n) },
-  { k: "costPerTrial", title: "Cost per trial", sub: "spend ÷ trials", width: 118, tip: "Meta spend ÷ Singular trials. Cheapest first when sorted", fmt: (n) => fmtMoney(n, 2) },
+  { k: "watch", title: "Watch", sub: "average", width: 64, tight: 60, tip: "Average time watched, out of everyone who started the video. Meta gives whole seconds a day, so read it to about half a second", fmt: secs },
+  { k: "ctr", title: "CTR", sub: "clicked", phone: "CTR", width: 72, tight: 66, tip: "Clicks of any kind, out of everyone shown the ad", fmt: (n) => pct(n, 2) },
+  { k: "clickToInstall", title: "Click to install", sub: "of clicks", phone: "To install", width: 108, tight: 82, tip: "Installs Singular counted, out of clicks", fmt: (n) => pct(n) },
+  { k: "installToTrial", title: "Install to trial", sub: "of installs", phone: "To trial", width: 104, tight: 74, tip: "Trials Singular counted, out of installs", fmt: (n) => pct(n) },
+  { k: "costPerTrial", title: "Cost per trial", sub: "spend ÷ trials", width: 118, tight: 118, tip: "Meta spend ÷ Singular trials. Cheapest first when sorted", fmt: (n) => fmtMoney(n, 2) },
 ];
-const RATES = COLS.filter((c) => c.phone);
+/** Their second header line is the install days they cover, not `sub`. */
+const PAY_COLS: Col<PayKey>[] = [
+  { k: "costPerPayer", title: "Cost per payer", sub: "", width: 112, tight: 112, tip: "Meta spend ÷ people who paid within 14 days of installing (Singular). Cheapest first when sorted", fmt: (n) => fmtMoney(n, 2) },
+  { k: "revenuePerPayer", title: "Revenue per payer", sub: "", width: 130, tight: 112, tip: "What each payer paid in the 14 days after installing (Singular), after refunds, before Apple's cut. Later renewals are not in it", fmt: (n) => fmtMoney(n, 2) },
+];
+const COLS: Col<ColKey>[] = [...STAT_COLS, ...PAY_COLS];
+const RATES = STAT_COLS.filter((c) => c.phone);
+/** Below this card width the table keeps its columns but shortens their headers. */
+const TIGHT_BELOW = 1130;
+const cheapestFirst = (k: ColKey) => k === "costPerTrial" || k === "costPerPayer";
+const isPay = (k: ColKey): k is PayKey => k === "costPerPayer" || k === "revenuePerPayer";
 
 const ellipsis: React.CSSProperties = { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" };
 const sub: React.CSSProperties = { display: "block", font: ui("400 12px"), color: "var(--ink-3)", marginTop: 2, ...ellipsis };
@@ -165,16 +180,30 @@ function AdName({ ad, extra }: { ad: AdRow; extra?: string }) {
   );
 }
 
+/** Cost or revenue per payer, with what it is made of underneath. */
+function PayCell({ k, pay, strong }: { k: PayKey; pay: PayStats | null; strong?: boolean }) {
+  if (!pay) return <span style={{ color: "var(--ink-3)" }} title="It had not spent anything on those install days yet">{k === "costPerPayer" ? "too new" : "—"}</span>;
+  const v = pay[k];
+  return (
+    <>
+      <span style={pay.thin ? { fontWeight: 400, color: "var(--ink-3)" } : { fontWeight: strong || k === "costPerPayer" ? 650 : 400, color: "var(--ink)" }}>{v == null ? "—" : fmtMoney(v, 2)}</span>
+      <span style={sub}>{k === "costPerPayer" ? (pay.payers > 0 ? plural(pay.payers, "payer") : "no payers yet") : `${fmtMoney(pay.revenue)} total`}</span>
+    </>
+  );
+}
+
 const trialsLine = (a: AdStats) => (a.trials > 0 ? plural(a.trials, "trial") : "no trials yet");
 
 // ---------------------------------------------------------------------------
 // Which rows show
 
 function sortAds(list: AdRow[], key: ColKey): AdRow[] {
-  const dir = key === "costPerTrial" ? 1 : -1;
+  const dir = cheapestFirst(key) ? 1 : -1;
+  // Too few payers to judge sorts last, with the ads that have none.
+  const val = (a: AdRow) => (isPay(key) ? (a.pay && !a.pay.thin ? a.pay[key] : null) : a[key]);
   return [...list].sort((a, b) => {
-    const x = a[key];
-    const y = b[key];
+    const x = val(a);
+    const y = val(b);
     if (x == null || y == null) return Number(x == null) - Number(y == null) || b.spend - a.spend;
     return dir * (x - y) || b.spend - a.spend;
   });
@@ -200,6 +229,8 @@ interface View {
   setWatching: (id: string | null) => void;
   /** The card's width. */
   width: number;
+  /** The install days behind the payer columns, "Nov 25 to Dec 8". */
+  payDays: string;
 }
 
 const watchBtn = (id: string) => `ad-watch-${id}`;
@@ -280,6 +311,7 @@ function AdTr({ ad, c, view }: { ad: AdRow; c: AdCampaign; view: View }) {
       </td>
       {COLS.map((col) => {
         if (!ad.video && (col.k === "hold" || col.k === "watch")) return null;
+        if (isPay(col.k)) return <td key={col.k} style={cell}><PayCell k={col.k} pay={ad.pay} /></td>;
         if (!ad.video && col.k === "hook") return <td key={col.k} colSpan={3} style={noVideo}>image, no video stats</td>;
         if (col.k === "costPerTrial") {
           return (
@@ -354,10 +386,17 @@ function CampaignRows({ c, cap, view }: { c: AdCampaign; cap: number; view: View
         </th>
         {COLS.map((col) => {
           if (images && (col.k === "hold" || col.k === "watch")) return null;
+          if (isPay(col.k)) {
+            return (
+              <td key={col.k} style={{ ...head, ...(col.k === "revenuePerPayer" ? { borderRadius: "0 10px 10px 0" } : null) }}>
+                <PayCell k={col.k} pay={c.pay} strong />
+              </td>
+            );
+          }
           if (images && col.k === "hook") return <td key={col.k} colSpan={3} style={{ ...noVideo, background: "var(--surface-2)", borderBottom: "none" }}>images only</td>;
           if (col.k === "costPerTrial") {
             return (
-              <td key={col.k} style={{ ...head, borderRadius: "0 10px 10px 0" }}>
+              <td key={col.k} style={head}>
                 <Cost a={c.total} />
                 <span style={sub}>{trialsLine(c.total)}</span>
               </td>
@@ -390,11 +429,12 @@ function CampaignRows({ c, cap, view }: { c: AdCampaign; cap: number; view: View
 function AdsTable({ campaigns, view, header, cap }: { campaigns: AdCampaign[]; view: View; header: boolean; cap: (i: number) => number }) {
   const th: React.CSSProperties = { padding: 10, font: ui("600 12.5px"), color: "var(--ink-3)", borderBottom: "1px solid var(--line)", whiteSpace: "nowrap", textAlign: "right", verticalAlign: "bottom" };
   const small: React.CSSProperties = { font: ui("400 12px"), color: "var(--ink-3)" };
+  const tight = view.width > 0 && view.width < TIGHT_BELOW;
   return (
     <table style={{ width: "100%", borderCollapse: "collapse", tableLayout: "fixed", marginTop: header ? 0 : 10 }}>
       <colgroup>
         <col />
-        {COLS.map((c) => <col key={c.k} style={{ width: c.width }} />)}
+        {COLS.map((c) => <col key={c.k} style={{ width: tight ? c.tight : c.width }} />)}
       </colgroup>
       {header && (
         <thead>
@@ -404,17 +444,19 @@ function AdsTable({ campaigns, view, header, cap }: { campaigns: AdCampaign[]; v
             </th>
             {COLS.map((c) => {
               const on = view.sort === c.k;
+              const under = isPay(c.k) ? view.payDays : tight && c.phone ? "" : c.sub;
+              const title = !tight ? c.title : c.k === "revenuePerPayer" ? "Rev. per payer" : (c.phone ?? c.title);
               return (
-                <th key={c.k} scope="col" title={c.tip} aria-sort={on ? (c.k === "costPerTrial" ? "ascending" : "descending") : undefined} style={th}>
+                <th key={c.k} scope="col" title={c.tip} aria-sort={on ? (cheapestFirst(c.k) ? "ascending" : "descending") : undefined} style={th}>
                   <button
                     type="button"
                     className="dm-tile"
                     onClick={() => view.setSort(c.k)}
                     style={{ background: "none", border: "none", padding: 0, minHeight: 0, cursor: "pointer", textAlign: "right", font: "inherit", color: on ? "var(--ink)" : "inherit", borderRadius: 6 }}
                   >
-                    {c.title}
+                    {title}
                     {on && <span aria-hidden> ▾</span>}
-                    {c.sub && <span style={{ ...small, display: "block", marginTop: 2 }}>{c.sub}</span>}
+                    {under && <span style={{ ...small, display: "block", marginTop: 2 }}>{under}</span>}
                   </button>
                 </th>
               );
@@ -507,6 +549,19 @@ function PhoneCost({ a, chip, dim }: { a: AdStats; chip?: React.ReactNode; dim?:
   );
 }
 
+function PhonePay({ pay }: { pay: PayStats | null }) {
+  return (
+    <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 8, marginTop: 10, borderTop: "1px solid var(--line)", paddingTop: 10, font: ui("400 13.5px"), fontVariantNumeric: "tabular-nums" }}>
+      {PAY_COLS.map((c) => (
+        <div key={c.k} style={{ minWidth: 0 }}>
+          <span style={{ display: "block", font: ui("400 11.5px"), color: "var(--ink-3)", marginBottom: 2 }}>{c.title}</span>
+          <PayCell k={c.k} pay={pay} strong />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function PhoneCampaign({ c, cap, view }: { c: AdCampaign; cap: number; view: View }) {
   const { fair, thin, hidden } = rowsFor(c, cap, view.sort, !!view.open[c.id]);
   const item = (a: AdRow, first: boolean) => (
@@ -517,6 +572,7 @@ function PhoneCampaign({ c, cap, view }: { c: AdCampaign; cap: number; view: Vie
         <PhoneCost a={a} dim={a.thin} chip={!a.thin && !c.installGoal ? <CostChip v={a.costPerTrial} base={c.total.costPerTrial} /> : null} />
       </div>
       <PhoneStats a={a} video={a.video} base={c.total} />
+      <PhonePay pay={a.pay} />
       {a.video && <PhoneWatch ad={a} view={view} />}
     </div>
   );
@@ -535,6 +591,7 @@ function PhoneCampaign({ c, cap, view }: { c: AdCampaign; cap: number; view: Vie
           <PhoneCost a={c.total} />
         </div>
         <PhoneStats a={c.total} video={c.total.hook != null} base={null} />
+        <PhonePay pay={c.pay} />
       </div>
       {fair.map((a, i) => item(a, i === 0))}
       {thin.length > 0 && (
@@ -559,7 +616,8 @@ function AdsList({ w, phone, width, syncedAt }: { w: AdWindowData; phone: boolea
   const [open, setOpen] = React.useState<Record<string, boolean>>({});
   const [watching, setWatching] = React.useState<string | null>(null);
   const [installsOpen, setInstallsOpen] = React.useState(false);
-  const view: View = { sort, setSort, open, toggle: (id) => setOpen((o) => ({ ...o, [id]: !o[id] })), watching, setWatching, width };
+  const payDays = w.payerDays ? `${shortDay(w.payerDays.since)} to ${shortDay(w.payerDays.until)}` : "";
+  const view: View = { payDays, sort, setSort, open, toggle: (id) => setOpen((o) => ({ ...o, [id]: !o[id] })), watching, setWatching, width };
 
   const main = w.campaigns.filter((c) => !c.installGoal);
   const installs = w.campaigns.filter((c) => c.installGoal);
@@ -588,7 +646,7 @@ function AdsList({ w, phone, width, syncedAt }: { w: AdWindowData; phone: boolea
             style={{ flex: 1, minWidth: 0, minHeight: 44, padding: "8px 10px", font: ui("600 16px"), color: "var(--ink)", background: "var(--surface)", border: "1px solid var(--line-2)", borderRadius: 10 }}
           >
             {COLS.map((c) => (
-              <option key={c.k} value={c.k}>{`${c.title}, ${c.k === "costPerTrial" ? "cheapest" : "highest"} first`}</option>
+              <option key={c.k} value={c.k}>{`${c.title}, ${cheapestFirst(c.k) ? "cheapest" : "highest"} first`}</option>
             ))}
           </select>
         </label>
@@ -637,6 +695,11 @@ function AdsList({ w, phone, width, syncedAt }: { w: AdWindowData; phone: boolea
       <p style={{ margin: 0, padding: "10px 14px 0", font: ui("400 12px/1.5"), color: "var(--ink-3)" }}>
         Spend and video stats from Meta, installs and trials from Singular{syncedAt ? ` (synced ${relTime(syncedAt)})` : ""}. The newest 3 days are left out while trials are still arriving.
       </p>
+      {w.payerDays && (
+        <p style={{ margin: 0, padding: "4px 14px 0", font: ui("400 12px/1.5"), color: "var(--ink-3)" }}>
+          The two payer columns use older installs, {payDays}, because people pay about a week after installing. Revenue is each payer&apos;s first 14 days, after refunds and before Apple&apos;s cut. Grey means under {MIN_PAYERS} payers. Campaign rows include ads since switched off.
+        </p>
+      )}
     </div>
   );
 }
@@ -666,7 +729,7 @@ export function AdsPanel({ data, error, onRetry }: { data: OverviewAdsPayload | 
   const w = data?.windows.find((x) => x.days === days) ?? null;
 
   // The card's own width, not the window's: the side menu takes about 240px.
-  const phone = width > 0 ? width < 908 : isMobile;
+  const phone = width > 0 ? width < 990 : isMobile;
 
   const link: React.CSSProperties = { ...quiet, marginTop: 6, color: "var(--accent-text)", fontWeight: 600 };
   let body: React.ReactNode;

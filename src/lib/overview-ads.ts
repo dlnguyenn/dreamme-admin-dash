@@ -13,6 +13,9 @@
  *    (SINGULAR_MATURE_DAYS): Singular trials keep arriving after the install.
  *  - Cost per trial is Meta spend ÷ Singular trials (Dan, 2026-11-24). It ranks
  *    ads; it is not comparable with the Meta-reported kill and graduate bars.
+ *  - Payers and their revenue use OLDER days than the rest of the row: the same
+ *    number of days, ending PAYER_LAG_DAYS ago. People pay about a week after
+ *    they install, so on the row's own days every ad would look far too dear.
  *  - Campaigns are never ranked against each other: they optimize for
  *    different things.
  */
@@ -29,6 +32,17 @@ export const PATTERN_WINDOW: AdWindow = 56;
 export const MIN_TRIALS = 10;
 /** Under this spend a row is hidden behind "Show all". */
 export const MIN_ROW_SPEND = 25;
+
+/** Singular counts payers and revenue over an install's first 14 days. */
+export const PAYER_LAG_DAYS = 14;
+/** Days `until` already sits back: SINGULAR_MATURE_DAYS, copied because overview-paid.ts is server code (a test keeps them equal). */
+export const UNTIL_LAG_DAYS = 3;
+/** RevenueCat payments reach Singular in full for installs from this day (migration 0116). */
+export const PAYER_FLOOR = "2026-10-30";
+/** Before this day `subscribes` also fired on trial starts, so it can't be read as a direct purchase. */
+export const DIRECT_BUY_FROM = "2026-11-23";
+/** Under this many payers, cost and revenue per payer are mostly luck (vault rule: about 20 per ad). */
+export const MIN_PAYERS = 20;
 
 export interface AdDayRow {
   date: string;
@@ -54,6 +68,23 @@ export interface SingularAdRow {
   campaign_id?: string | null;
   installs: number | null;
   trial_starts: number | null;
+  /** Trials that turned into a payment within 14 days of the install. */
+  paid_conversions?: number | null;
+  /** Purchases with no trial first, from DIRECT_BUY_FROM on. */
+  subscribes?: number | null;
+  /** Revenue in the 14 days after the install: refunds taken off, store fee not. */
+  revenue?: number | string | null;
+}
+
+/** What an ad's installs paid, over the payer days (AdWindowData.payerDays). */
+export interface PayStats {
+  spend: number;
+  payers: number;
+  revenue: number;
+  costPerPayer: number | null;
+  revenuePerPayer: number | null;
+  /** Fewer than MIN_PAYERS payers: too few to judge. */
+  thin: boolean;
 }
 
 export interface AdStats {
@@ -86,6 +117,8 @@ export interface AdRow extends AdStats {
   thumb: string | null;
   /** Drop-off for this ad. null for images and until Meta has plays. */
   dropoff: (AdWatch & { read: DropoffRead | null }) | null;
+  /** null when the ad spent nothing in the payer days: too new to know. */
+  pay: PayStats | null;
 }
 
 export interface AdCampaign {
@@ -99,6 +132,8 @@ export interface AdCampaign {
   untiedTrials: number;
   /** Cost per trial with those included, as on the Paid card. null when there are none. */
   costWithUntied: number | null;
+  /** Every ad the campaign ran in the payer days, also ones since switched off. */
+  pay: PayStats | null;
   ads: AdRow[];
 }
 
@@ -106,6 +141,8 @@ export interface AdWindowData {
   days: AdWindow;
   since: string;
   until: string;
+  /** Install days behind payers and revenue. null when they predate PAYER_FLOOR. */
+  payerDays: { since: string; until: string } | null;
   total: AdStats;
   campaigns: AdCampaign[];
 }
@@ -211,6 +248,51 @@ export function toStats(s: Sums, w?: WatchSums): AdStats {
   };
 }
 
+interface PaySums {
+  spend: number;
+  payers: number;
+  revenue: number;
+}
+
+export function toPay(s: PaySums | undefined): PayStats | null {
+  if (!s || s.spend <= 0) return null;
+  return { ...s, costPerPayer: div(s.spend, s.payers), revenuePerPayer: div(s.revenue, s.payers), thin: s.payers < MIN_PAYERS };
+}
+
+export function payerDays(days: number, until: string): { since: string; until: string } | null {
+  const last = isoMinus(until, PAYER_LAG_DAYS - UNTIL_LAG_DAYS);
+  if (last < PAYER_FLOOR) return null;
+  const first = isoMinus(last, days - 1);
+  return { since: first < PAYER_FLOOR ? PAYER_FLOOR : first, until: last };
+}
+
+/** Meta spend beside Singular payers and revenue on the same install days, by ad and by campaign. */
+function paySums(meta: AdDayRow[], singular: SingularAdRow[], span: { since: string; until: string } | null) {
+  const byAd = new Map<string, PaySums>();
+  const byCampaign = new Map<string, PaySums>();
+  if (!span) return { byAd, byCampaign };
+  const inside = (d: string) => d >= span.since && d <= span.until;
+  const campaignOf = new Map<string, string>();
+  const bump = (m: Map<string, PaySums>, id: string, x: PaySums) => {
+    const s = m.get(id) ?? { spend: 0, payers: 0, revenue: 0 };
+    m.set(id, { spend: s.spend + x.spend, payers: s.payers + x.payers, revenue: s.revenue + x.revenue });
+  };
+  const both = (ad: string, x: PaySums) => {
+    bump(byAd, ad, x);
+    bump(byCampaign, campaignOf.get(ad)!, x);
+  };
+  for (const r of meta) {
+    if (!inside(r.date) || !isIosCampaign(r.campaign_name)) continue;
+    campaignOf.set(r.ad_id, r.campaign_id ?? "unknown");
+    both(r.ad_id, { spend: num(r.spend), payers: 0, revenue: 0 });
+  }
+  for (const r of singular) {
+    if (!r.ad_id || !inside(r.date) || !campaignOf.has(r.ad_id)) continue;
+    both(r.ad_id, { spend: 0, payers: num(r.paid_conversions) + (r.date >= DIRECT_BUY_FROM ? num(r.subscribes) : 0), revenue: num(r.revenue) });
+  }
+  return { byAd, byCampaign };
+}
+
 interface AdAgg {
   id: string;
   name: string;
@@ -295,6 +377,8 @@ function dropoffs(list: AdAgg[]): Map<string, AdRow["dropoff"]> {
 export function buildWindow(meta: AdDayRow[], singular: SingularAdRow[], days: AdWindow, until: string, video: VideoDayRow[] = []): AdWindowData {
   const since = isoMinus(until, days - 1);
   const ads = aggregate(meta, singular, since, until, video);
+  const span = payerDays(days, until);
+  const pay = paySums(meta, singular, span);
   const byCampaign = new Map<string, AdAgg[]>();
   for (const a of ads) byCampaign.set(a.campaignId, [...(byCampaign.get(a.campaignId) ?? []), a]);
   const sumOf = (list: AdAgg[]) => toStats(list.reduce((s, a) => add(s, a.sums), zero()), list.reduce((s, a) => addWatch(s, a.watch), zeroWatch()));
@@ -314,6 +398,7 @@ export function buildWindow(meta: AdDayRow[], singular: SingularAdRow[], days: A
       total: sumOf(list),
       untiedTrials: untied.get(id) ?? 0,
       costWithUntied: untied.get(id) ? div(list.reduce((s, a) => s + a.sums.spend, 0), list.reduce((s, a) => s + a.sums.trials, 0) + untied.get(id)!) : null,
+      pay: toPay(pay.byCampaign.get(id)),
       ads: list
         .sort((a, b) => b.sums.spend - a.sums.spend)
         .map((a) => ({
@@ -325,11 +410,12 @@ export function buildWindow(meta: AdDayRow[], singular: SingularAdRow[], days: A
           thumb: a.thumb,
           ...toStats(a.sums, a.watch),
           dropoff: drop.get(a.id) ?? null,
+          pay: toPay(pay.byAd.get(a.id)),
         })),
       };
     })
     .sort((a, b) => Number(a.installGoal) - Number(b.installGoal) || b.total.spend - a.total.spend);
-  return { days, since, until, total: sumOf(ads), campaigns };
+  return { days, since, until, payerDays: span, total: sumOf(ads), campaigns };
 }
 
 // ---------------------------------------------------------------------------
