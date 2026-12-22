@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  APPLICATION_TRACKING_ENABLED,
   MAX_ATTEMPTS,
   RETRY_BACKOFF_MS,
   STALE_CLAIM_MS,
@@ -176,10 +175,10 @@ describe("purchaseEvent", () => {
     ["restricted", 0],
     [undefined, 0],
     ["Authorized?", 0],
-  ])("ATT %s → advertiser_tracking_enabled %i", (status, flag) => {
+  ])("ATT %s → both tracking flags %i", (status, flag) => {
     const { app_data } = purchaseEvent(row({ attrs: attrs({ $attConsentStatus: status }) }), NOW);
     expect(app_data.advertiser_tracking_enabled).toBe(flag);
-    expect(app_data.application_tracking_enabled).toBe(APPLICATION_TRACKING_ENABLED);
+    expect(app_data.application_tracking_enabled).toBe(flag);
   });
 
   it("sends the IDFA only with consent, and only a real one", () => {

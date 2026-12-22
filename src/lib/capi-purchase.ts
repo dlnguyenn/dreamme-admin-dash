@@ -15,16 +15,6 @@ import { MAX_EVENT_AGE_MS } from "@/lib/attr-capi";
  */
 export const PURCHASE_EVENT_NAME = "Purchase";
 
-/**
- * The app-level tracking setting, not ATT (that is advertiser_tracking_enabled).
- * The DreamMe app has no in-app opt-out, it only calls
- * Settings.setAdvertiserTrackingEnabled(attGranted), so 1 is what the phone's
- * own SDK reports, and RevenueCat's App Events route sends a static 1 too.
- * Setting it to 0 for people who denied ATT would probably make Meta discard
- * those events for ads.
- */
-export const APPLICATION_TRACKING_ENABLED = 1;
-
 /** One too-old event makes Meta reject the request, so stop an hour early. */
 export const TOO_OLD_MS = MAX_EVENT_AGE_MS - 3_600_000;
 export const MAX_ATTEMPTS = 5;
@@ -125,8 +115,10 @@ export function purchaseEvent(r: PurchaseRow, now: number) {
       content_ids: r.product_id ? [r.product_id] : [],
     },
     app_data: {
+      // Both follow ATT consent, mirroring what RevenueCat's Conversions API
+      // events send for the same payment.
       advertiser_tracking_enabled: authorized ? 1 : 0,
-      application_tracking_enabled: APPLICATION_TRACKING_ENABLED,
+      application_tracking_enabled: authorized ? 1 : 0,
       ...(UUID_RE.test(idfv) ? { vendor_id: idfv } : {}),
       extinfo: ["i2", "com.dreamme.app", "1", "1.0", os, model, "", "", "", "0", "0", "0", "0", "0", "0", ""],
     },
