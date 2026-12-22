@@ -31,9 +31,13 @@ describe("rawsFor", () => {
     expect(rawsFor(S("Eve Quinn"), folders, ok, now)).toEqual({ state: "none" });
     expect(rawsFor(S("Dee Park"), folders, ok, now)).toEqual({ state: "none" });
   });
+  it("keeps showing raws it already found when the read is old", () => {
+    expect(rawsFor(S("Ann Lee"), folders, "2026-12-10T10:00:00Z", now)).toMatchObject({ state: "found", files: 4 });
+  });
   it("says not checked when the read is missing or old, and shows nothing for UGC", () => {
     expect(rawsFor(S("Ann Lee"), null, null, now)).toEqual({ state: "unchecked" });
-    expect(rawsFor(S("Ann Lee"), folders, "2026-12-10T10:00:00Z", now)).toEqual({ state: "unchecked" });
+    expect(rawsFor(S("Eve Quinn"), folders, "2026-12-10T10:00:00Z", now)).toEqual({ state: "unchecked" });
+    expect(rawsFor(S("Caroline Moss"), folders, "2026-12-10T10:00:00Z", now)).toEqual({ state: "unchecked" });
     expect(rawsFor(S("Ann Lee", "trybe", "ugc"), folders, ok, now)).toBeNull();
   });
 });
