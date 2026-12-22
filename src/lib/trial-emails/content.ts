@@ -26,6 +26,21 @@
  */
 import { MOODS, type Cta, type EmailKind, type Mood, type Platform } from "./core";
 
+/**
+ * Day-0 protein row: a picture break in the food email. Grams are USDA
+ * FoodData Central, rounded (checked 2026-12-22): 2 large hard-boiled eggs
+ * 12.6, 6 oz plain nonfat Greek yogurt 17.3, 3 oz cooked farmed Atlantic
+ * salmon 18.8, 3 oz roasted skinless chicken breast 26.4.
+ */
+export type Food = "eggs" | "yogurt" | "salmon" | "chicken";
+export const FOODS: { id: Food; grams: number; label: string }[] = [
+  { id: "eggs", grams: 13, label: "2 eggs" },
+  { id: "yogurt", grams: 17, label: "6 oz Greek yogurt" },
+  { id: "salmon", grams: 19, label: "3 oz salmon" },
+  { id: "chicken", grams: 26, label: "3 oz chicken breast" },
+];
+const FOOD_LEAD = "A rough guide to protein:";
+
 export interface EmailAssets {
   /** animated hero art (right half of the banner): waving Sushi for day 0, heart Sushi for day 1 */
   heroDay0: string;
@@ -33,6 +48,8 @@ export interface EmailAssets {
   icon: string;
   /** round Sushi mood tiles for the day-1 "how are you feeling?" row (Live Activity art) */
   moods: Record<Mood, string>;
+  /** round food tiles for the day-0 protein row (scripts/make-trial-email-foods.py) */
+  foods: Record<Food, string>;
   /** Jellee .ttf; Apple Mail loads it, Gmail ignores it */
   font: string;
   /** five coral stars for the proof line (scripts/make-trial-email-stars.py) */
@@ -65,12 +82,12 @@ export interface RenderedEmail {
 
 /**
  * Social proof (Dan, 2026-11-13: "add some social proof"). Only real, current
- * facts: the US App Store rating from the public lookup API (4.70 from 3,420
- * ratings on 2026-11-13; re-check before changing the wording) and one
+ * facts: the US App Store rating from the public lookup API (4.71 from 3,881
+ * ratings on 2026-12-22; re-check before changing the wording) and one
  * five-star US App Store review per email, quoted word for word as a prefix of
  * the review, with the reviewer's public nickname.
  */
-const RATING_LINE = "4.7 out of 5 from 3,400+ App Store ratings";
+const RATING_LINE = "4.7 out of 5 from 3,800+ App Store ratings";
 
 /**
  * Meal-logging proof for the food ask. Measured 2026-11-17 on the consumer DB:
@@ -120,7 +137,7 @@ const TODAY: Record<Cta, string> = {
 function steps(cta: Cta): string[] {
   switch (cta) {
     case "food":
-      return ["Open DreamMe", "Tap the + button", "Tap Scan Food and point your camera at your plate (or a barcode)"];
+      return ["Open DreamMe", "Tap the + button", "Tap Scan Food, then snap your plate or pick a photo from earlier"];
     case "shot":
       return ["Open DreamMe", "Tap the + button", "Tap Log a Shot"];
     case "shot_day":
@@ -146,12 +163,12 @@ function ask(cta: Cta, fish: string, kind: EmailKind): { action: string; why: st
     case "food":
       return kind === "day1"
         ? {
-            action: "log what you eat today.",
-            why: ` Snap a photo or scan a barcode and watch your protein add up through the day. ${MEAL_LOG_PROOF}`,
+            action: "log what you eat.",
+            why: ` Snap a photo or scan a barcode and watch your protein add up through the day.`,
           }
         : {
             action: "snap a photo of your next meal.",
-            why: ` ${fish} works out the protein for you, and protein is the easiest thing to miss when your appetite drops. ${MEAL_LOG_PROOF}`,
+            why: ` ${fish} counts the protein for you. When your appetite drops, protein is the easiest thing to miss, and it's what helps you hold on to muscle while you lose weight.`,
           };
     case "shot":
       return {
@@ -201,20 +218,30 @@ function subjectFor(i: EmailInput): { subject: string; preview: string } {
       preview: `You won't be charged. Here's one quick thing to try before ${i.trialEnd}.`,
     };
   }
-  if (i.kind === "day0") {
+  if (i.kind === "day0" && i.cta === "food") {
     return {
-      subject: `Your first step with ${i.fish} (${STEPS_LEAD[i.cta].match(/\d+/)?.[0] ?? "30"} seconds!)`,
+      subject: "How much protein is in your next meal?",
+      preview: `Snap a photo and ${i.fish} counts it for you. Plus the day your free trial ends.`,
+    };
+  }
+  if (i.kind === "day0") {
+    // Anything but food means a meal is already logged, so it's the next step.
+    return {
+      subject: `Your next step with ${i.fish} (${STEPS_LEAD[i.cta].match(/\d+/)?.[0] ?? "30"} seconds!)`,
       preview: "One quick thing to do today, plus the exact date your free trial ends.",
     };
   }
   if (i.cta === "side_effect" || i.cta === "food") {
     return {
       subject: named ? `How are you feeling today, ${i.firstName}?` : "How are you feeling today?",
-      preview: "A quick check-in today helps the rest of your week make sense.",
+      preview:
+        i.cta === "food"
+          ? "Tap how you feel, then log one meal. It takes about 20 seconds."
+          : "A quick check-in today helps the rest of your week make sense.",
     };
   }
   return {
-    subject: `Day 2 with ${i.fish}: a 20-second check-in`,
+    subject: `Day 2 with ${i.fish}: a ${STEPS_LEAD[i.cta].match(/\d+/)?.[0] ?? "30"}-second check-in`,
     preview: "One quick thing today helps the rest of your week make sense.",
   };
 }
@@ -234,6 +261,8 @@ type Note = { tone: "info" | "good"; title: string; body: string };
 interface Body {
   intro: Para[];
   askPara: Para;
+  /** the meal-logging stat, in its own paragraph so the ask stays short */
+  proof?: Para;
   note?: Note; // the trial-date or no-charge panel
   after: Para[];
   week?: { when: string; what: string }[];
@@ -245,6 +274,7 @@ function bodyFor(i: EmailInput): Body {
   const store = STORE[i.platform];
   const a = ask(i.cta, i.fish, i.kind);
   const done = doneNote(i.kind, i.cta);
+  const proof: Para | undefined = i.cta === "food" ? [MEAL_LOG_PROOF] : undefined;
   const reply: Para = ["Stuck on anything? Just reply to this email. I read every reply myself."];
   const noCharge: Note = {
     tone: "good",
@@ -267,14 +297,14 @@ function bodyFor(i: EmailInput): Body {
           title: `Free until ${i.trialEnd}`,
           body: `Nothing is charged before then, and you can cancel any time in your ${store} subscriptions.`,
         };
-    return { intro, askPara, note, after: [reply], closing: [], signoff: "Talk soon!" };
+    return { intro, askPara, proof, note, after: [reply], closing: [], signoff: "Talk soon!" };
   }
 
   // day 1
   const intro: Para[] = [["Quick one from me today!"]];
   const askPara: Para =
     i.cta === "food"
-      ? ["The one thing to do today is ", { b: a.action }, a.why]
+      ? ["Good day or rough day, it's easy to end up short on protein. So the one thing to do today is ", { b: a.action }, a.why]
       : i.cta === "side_effect"
         ? [`${done ?? ""} Nausea, low appetite, tired, or nothing at all, `.trimStart(), { b: a.action }, a.why]
         : [`${done ?? ""} The one thing left is to `.trimStart(), { b: a.action }, a.why];
@@ -286,14 +316,22 @@ function bodyFor(i: EmailInput): Body {
     { when: "Today", what: TODAY[i.cta] },
     { when: "Shot day", what: `log your shot and ${i.fish} keeps your schedule` },
     i.cta === "food"
-      ? { when: "Any day", what: `log how you feel, so ${i.fish} can spot your pattern` }
+      ? { when: "Any day", what: "log how you feel and start to see your own pattern" }
       : { when: "Any day", what: "snap a photo of a meal to see your protein" },
     { when: i.trialEnd, what: i.cancelled ? "your free week ends (no charge)" : "your free trial ends" },
   ];
   const closing: Para[] = [
     [`"Is this normal?" is the question we hear most. If you're wondering about anything at all, reply to this email and I'll get back to you myself.`],
   ];
-  return { intro, askPara, note: i.cancelled ? noCharge : undefined, after, week, closing, signoff: "" };
+  return { intro, askPara, proof, note: i.cancelled ? noCharge : undefined, after, week, closing, signoff: "" };
+}
+
+/** The P.S. line; the link (the button's twin) follows it. */
+function psFor(i: EmailInput): string {
+  if (i.cta !== "food") return "P.S. Here's that link again:";
+  return i.kind === "day0"
+    ? "P.S. Easiest way to remember? Snap it before your first bite."
+    : "P.S. Missed a meal already? Just start with the next one.";
 }
 
 // ---------------------------------------------------------------- render --
@@ -439,6 +477,19 @@ function moodRowHtml(C: Palette, ctaUrl: string, tiles: Record<Mood, string>): s
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 26px;"><tr>${cells}</tr></table>`;
 }
 
+function foodRowHtml(C: Palette, ctaUrl: string, tiles: Record<Food, string>): string {
+  const cells = FOODS.map(
+    (f) => `<td align="center" valign="top" width="25%" style="padding:0 2px;">
+<a href="${esc(ctaUrl)}" style="text-decoration:none;color:${C.ink};display:block;">
+<img src="${esc(tiles[f.id])}" width="68" alt="" style="display:block;margin:0 auto 8px;border:0;width:100%;max-width:68px;height:auto;">
+<span style="display:block;font-family:${SANS};font-size:17px;font-weight:700;line-height:22px;color:${C.ink};">${f.grams}g</span>
+<span style="display:block;font-family:${SANS};font-size:13px;line-height:17px;color:${C.ink2};">${f.label}</span>
+</a></td>`,
+  ).join("");
+  return `${paraHtml(C, [FOOD_LEAD], "margin-bottom:14px;")}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 26px;"><tr>${cells}</tr></table>`;
+}
+
 function weekHtml(C: Palette, items: { when: string; what: string }[]): string {
   const rows = items
     .map(
@@ -462,6 +513,7 @@ export function renderEmail(i: EmailInput): RenderedEmail {
   const button = BUTTON[i.cta];
   const greeting = `Hi ${i.firstName}!`;
   const a = i.assets;
+  const foodRow = i.kind === "day0" && i.cta === "food";
   const moodRow = i.kind === "day1" && (i.cta === "side_effect" || i.cta === "food");
 
   const html = `<!doctype html>
@@ -507,6 +559,8 @@ ${paraHtml(C, [greeting])}
 ${b.intro.map((p) => paraHtml(C, p)).join("\n")}
 ${moodRow ? moodRowHtml(C, i.ctaUrl, a.moods) : ""}
 ${paraHtml(C, b.askPara)}
+${foodRow ? foodRowHtml(C, i.ctaUrl, a.foods) : ""}
+${b.proof ? paraHtml(C, b.proof) : ""}
 ${stepsHtml(C, STEPS_LEAD[i.cta], steps(i.cta))}
 ${buttonHtml(C, button, i.ctaUrl)}
 ${proofHtml(C, i.kind, a.stars)}
@@ -517,7 +571,7 @@ ${b.closing.map((p) => paraHtml(C, p)).join("\n")}
 ${b.signoff ? paraHtml(C, [b.signoff]) : ""}
 <p style="margin:6px 0 2px;font-family:${SANS};font-size:16px;line-height:22px;font-weight:700;color:${C.ink};">Dan</p>
 <p style="margin:0 0 22px;font-family:${SANS};font-size:15px;line-height:20px;color:${C.ink2};">Co-founder, DreamMe</p>
-<p style="margin:0 0 24px;font-family:${SANS};font-size:15px;line-height:22px;color:${C.ink};">P.S. Here's that link again: <a href="${esc(i.ctaUrl)}" style="color:${C.ink};font-weight:700;text-decoration:underline;text-underline-offset:3px;">${esc(button)}</a></p>
+<p style="margin:0 0 24px;font-family:${SANS};font-size:15px;line-height:22px;color:${C.ink};">${esc(psFor(i))} <a href="${esc(i.ctaUrl)}" style="color:${C.ink};font-weight:700;text-decoration:underline;text-underline-offset:3px;">${esc(button)}</a></p>
 </td></tr>
 
 <tr><td align="center" style="padding:24px 12px 0;">
@@ -530,7 +584,9 @@ ${b.signoff ? paraHtml(C, [b.signoff]) : ""}
 
   const lines: string[] = [hero.title, hero.sub, "", greeting, "", ...b.intro.flatMap((p) => [paraText(p), ""])];
   if (moodRow) lines.push("Tap how you feel today:", ...MOODS.map((m) => `- ${MOOD_LABEL[m]}: ${moodUrl(i.ctaUrl, m)}`), "");
-  lines.push(paraText(b.askPara), "", STEPS_LEAD[i.cta], ...steps(i.cta).map((s, n) => `${n + 1}. ${s}`), "", `${button}: ${i.ctaUrl}`, "", RATING_LINE, `“${QUOTE[i.kind].text}”`, `${QUOTE[i.kind].who}`, "");
+  lines.push(paraText(b.askPara), "");
+  if (foodRow) lines.push(FOOD_LEAD, ...FOODS.map((f) => `- ${f.label}: ${f.grams}g`), "");
+  lines.push(...(b.proof ? [paraText(b.proof), ""] : []), STEPS_LEAD[i.cta], ...steps(i.cta).map((s, n) => `${n + 1}. ${s}`), "", `${button}: ${i.ctaUrl}`, "", RATING_LINE, `“${QUOTE[i.kind].text}”`, `${QUOTE[i.kind].who}`, "");
   if (b.note) lines.push(`${b.note.title}. ${b.note.body}`, "");
   for (const p of b.after) lines.push(paraText(p), "");
   if (b.week) {
@@ -540,7 +596,7 @@ ${b.signoff ? paraHtml(C, [b.signoff]) : ""}
   }
   for (const p of b.closing) lines.push(paraText(p), "");
   if (b.signoff) lines.push(b.signoff, "");
-  lines.push("Dan", "Co-founder, DreamMe", "", `P.S. Here's that link again: ${i.ctaUrl}`, "", "--", `You're getting this because you started a DreamMe free trial. Unsubscribe: ${i.unsubscribeUrl}`);
+  lines.push("Dan", "Co-founder, DreamMe", "", `${psFor(i)} ${i.ctaUrl}`, "", "--", `You're getting this because you started a DreamMe free trial. Unsubscribe: ${i.unsubscribeUrl}`);
 
   return { subject, preview, html, text: lines.join("\n") };
 }

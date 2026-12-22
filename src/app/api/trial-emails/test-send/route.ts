@@ -43,7 +43,7 @@ export async function POST(req: Request) {
     { filename: "stars.png", path: path.join(dir, `stars-${theme}.png`), cid: "stars" },
     ...(kind === "day1"
       ? (["great", "okay", "rough", "tired"] as const).map((m) => ({ filename: `${m}.png`, path: path.join(dir, `mood-${m}-${theme}.png`), cid: `mood-${m}` }))
-      : []),
+      : (["eggs", "yogurt", "salmon", "chicken"] as const).map((f) => ({ filename: `${f}.png`, path: path.join(dir, `food-${f}-${theme}.png`), cid: `food-${f}` }))),
   ];
   const sent: string[] = [];
   for (const i of pick) {
@@ -69,6 +69,7 @@ export async function POST(req: Request) {
             icon: "cid:app-icon",
             stars: "cid:stars",
             moods: { great: "cid:mood-great", okay: "cid:mood-okay", rough: "cid:mood-rough", tired: "cid:mood-tired" },
+            foods: { eggs: "cid:food-eggs", yogurt: "cid:food-yogurt", salmon: "cid:food-salmon", chicken: "cid:food-chicken" },
           }
         : undefined,
     );
