@@ -12,7 +12,7 @@ const weekday = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString("en-
 const time = (iso: string) => new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
 
 function status(a: AccountReady): { text: string; bg: string; fg: string } {
-  if (a.state === "late") return { text: `${plural(a.late, "post")} stuck since ${day(a.late_since as string)}`, bg: "var(--attention-soft)", fg: "var(--attention-text)" };
+  if (a.state === "late") return { text: a.late ? `${plural(a.late, "post")} stuck since ${day(a.late_since as string)}` : `${a.unconfirmed} waiting for HumanPost to confirm`, bg: "var(--attention-soft)", fg: "var(--attention-text)" };
   if (a.state === "empty") return { text: a.through ? "Nothing after today" : "Nothing queued", bg: "var(--danger-soft)", fg: "var(--danger-text)" };
   if (a.state === "gap") return { text: a.through ? "Nothing tomorrow" : "Nothing today", bg: "var(--attention-soft)", fg: "var(--attention-text)" };
   return { text: `Ready through ${weekday(a.through as string)}`, bg: "var(--success-soft)", fg: "var(--success-text)" };
@@ -61,7 +61,7 @@ export function OrganicReadiness({ accounts, isPhone, titleStyle }: { accounts: 
             </div>
             <div role="img" aria-label={a.days.map(said).join(", ")} style={strip}>{a.days.map((d) => <DayCell key={d.day} d={d} />)}</div>
             <div>
-              <Badge {...status(a)} />
+              <Badge {...status(a)} wrap />
               <div style={{ ...small, marginTop: 4 }}>
                 {[a.drafts ? plural(a.drafts, "draft") : "No drafts", a.last_posted && `last post ${day(a.last_posted)}`].filter(Boolean).join(" · ")}
               </div>
