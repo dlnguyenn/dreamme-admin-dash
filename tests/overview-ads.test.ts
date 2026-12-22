@@ -74,9 +74,9 @@ describe("payers", () => {
 
   it("divides spend and revenue on those days only, and counts direct buyers", () => {
     const w = buildWindow(
-      [ad({ ad_id: "a" }), ad({ ad_id: "a", date: "2026-12-01", spend: 600 }), ad({ ad_id: "new" }), ad({ ad_id: "off", date: "2026-12-01", spend: 100 })],
+      [ad({ ad_id: "a" }), ad({ ad_id: "a", date: "2026-12-01", spend: 600 }), ad({ ad_id: "new" }), ad({ ad_id: "off", date: "2026-12-01", spend: 120 })],
       [
-        paid("a", "2026-12-01", { paid_conversions: 9, subscribes: 1, revenue: "300" }),
+        paid("a", "2026-12-01", { paid_conversions: 19, subscribes: 1, revenue: "600" }),
         paid("a", "2026-12-10", { paid_conversions: 50, revenue: 999 }),
         paid("off", "2026-12-01", { paid_conversions: 4, revenue: 40 }),
       ],
@@ -85,11 +85,11 @@ describe("payers", () => {
     );
     const c = w.campaigns[0];
     const by = (id: string) => c.ads.find((x) => x.id === id);
-    expect(by("a")!.pay).toMatchObject({ spend: 600, payers: 10, costPerPayer: 60, revenuePerPayer: 30, thin: false });
+    expect(by("a")!.pay).toMatchObject({ spend: 600, payers: 20, costPerPayer: 30, revenuePerPayer: 30, thin: false });
     expect(by("a")!.spend).toBe(200);
     expect(by("new")!.pay).toBeNull();
     expect(by("off")).toBeUndefined();
-    expect(c.pay).toMatchObject({ spend: 700, payers: 14, costPerPayer: 50 });
+    expect(c.pay).toMatchObject({ spend: 720, payers: 24, costPerPayer: 30 });
   });
 
   it("ignores subscribes from before they meant a direct purchase, and never divides by zero", () => {

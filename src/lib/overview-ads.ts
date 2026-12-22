@@ -41,8 +41,8 @@ export const UNTIL_LAG_DAYS = 3;
 export const PAYER_FLOOR = "2026-10-30";
 /** Before this day `subscribes` also fired on trial starts, so it can't be read as a direct purchase. */
 export const DIRECT_BUY_FROM = "2026-11-23";
-/** Under this many payers, cost and revenue per payer are mostly luck. */
-export const MIN_PAYERS = 10;
+/** Under this many payers, cost and revenue per payer are mostly luck (vault rule: about 20 per ad). */
+export const MIN_PAYERS = 20;
 
 export interface AdDayRow {
   date: string;
@@ -72,7 +72,7 @@ export interface SingularAdRow {
   paid_conversions?: number | null;
   /** Purchases with no trial first, from DIRECT_BUY_FROM on. */
   subscribes?: number | null;
-  /** Gross revenue in the 14 days after the install. */
+  /** Revenue in the 14 days after the install: refunds taken off, store fee not. */
   revenue?: number | string | null;
 }
 
