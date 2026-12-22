@@ -12,6 +12,7 @@ import { Button } from "./ui";
 import { ErrorBanner, InfoWell, InitialsAvatar, Segmented, hueFromName } from "./porcelain";
 import { linkStyle, SOURCE_LABEL } from "./creator-parts";
 import { CreatorScores, type Scores } from "./CreatorMark";
+import { byBestGrade } from "@/lib/creator-ai-grades";
 import type { RawsState } from "@/lib/creator-raws";
 import { useElementWidth } from "@/lib/useElementWidth";
 import {
@@ -262,6 +263,7 @@ function SubmissionRow({ s, now, stacked, acts }: { s: Submission; now: number; 
 }
 
 type TeamFilter = "all" | "paid" | "ugc";
+type Order = "oldest" | "grade";
 
 function Group({ title, hint, rows, now, stacked, acts }: { title: string; hint?: string; rows: Submission[]; now: number; stacked: boolean; acts: Acts }) {
   if (!rows.length) return null;
@@ -280,6 +282,7 @@ export function CreatorReview({ submissions, error, now, onDecide, onTable, scor
   const acts: Acts = { onDecide, onTable, scores, rawsOf };
   const [ref, width] = useElementWidth<HTMLDivElement>();
   const [team, setTeam] = React.useState<TeamFilter>("all");
+  const [order, setOrder] = React.useState<Order>("oldest");
   // Three columns need about 760px of page; the sidebar takes part of the window, so measure the page itself.
   const stacked = width > 0 && width < 760;
   if (!submissions) {
@@ -291,20 +294,22 @@ export function CreatorReview({ submissions, error, now, onDecide, onTable, scor
     value: v,
     label: <>{text} <span style={{ color: "var(--ink-3)", fontWeight: 500, fontVariantNumeric: "tabular-nums" }}>{all.filter((s) => v === "all" || teamOf(s) === v).length}</span></>,
   });
+  const toReview = order === "grade" ? byBestGrade(q.to_review, scores.marks.grades) : q.to_review;
   const who = team === "all" ? "" : team === "paid" ? " from the paid ads team" : " from the UGC team";
   const loaded = submissions.reduce((m, s) => (s.loaded_at > m ? s.loaded_at : m), "");
   return (
     <div ref={ref} style={{ display: "grid", gap: 28 }}>
       {error && <ErrorBanner>{error}</ErrorBanner>}
-      <div style={{ marginBottom: -12 }}>
+      <div style={{ marginBottom: -12, display: "flex", gap: 12, flexWrap: "wrap", alignItems: "center" }}>
         <Segmented size="sm" value={team} onChange={(v) => setTeam(v as TeamFilter)} options={[count("all", "All"), count("paid", "Paid ads"), count("ugc", "UGC")]} />
+        <Segmented size="sm" value={order} onChange={(v) => setOrder(v as Order)} options={[{ value: "oldest", label: "Oldest first" }, { value: "grade", label: "Best grade first" }]} />
       </div>
       {q.to_review.length === 0 ? (
         <InfoWell>
           {q.tabled.length ? `Nothing else${who} waiting on you: ${q.tabled.length} tabled below.` : `Nothing${who} waiting on you.`} New videos from Sideshift, Trybe and Kora show up here within the hour{loaded ? ` (last one ${shortDate(loaded)} at ${new Date(loaded).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })})` : ""}.
         </InfoWell>
       ) : (
-        <Group title="To review" hint="Oldest first. Your choice is sent to the creator within about an hour." rows={q.to_review} now={now} stacked={stacked} acts={acts} />
+        <Group title="To review" hint={`${order === "grade" ? "Best AI grade first, ungraded last" : "Oldest first"}. Your choice is sent to the creator within about an hour.`} rows={toReview} now={now} stacked={stacked} acts={acts} />
       )}
       <Group title="Tabled" hint={`Each one comes back to To review ${TABLE_HOURS} hours after you tabled it. You can still decide it here.`} rows={q.tabled} now={now} stacked={stacked} acts={acts} />
       <Group title="Not sent yet" hint="Decided here, not on the platform yet. Ask Claude to send your reviews; it shows you each one first. Undo works until then." rows={q.to_send} now={now} stacked={stacked} acts={acts} />

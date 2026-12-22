@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { creatorGrade, gradeOf, partsLine, type AiGrade } from "@/lib/creator-ai-grades";
+import { byBestGrade, creatorGrade, gradeOf, partsLine, type AiGrade } from "@/lib/creator-ai-grades";
 import { raterFor } from "@/lib/creator-ratings";
 
 const g = (over: Partial<AiGrade>): AiGrade => ({ source: "trybe", submission_id: "a", version: 1, member_id: "m1", score: 8, why: "w", fixes: [], parts: {}, graded_at: "2026-01-01T00:00:00Z", ...over });
@@ -18,6 +18,19 @@ describe("gradeOf", () => {
   it("says why a video can't be graded", () => {
     expect(gradeOf({ ...video, video_url: null }, [])).toHaveProperty("none", expect.stringContaining("no copy"));
     expect(gradeOf({ ...video, trimmed: true }, [])).toHaveProperty("none", expect.stringContaining("cut short"));
+  });
+});
+
+describe("byBestGrade", () => {
+  it("puts the best graded first, ungraded last, and keeps the given order for ties", () => {
+    const row = (id: string) => ({ ...video, submission_id: id });
+    const rows = [row("old"), row("low"), row("top"), row("tie"), row("none")];
+    const grades = [g({ submission_id: "old", score: 6 }), g({ submission_id: "low", score: 3 }), g({ submission_id: "top", score: 9 }), g({ submission_id: "tie", score: 6 })];
+    expect(byBestGrade(rows, grades).map((r) => r.submission_id)).toEqual(["top", "old", "tie", "low", "none"]);
+  });
+  it("ignores an older version's grade", () => {
+    const rows = [{ ...video, submission_id: "a" }, { ...video, submission_id: "b", version: 2 }];
+    expect(byBestGrade(rows, [g({ submission_id: "a", score: 4 }), g({ submission_id: "b", score: 9, version: 1 })]).map((r) => r.submission_id)).toEqual(["a", "b"]);
   });
 });
 
