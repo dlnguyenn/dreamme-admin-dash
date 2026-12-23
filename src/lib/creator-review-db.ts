@@ -82,4 +82,15 @@ export async function setNeedsEdit(source: string, submissionId: string, on: boo
   return out[0];
 }
 
+/** Dan's private edit note on one video. Like the mark, it touches no decision and sends nothing. */
+export async function setEditNote(source: string, submissionId: string, note: string | null): Promise<Submission> {
+  const out = (await sb(`creator_submissions?${key(source, submissionId)}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", Prefer: "return=representation" },
+    body: JSON.stringify({ edit_note: note }),
+  })) as Submission[];
+  if (!out?.length) throw new Error("No such video");
+  return out[0];
+}
+
 export class DecisionRefused extends Error {}
