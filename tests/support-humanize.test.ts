@@ -220,6 +220,7 @@ describe("review ask on positive feedback", () => {
 
   it("adds the ask and the right link above the sign-off", async () => {
     for (const d of await run({}, { platform: "ios" })) {
+      expect(d).toContain("A quick review helps people just starting a GLP-1 find us");
       expect(d).toContain("One or two quick sentences is totally ok");
       expect(d).toContain(`\n\n${REVIEW_LINKS.ios}\n\nDan, co-founder of DreamMe`);
       expect(d).not.toContain(REVIEW_LINKS.android);
@@ -237,8 +238,11 @@ describe("review ask on positive feedback", () => {
       await run({ classification: "cancel_trial" }),
       await run({}, outbound(addReviewAsk(reply, "android"))),
       await run({}, outbound("Would you mind leaving us a note? If so, please write a quick review!")),
+      // Both wordings of the ask still count once the link is gone from the stored text.
+      await run({}, outbound("Could I ask a small favor? A quick review helps people just starting a GLP-1 find us")),
+      await run({}, outbound("If you have a minute, would you leave us a review?")),
     ];
-    for (const d of without.flat()) expect(d).not.toContain("would you leave us a review");
+    for (const d of without.flat()) expect(d).not.toContain("A quick review helps");
   });
 
   it("knows the store from the form first, then the subscription", () => {

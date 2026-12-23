@@ -391,6 +391,7 @@ If they are answering the question, thank them briefly and specifically: no pitc
 /**
  * The review ask (Dan, 2026-12-12): someone who sends positive feedback is asked
  * for a store review, with the link, and told one or two quick sentences is fine.
+ * The ask says why we ask (Dan, 2026-12-23).
  * The model only decides ("ask_review"); code writes the line, so the links are
  * always right and the humanizer can't touch them. The same rule is in the Discord
  * support agent's brief (agent-departments/departments/support.md); change both.
@@ -419,7 +420,7 @@ export function addReviewAsk(text: string, platform: "ios" | "android" | null): 
   const links = platform
     ? REVIEW_LINKS[platform]
     : `iPhone: ${REVIEW_LINKS.ios}\n\nAndroid: ${REVIEW_LINKS.android}`;
-  const ask = `If you have a minute, would you leave us a review? It helps other GLP-1 users like yourself find the app! One or two quick sentences is totally ok, like how your journey is going :)\n\n${links}`;
+  const ask = `Could I ask a small favor? A quick review helps people just starting a GLP-1 find us, and they'll trust you way more than me! One or two quick sentences is totally ok:\n\n${links}`;
   const idx = text.toLowerCase().lastIndexOf(SIGNOFF.toLowerCase());
   if (idx === -1) return `${text.trimEnd()}\n\n${ask}`;
   return `${text.slice(0, idx).trimEnd()}\n\n${ask}\n\n${text.slice(idx)}`;
@@ -427,7 +428,7 @@ export function addReviewAsk(text: string, platform: "ios" | "android" | null): 
 
 /** A reply from Dan in this thread already asked. Pure, unit-tested. */
 export function alreadyAskedForReview(bodies: string[]): boolean {
-  return bodies.some((b) => b.includes("action=write-review") || b.includes(REVIEW_LINKS.android) || /\b(leave|write|drop)\b[^.!?\n]{0,30}\breview\b/i.test(b));
+  return bodies.some((b) => b.includes("action=write-review") || b.includes(REVIEW_LINKS.android) || /\b(leave|write|drop)\b[^.!?\n]{0,30}\breview\b|\bquick review helps\b/i.test(b));
 }
 
 /**
