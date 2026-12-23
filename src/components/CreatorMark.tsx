@@ -9,7 +9,7 @@
 import * as React from "react";
 import { BLOCKER_LABEL, adPotential, creatorGrade, creatorOnCamera, gradeOf, partsLine, type AiGrade } from "@/lib/creator-ai-grades";
 import { MARK_NOTE_MAX, RATINGS, type CreatorMark, type Rater } from "@/lib/creator-ratings";
-import { needsEdit, type Submission } from "@/lib/creator-review";
+import { NOTE_MAX, needsEdit, type Submission } from "@/lib/creator-review";
 
 export type SaveMark = (source: string, memberId: string, patch: { rating?: number | null; note?: string | null }) => void;
 
@@ -82,6 +82,29 @@ export function PrivateNote({ name, note, onNote, placeholder, label }: { name: 
   );
 }
 
+/** What Dan wants changed in this one video. Saved when he clicks away. */
+function EditNote({ name, note, onNote }: { name: string; note: string | null; onNote: (n: string | null) => Promise<unknown> }) {
+  const [text, setText] = React.useState(note ?? "");
+  React.useEffect(() => setText(note ?? ""), [note]);
+  const id = React.useId();
+  return (
+    <div style={{ display: "grid", gap: 4 }}>
+      <label htmlFor={id} style={noteLabel}>Edits for this video</label>
+      <textarea
+        id={id}
+        value={text}
+        maxLength={NOTE_MAX}
+        rows={3}
+        placeholder="What to change in this video"
+        onChange={(e) => setText(e.target.value)}
+        onBlur={() => text.trim() !== (note ?? "") && onNote(text.trim() || null)}
+        aria-label={`Edits for this video from ${name}`}
+        style={{ width: "100%", boxSizing: "border-box", resize: "vertical", font: "400 13px/1.5 var(--font-ui)", color: "var(--ink)", background: "var(--surface)", border: "1px solid var(--line)", borderRadius: 10, padding: "7px 10px" }}
+      />
+    </div>
+  );
+}
+
 export interface Marks {
   dan: Map<string, CreatorMark>;
   manager: Map<string, CreatorMark>;
@@ -91,7 +114,7 @@ export interface Marks {
   managerName: string;
 }
 export type MarkFor = (rater: Rater, source: string, memberId: string) => CreatorMark | undefined;
-export interface Scores { marks: Marks; markFor: MarkFor; onMark: SaveMark; onNeedsEdit: (s: Submission, on: boolean) => Promise<unknown> }
+export interface Scores { marks: Marks; markFor: MarkFor; onMark: SaveMark; onNeedsEdit: (s: Submission, on: boolean) => Promise<unknown>; onEditNote: (s: Submission, note: string | null) => Promise<unknown> }
 
 /** "9/10" that can't be changed, the same size as the select. */
 function Score({ value, strong, title }: { value: string; strong?: boolean; title?: string }) {
@@ -114,6 +137,7 @@ function ScoreRow({ who, score, first, children }: { who: string; score: React.R
   );
 }
 
+const noteLabel = { font: "500 12px var(--font-ui)", color: "var(--ink-3)" };
 const quiet = { font: "400 12.5px/1.5 var(--font-ui)", color: "var(--ink-3)", fontVariantNumeric: "tabular-nums" as const };
 const bodyText = { font: "400 13px/1.5 var(--font-ui)", color: "var(--ink-2)", overflowWrap: "anywhere" as const };
 const times = (n: number) => `${n} graded video${n === 1 ? "" : "s"}`;
@@ -169,7 +193,8 @@ function AiRow({ source, memberId, video, grades }: { source: string; memberId: 
 }
 
 export function CreatorScores({ name, source, memberId, video, oldNote, scores }: { name: string; source: string; memberId: string; video?: Submission; oldNote?: string | null; scores: Scores }) {
-  const { marks, markFor, onMark, onNeedsEdit } = scores;
+  const { marks, markFor, onMark, onNeedsEdit, onEditNote } = scores;
+  const first = name.trim().split(/\s+/)[0] || name;
   const person = (rater: Rater, who: string) => {
     const mark = markFor(rater, source, memberId);
     const note = mark ? mark.note : rater === "dan" ? oldNote ?? null : null;
@@ -187,7 +212,10 @@ export function CreatorScores({ name, source, memberId, video, oldNote, scores }
         who={mine ? `${who} (you)` : who}
         score={edit ? <span style={{ display: "flex", alignItems: "center", gap: 8, flex: "none" }}>{edit}{rating}</span> : rating}
       >
-        {mine ? <PrivateNote name={name} note={note} onNote={(n) => onMark(source, memberId, { note: n })} placeholder="Add a note" /> : <div style={note ? bodyText : quiet}>{note ?? "No notes yet."}</div>}
+        {video && rater === "dan" && (mine
+          ? <EditNote name={name} note={video.edit_note ?? null} onNote={(n) => onEditNote(video, n)} />
+          : video.edit_note && <div style={bodyText}><span style={noteLabel}>Edits for this video: </span>{video.edit_note}</div>)}
+        {mine ? <PrivateNote name={name} note={note} onNote={(n) => onMark(source, memberId, { note: n })} label={video ? `About ${first} (shows on all their videos)` : undefined} placeholder="Add a note" /> : <div style={note ? bodyText : quiet}>{note ?? "No notes yet."}</div>}
       </ScoreRow>
     );
   };

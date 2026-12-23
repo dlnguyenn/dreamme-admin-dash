@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { checkDecision, checkTable, isTabled, isToReview, needsEdit, noCopyText, reviewQueue, reviewState, SOURCE_DECISIONS, teamOf, versionLabel, withDecisions, type Submission } from "@/lib/creator-review";
+import { checkDecision, checkTable, isTabled, isToReview, needsEdit, noCopyText, parseEditNote, reviewQueue, reviewState, SOURCE_DECISIONS, teamOf, versionLabel, withDecisions, type Submission } from "@/lib/creator-review";
 import { resolveTabLink } from "@/lib/creator-tabs";
 import { teamGroup, type TeamMember } from "@/lib/creator-team";
 
@@ -142,6 +142,21 @@ describe("needs edit", () => {
     const route = readFileSync("src/app/api/creator-submissions/route.ts", "utf8");
     expect(route.indexOf('"needs_edit" in b')).toBeLessThan(route.indexOf("await decide("));
     expect(route).toContain('raterFor(requestAccount(req)?.role) !== "dan"');
+  });
+});
+
+describe("edit note for one video", () => {
+  it("trims, clears on empty, and refuses the wrong type or length", () => {
+    expect(parseEditNote("  shorter  ")).toEqual({ note: "shorter" });
+    expect(parseEditNote("   ")).toEqual({ note: null });
+    expect(parseEditNote(null)).toEqual({ note: null });
+    expect(parseEditNote(5)).toHaveProperty("error");
+    expect(parseEditNote("x".repeat(2001))).toHaveProperty("error");
+  });
+  it("is handled before the decision, so a note can never read as Undo", () => {
+    const route = readFileSync("src/app/api/creator-submissions/route.ts", "utf8");
+    expect(route.indexOf('"edit_note" in b')).toBeGreaterThan(0);
+    expect(route.indexOf('"edit_note" in b')).toBeLessThan(route.indexOf("await decide("));
   });
 });
 

@@ -140,7 +140,9 @@ export function CreatorsTab({ initialView, onReviewCount }: { initialView?: Crea
   const toReview = subs ? reviewQueue(subs, now).to_review.length : null;
   React.useEffect(() => { if (toReview != null) onReviewCount?.(toReview); }, [toReview, onReviewCount]);
 
-  const save = async (s: Submission, body: Record<string, unknown>): Promise<string | null> => {
+  // `only`: take just these fields from the reply. Clicking Needs edit right after typing sends two saves at once,
+  // and the slower reply must not undo the other on screen.
+  const save = async (s: Submission, body: Record<string, unknown>, only?: (keyof Submission)[]): Promise<string | null> => {
     const same = (x: Submission) => x.source === s.source && x.submission_id === s.submission_id;
     try {
       const res = await fetch("/api/creator-submissions", {
@@ -150,7 +152,9 @@ export function CreatorsTab({ initialView, onReviewCount }: { initialView?: Crea
       });
       const j = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string; submission?: Submission };
       if (!j.ok || !j.submission) return j.error ?? `Couldn't save (HTTP ${res.status}). Try again.`;
-      setSubs((all) => all && all.map((x) => (same(x) ? j.submission! : x)));
+      const got = j.submission;
+      const next = (x: Submission) => (only ? { ...x, ...Object.fromEntries(only.map((k) => [k, got[k]])) } : got);
+      setSubs((all) => all && all.map((x) => (same(x) ? next(x) : x)));
       return null;
     } catch (e) {
       console.error("creator-submissions save failed", e);
@@ -181,11 +185,14 @@ export function CreatorsTab({ initialView, onReviewCount }: { initialView?: Crea
     }
   };
 
-  const markEdit = async (s: Submission, on: boolean) => {
-    const err = await save(s, { needs_edit: on });
+  const saveEdit = async (s: Submission, body: Record<string, unknown>, only: (keyof Submission)[]) => {
+    const err = await save(s, body, only);
     if (err && !err.startsWith("Couldn't reach")) toast(err); // save() already said it couldn't reach the dashboard
   };
-  const scores = { marks, markFor, onMark: saveMark, onNeedsEdit: markEdit };
+  const scores = { marks, markFor, onMark: saveMark, 
+    onNeedsEdit: (s: Submission, on: boolean) => saveEdit(s, { needs_edit: on }, ["needs_edit_at", "needs_edit_version"]),
+    onEditNote: (s: Submission, note: string | null) => saveEdit(s, { edit_note: note }, ["edit_note"]),
+  };
   const byId = new Map((cards ?? []).map((c) => [c.id, c]));
   // Decisions made here move videos out of "to review" on the Team list too, before the next refresh.
   const members = team ? withDecisions(team.members, subs ?? []) : null;

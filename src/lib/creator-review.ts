@@ -47,6 +47,8 @@ export interface Submission {
   /** When Dan marked it "Needs edit", and which version he meant. Private. Missing before migration 0180. */
   needs_edit_at?: string | null;
   needs_edit_version?: number | null;
+  /** What Dan wants changed in this video. Private; his note on the creator is in creator_ratings. Missing before migration 0181. */
+  edit_note?: string | null;
   loaded_at: string;
 }
 
@@ -87,6 +89,14 @@ export function checkDecision(s: Pick<Submission, "source" | "status" | "sent_at
 export function needsEdit(s: Pick<Submission, "needs_edit_at" | "needs_edit_version" | "version">): boolean {
   if (!s.needs_edit_at) return false;
   return s.needs_edit_version == null || s.version == null || s.needs_edit_version === s.version;
+}
+
+/** Dan's edit note as stored (null clears it), or why it can't be. */
+export function parseEditNote(v: unknown): { note: string | null } | { error: string } {
+  if (v !== null && typeof v !== "string") return { error: "edit_note must be text or null" };
+  const note = (v ?? "").trim();
+  if (note.length > NOTE_MAX) return { error: `Keep the note under ${NOTE_MAX} characters.` };
+  return { note: note || null };
 }
 
 export const TABLE_HOURS = 24;
