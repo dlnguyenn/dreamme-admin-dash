@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
-import { checkCreatorAuth } from "@/lib/auth-ingest";
+import { checkCreatorAuth, requestAccount } from "@/lib/auth-ingest";
 import { creativePipelineDbConfigured } from "@/lib/creative-pipeline";
-import { DecisionRefused, countToReview, decide, listSubmissions, table } from "@/lib/creator-review-db";
+import { DecisionRefused, countToReview, decide, listSubmissions, setNeedsEdit, table } from "@/lib/creator-review-db";
 import { type Decision } from "@/lib/creator-review";
+import { raterFor } from "@/lib/creator-ratings";
 import { TEAM_SOURCES } from "@/lib/creator-team";
 
 export const runtime = "nodejs";
@@ -27,6 +28,7 @@ export async function GET(req: Request) {
 /**
  * Dan's decision on one video, stored only. decision null takes it back while it is unsent.
  * With `tabled` (true or false) instead, tables the video for 24 hours or brings it back; the decision is untouched.
+ * With `needs_edit` (true or false) instead, sets or clears Dan's private mark; the campaign manager can see it, not change it.
  */
 export async function PATCH(req: Request) {
   if (!checkCreatorAuth(req)) return NextResponse.json({ ok: false, error: "unauthorized" }, { status: 401 });
@@ -34,7 +36,7 @@ export async function PATCH(req: Request) {
     return NextResponse.json({ ok: false, error: "Supabase service role not configured" }, { status: 500 });
   }
   try {
-    const b = (await req.json()) as { source?: string; submission_id?: string; decision?: string | null; note?: string | null; tabled?: unknown };
+    const b = (await req.json()) as { source?: string; submission_id?: string; decision?: string | null; note?: string | null; tabled?: unknown; needs_edit?: unknown };
     if (!b.source || !(TEAM_SOURCES as readonly string[]).includes(b.source) || !b.submission_id) {
       return NextResponse.json({ ok: false, error: "source and submission_id required" }, { status: 400 });
     }
@@ -42,6 +44,11 @@ export async function PATCH(req: Request) {
     if ("tabled" in b) {
       if (typeof b.tabled !== "boolean") return NextResponse.json({ ok: false, error: "tabled must be true or false" }, { status: 400 });
       return NextResponse.json({ ok: true, submission: await table(b.source, b.submission_id, b.tabled) });
+    }
+    if ("needs_edit" in b) {
+      if (typeof b.needs_edit !== "boolean") return NextResponse.json({ ok: false, error: "needs_edit must be true or false" }, { status: 400 });
+      if (raterFor(requestAccount(req)?.role) !== "dan") return NextResponse.json({ ok: false, error: "Only Dan can change this mark." }, { status: 403 });
+      return NextResponse.json({ ok: true, submission: await setNeedsEdit(b.source, b.submission_id, b.needs_edit) });
     }
     if (b.decision != null && b.decision !== "approve" && b.decision !== "revise" && b.decision !== "reject") {
       return NextResponse.json({ ok: false, error: "decision must be approve, revise, reject or null" }, { status: 400 });

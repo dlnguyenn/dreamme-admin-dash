@@ -181,7 +181,11 @@ export function CreatorsTab({ initialView, onReviewCount }: { initialView?: Crea
     }
   };
 
-  const scores = { marks, markFor, onMark: saveMark };
+  const markEdit = async (s: Submission, on: boolean) => {
+    const err = await save(s, { needs_edit: on });
+    if (err && !err.startsWith("Couldn't reach")) toast(err); // save() already said it couldn't reach the dashboard
+  };
+  const scores = { marks, markFor, onMark: saveMark, onNeedsEdit: markEdit };
   const byId = new Map((cards ?? []).map((c) => [c.id, c]));
   // Decisions made here move videos out of "to review" on the Team list too, before the next refresh.
   const members = team ? withDecisions(team.members, subs ?? []) : null;

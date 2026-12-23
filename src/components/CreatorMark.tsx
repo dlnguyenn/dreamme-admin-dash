@@ -9,7 +9,7 @@
 import * as React from "react";
 import { BLOCKER_LABEL, adPotential, creatorGrade, creatorOnCamera, gradeOf, partsLine, type AiGrade } from "@/lib/creator-ai-grades";
 import { MARK_NOTE_MAX, RATINGS, type CreatorMark, type Rater } from "@/lib/creator-ratings";
-import type { Submission } from "@/lib/creator-review";
+import { needsEdit, type Submission } from "@/lib/creator-review";
 
 export type SaveMark = (source: string, memberId: string, patch: { rating?: number | null; note?: string | null }) => void;
 
@@ -30,6 +30,28 @@ export function RatingSelect({ name, rating, onRate }: { name: string; rating: n
       <option value="">{rating ? "No rating" : "Rate"}</option>
       {RATINGS.map((n) => <option key={n} value={n}>{n}/10</option>)}
     </select>
+  );
+}
+
+/** Dan's private mark on this one video, beside his rating. Not "Request changes", which messages the creator. */
+function NeedsEditToggle({ name, on, onSet }: { name: string; on: boolean; onSet: (on: boolean) => Promise<unknown> }) {
+  const [busy, setBusy] = React.useState(false);
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      aria-label={`Needs edit, ${name}'s video`}
+      disabled={busy}
+      onClick={async () => { setBusy(true); await onSet(!on); setBusy(false); }}
+      title={on ? "Marked as needs edit. Click to take it off." : "Mark this video as needs edit. The creator isn't told."}
+      style={{
+        font: "650 13px var(--font-ui)", borderRadius: 10, padding: "4px 10px", cursor: busy ? "default" : "pointer", whiteSpace: "nowrap",
+        background: on ? "var(--warning-soft)" : "var(--surface)", color: on ? "var(--warning-text)" : "var(--ink-3)",
+        border: `1px solid ${on ? "var(--warning-text)" : "var(--line)"}`, opacity: busy ? 0.6 : 1,
+      }}
+    >
+      Needs edit
+    </button>
   );
 }
 
@@ -69,7 +91,7 @@ export interface Marks {
   managerName: string;
 }
 export type MarkFor = (rater: Rater, source: string, memberId: string) => CreatorMark | undefined;
-export interface Scores { marks: Marks; markFor: MarkFor; onMark: SaveMark }
+export interface Scores { marks: Marks; markFor: MarkFor; onMark: SaveMark; onNeedsEdit: (s: Submission, on: boolean) => Promise<unknown> }
 
 /** "9/10" that can't be changed, the same size as the select. */
 function Score({ value, strong, title }: { value: string; strong?: boolean; title?: string }) {
@@ -147,16 +169,23 @@ function AiRow({ source, memberId, video, grades }: { source: string; memberId: 
 }
 
 export function CreatorScores({ name, source, memberId, video, oldNote, scores }: { name: string; source: string; memberId: string; video?: Submission; oldNote?: string | null; scores: Scores }) {
-  const { marks, markFor, onMark } = scores;
+  const { marks, markFor, onMark, onNeedsEdit } = scores;
   const person = (rater: Rater, who: string) => {
     const mark = markFor(rater, source, memberId);
     const note = mark ? mark.note : rater === "dan" ? oldNote ?? null : null;
     const mine = marks.me === rater;
+    const rating = mine
+      ? <RatingSelect name={name} rating={mark?.rating ?? null} onRate={(r) => onMark(source, memberId, { rating: r })} />
+      : <Score value={mark?.rating ? `${mark.rating}/10` : "Not rated"} strong={!!mark?.rating} />;
+    // About this video, so only on review cards, and only in Dan's row.
+    const edit = !video || rater !== "dan" ? null
+      : mine ? <NeedsEditToggle name={name} on={needsEdit(video)} onSet={(on) => onNeedsEdit(video, on)} />
+      : needsEdit(video) ? <span style={chip("var(--warning-soft)", "var(--warning-text)")}>Needs edit</span> : null;
     return (
       <ScoreRow
         key={rater}
         who={mine ? `${who} (you)` : who}
-        score={mine ? <RatingSelect name={name} rating={mark?.rating ?? null} onRate={(r) => onMark(source, memberId, { rating: r })} /> : <Score value={mark?.rating ? `${mark.rating}/10` : "Not rated"} strong={!!mark?.rating} />}
+        score={edit ? <span style={{ display: "flex", alignItems: "center", gap: 8, flex: "none" }}>{edit}{rating}</span> : rating}
       >
         {mine ? <PrivateNote name={name} note={note} onNote={(n) => onMark(source, memberId, { note: n })} placeholder="Add a note" /> : <div style={note ? bodyText : quiet}>{note ?? "No notes yet."}</div>}
       </ScoreRow>

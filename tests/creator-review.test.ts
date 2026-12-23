@@ -1,5 +1,6 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { checkDecision, checkTable, isTabled, isToReview, noCopyText, reviewQueue, reviewState, SOURCE_DECISIONS, teamOf, versionLabel, withDecisions, type Submission } from "@/lib/creator-review";
+import { checkDecision, checkTable, isTabled, isToReview, needsEdit, noCopyText, reviewQueue, reviewState, SOURCE_DECISIONS, teamOf, versionLabel, withDecisions, type Submission } from "@/lib/creator-review";
 import { resolveTabLink } from "@/lib/creator-tabs";
 import { teamGroup, type TeamMember } from "@/lib/creator-team";
 
@@ -120,6 +121,27 @@ describe("noCopyText", () => {
   });
   it("sends decided videos to the platform", () => {
     expect(noCopyText({ source: "sideshift", status: "approved" }, "Sideshift")).toMatch(/^Watch this one on Sideshift\./);
+  });
+});
+
+describe("needs edit", () => {
+  const at = "2026-01-10T11:00:00Z";
+  it("stands until it is taken off, whatever the decision", () => {
+    expect(needsEdit(sub({}))).toBe(false);
+    expect(needsEdit(sub({ needs_edit_at: at }))).toBe(true);
+    expect(needsEdit(sub({ needs_edit_at: at, decision: "approve", sent_at: at }))).toBe(true);
+  });
+  it("drops off when the creator uploads a new version", () => {
+    expect(needsEdit(sub({ needs_edit_at: at, needs_edit_version: 1, version: 1 }))).toBe(true);
+    expect(needsEdit(sub({ needs_edit_at: at, needs_edit_version: 1, version: 2 }))).toBe(false);
+  });
+  it("leaves the video in the queue", () => {
+    expect(isToReview(sub({ needs_edit_at: at }), NOW)).toBe(true);
+  });
+  it("never reaches the decision code, and only Dan's account can change it", () => {
+    const route = readFileSync("src/app/api/creator-submissions/route.ts", "utf8");
+    expect(route.indexOf('"needs_edit" in b')).toBeLessThan(route.indexOf("await decide("));
+    expect(route).toContain('raterFor(requestAccount(req)?.role) !== "dan"');
   });
 });
 
