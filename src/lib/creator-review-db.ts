@@ -1,4 +1,4 @@
-/** creator_submissions (migration 0150). Server only. The page writes Dan's decision columns and nothing else. */
+/** creator_submissions (migration 0150). Server only. The page writes Dan's decision, table and needs-edit columns and nothing else. */
 import { checkDecision, checkTable, isToReview, TABLE_HOURS, type Decision, type Submission } from "./creator-review";
 
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
@@ -66,6 +66,19 @@ export async function table(source: string, submissionId: string, on: boolean): 
     body: JSON.stringify({ tabled_until }),
   })) as Submission[];
   if (!out?.length) throw new DecisionRefused("It was decided or reviewed on the platform a moment ago. Reload to see it.");
+  return out[0];
+}
+
+/** Mark a video "Needs edit" or take the mark off. Any video, decided or not: it touches no decision and sends nothing. */
+export async function setNeedsEdit(source: string, submissionId: string, on: boolean): Promise<Submission> {
+  const rows = (await sb(`creator_submissions?select=version&${key(source, submissionId)}`)) as Pick<Submission, "version">[];
+  if (!rows.length) throw new Error("No such video");
+  const out = (await sb(`creator_submissions?${key(source, submissionId)}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", Prefer: "return=representation" },
+    body: JSON.stringify({ needs_edit_at: on ? new Date().toISOString() : null, needs_edit_version: on ? rows[0].version : null }),
+  })) as Submission[];
+  if (!out?.length) throw new Error("No such video");
   return out[0];
 }
 

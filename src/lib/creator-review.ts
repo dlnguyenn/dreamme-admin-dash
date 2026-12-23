@@ -44,6 +44,9 @@ export interface Submission {
   send_error: string | null;
   /** Tabled by Dan until then: out of the queue, in the Tabled section. Missing before migration 0153. */
   tabled_until?: string | null;
+  /** When Dan marked it "Needs edit", and which version he meant. Private. Missing before migration 0180. */
+  needs_edit_at?: string | null;
+  needs_edit_version?: number | null;
   loaded_at: string;
 }
 
@@ -78,6 +81,12 @@ export function checkDecision(s: Pick<Submission, "source" | "status" | "sent_at
   if (decision === "revise" && !note?.trim()) return "Write what to change: the creator sees this note.";
   if ((note ?? "").length > NOTE_MAX) return `Keep the note under ${NOTE_MAX} characters.`;
   return null;
+}
+
+/** True while Dan's "Needs edit" mark stands. A mark on an older version says nothing about the new one. */
+export function needsEdit(s: Pick<Submission, "needs_edit_at" | "needs_edit_version" | "version">): boolean {
+  if (!s.needs_edit_at) return false;
+  return s.needs_edit_version == null || s.version == null || s.needs_edit_version === s.version;
 }
 
 export const TABLE_HOURS = 24;
