@@ -7,6 +7,7 @@
  *
  *   node scripts/knowledge-snapshot.mjs [vault path]        default: C:/Users/Dan/Documents/SUCCESS IN ALL WAYS
  *   node scripts/knowledge-snapshot.mjs --dry-run            list what would upload
+ * Runs on its own from the vault repo: .github/workflows/knowledge-snapshot.yml (push to wiki or feeds, and weekly).
  *
  * Reads NEXT_PUBLIC_SUPABASE_URL and DM_INTERNAL_SUPABASE_SERVICE_ROLE_KEY (or SUPABASE_SERVICE_ROLE_KEY)
  * from the environment or this checkout's .env.local. Node 18+, no packages.
@@ -14,6 +15,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -66,8 +68,9 @@ for (const rel of tracked) {
   const inline = buf.length <= INLINE_MAX && (/^wiki\/[^/]+\.md$/.test(rel) || /\/\d{4}\/[^/]+\.json$/.test(rel) || rel.endsWith("/index.json"));
   if (inline) files.push({ path: rel, size: buf.length, text: buf.toString("utf8") });
   else {
-    files.push({ path: rel, size: buf.length });
-    uploads.push({ rel, buf });
+    const sha = createHash("sha256").update(buf).digest("hex");
+    files.push({ path: rel, size: buf.length, sha });
+    uploads.push({ rel, buf, sha });
   }
 }
 const manifest = { generatedAt: new Date().toISOString(), commit, files };
@@ -106,8 +109,16 @@ async function put(rel, body, type) {
 const typeOf = (rel) => (rel.endsWith(".html") ? "text/plain; charset=utf-8" : rel.endsWith(".json") ? "application/json" : "text/markdown; charset=utf-8");
 
 await ensureBucket();
+// Skip files whose bytes match the last snapshot, so frequent runs (the vault's GitHub Action
+// fires on every wiki push) only send what changed.
+const prev = await fetch(`${URL_}/storage/v1/object/authenticated/${BUCKET}/manifest.json`, { headers })
+  .then((r) => (r.ok ? r.json() : null))
+  .catch(() => null);
+const prevSha = new Map((prev?.files ?? []).filter((f) => f.sha).map((f) => [f.path, f.sha]));
+const changed = uploads.filter((u) => prevSha.get(u.rel) !== u.sha);
+if (changed.length < uploads.length) console.log(`${uploads.length - changed.length} unchanged files skipped.`);
 let done = 0;
-const queue = [...uploads];
+const queue = [...changed];
 await Promise.all(
   Array.from({ length: 4 }, async () => {
     for (let u; (u = queue.shift()); ) {
