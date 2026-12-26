@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { checkDecision, checkTable, isTabled, isToReview, needsEdit, noCopyText, parseEditNote, reviewQueue, reviewState, SOURCE_DECISIONS, teamOf, versionLabel, withDecisions, type Submission } from "@/lib/creator-review";
+import { checkDecision, checkTable, editQueue, isTabled, isToReview, needsEdit, noCopyText, parseEditNote, reviewQueue, reviewState, SOURCE_DECISIONS, teamOf, versionLabel, withDecisions, type Submission } from "@/lib/creator-review";
 import { resolveTabLink } from "@/lib/creator-tabs";
 import { teamGroup, type TeamMember } from "@/lib/creator-team";
 
@@ -105,6 +105,7 @@ describe("resolveTabLink", () => {
   });
   it("keeps known views and drops unknown ones", () => {
     expect(resolveTabLink("creators", "review")).toEqual({ tab: "creators", view: "review" });
+    expect(resolveTabLink("creators", "edit")).toEqual({ tab: "creators", view: "edit" });
     expect(resolveTabLink("creators", "bogus")).toEqual({ tab: "creators", view: null });
     expect(resolveTabLink("creator-pipeline", "inbox")).toEqual({ tab: "creator-pipeline", view: "inbox" });
     expect(resolveTabLink("overview", "team")).toEqual({ tab: "overview", view: null });
@@ -135,8 +136,31 @@ describe("needs edit", () => {
     expect(needsEdit(sub({ needs_edit_at: at, needs_edit_version: 1, version: 1 }))).toBe(true);
     expect(needsEdit(sub({ needs_edit_at: at, needs_edit_version: 1, version: 2 }))).toBe(false);
   });
-  it("leaves the video in the queue", () => {
-    expect(isToReview(sub({ needs_edit_at: at }), NOW)).toBe(true);
+  it("moves the video from To review to Needs edit, and back when the mark comes off", () => {
+    const s = sub({ needs_edit_at: at });
+    expect(isToReview(s, NOW)).toBe(false);
+    expect(reviewQueue([s], NOW).to_review).toHaveLength(0);
+    expect(reviewQueue([s], NOW).tabled).toHaveLength(0);
+    expect(editQueue([s])).toEqual([s]);
+    const off = sub({});
+    expect(reviewQueue([off], NOW).to_review).toHaveLength(1);
+    expect(editQueue([off])).toHaveLength(0);
+  });
+  it("puts a new version of a marked video back in To review", () => {
+    const s = sub({ needs_edit_at: at, needs_edit_version: 1, version: 2 });
+    expect(reviewQueue([s], NOW).to_review).toHaveLength(1);
+    expect(editQueue([s])).toHaveLength(0);
+  });
+  it("keeps decided videos on the edit list, last marked first, and still sends their decision", () => {
+    const old = sub({ submission_id: "old", needs_edit_at: "2026-01-09T11:00:00Z", decision: "approve", decided_at: at });
+    const recent = sub({ submission_id: "recent", needs_edit_at: at });
+    expect(editQueue([old, recent]).map((x) => x.submission_id)).toEqual(["recent", "old"]);
+    expect(reviewQueue([old], NOW).to_send).toHaveLength(1);
+  });
+  it("loads a marked video however old it is, and counts the sidebar with the mark", () => {
+    const db = readFileSync("src/lib/creator-review-db.ts", "utf8");
+    expect(db).toContain("needs_edit_at.not.is.null");
+    expect(db).toMatch(/select=status[^"]*version,needs_edit_at,needs_edit_version/);
   });
   it("never reaches the decision code, and only Dan's account can change it", () => {
     const route = readFileSync("src/app/api/creator-submissions/route.ts", "utf8");

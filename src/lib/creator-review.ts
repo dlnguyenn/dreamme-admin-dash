@@ -113,7 +113,6 @@ export function checkTable(s: Pick<Submission, "status" | "sent_at" | "decision"
   return null;
 }
 
-/** Waits on a review now: no decision yet and not tabled. The sidebar count and the To review list both use this. */
 /**
  * Which team a video came in for. The campaign name decides ("DreamMe UGC - GLP1 App", "DreamMe Paid Ads",
  * "DreamMe Ad Creators"), since the loader leaves `team` empty on every Trybe upload; `team` is the fallback.
@@ -126,8 +125,9 @@ export function teamOf(s: Pick<Submission, "team" | "campaign">): "paid" | "ugc"
   return s.team ?? null;
 }
 
+/** Waits on a review now: no decision yet, not tabled, not in Needs edit. The sidebar count and the To review list both use this. */
 export function isToReview(s: Submission, now: number): boolean {
-  return reviewState(s) === "to_review" && !isTabled(s, now);
+  return reviewState(s) === "to_review" && !isTabled(s, now) && !needsEdit(s);
 }
 
 export interface ReviewQueue {
@@ -147,7 +147,10 @@ export function reviewQueue(subs: Submission[], now: number, recentDays = 14): R
   const since = now - recentDays * 86_400_000;
   for (const s of subs) {
     const st = reviewState(s);
-    if (st === "to_review") (isToReview(s, now) ? out.to_review : out.tabled).push(s);
+    if (st === "to_review") {
+      if (needsEdit(s)) continue; // in the Needs edit view, see editQueue
+      (isToReview(s, now) ? out.to_review : out.tabled).push(s);
+    }
     else if (st === "to_send") out.to_send.push(s);
     else if (st === "send_failed") out.send_failed.push(s);
     else if (at(s.sent_at ?? s.decided_at ?? s.submitted_at, 0) >= since) out.done.push(s);
@@ -159,6 +162,11 @@ export function reviewQueue(subs: Submission[], now: number, recentDays = 14): R
   out.send_failed.sort((a, b) => at(a.decided_at, 0) - at(b.decided_at, 0));
   out.done.sort((a, b) => at(b.sent_at ?? b.decided_at ?? b.submitted_at, 0) - at(a.sent_at ?? a.decided_at ?? a.submitted_at, 0));
   return out;
+}
+
+/** The Needs edit view: every video Dan marked, decided or not, until he takes the mark off. Last marked first. */
+export function editQueue(subs: Submission[]): Submission[] {
+  return subs.filter(needsEdit).sort((a, b) => at(b.needs_edit_at ?? null, 0) - at(a.needs_edit_at ?? null, 0));
 }
 
 /**

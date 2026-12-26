@@ -51,6 +51,10 @@ describe("creatorNeeds", () => {
 
   it("respects Tabled and Done", () => {
     expect(one({ subs: [sub({ tabled_until: new Date(NOW + 3_600_000).toISOString() })] }).status).toBe("their_turn");
+    // In Needs edit: nothing to review, but the creator still has no answer from us.
+    const marked = one({ subs: [sub({ needs_edit_at: d(0.1) })] });
+    expect(marked.status).toBe("do");
+    expect(marked.reasons[0].text).toMatch(/in Needs edit, no answer sent yet/);
     const at = d(1);
     expect(one({ threads: [theirs(at, { done_at: at })] }).status).toBe("their_turn");
     expect(one({ threads: [theirs(d(0.5), { done_at: at })] }).status).toBe("reply");

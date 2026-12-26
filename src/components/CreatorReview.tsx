@@ -3,6 +3,7 @@
 /**
  * "To review" view of the sidebar Creators tab: every video creators sent on Sideshift, Trybe and Kora in one
  * queue, oldest first, each with Approve / Request changes / Reject and a note the creator will read.
+ * CreatorEdits, at the bottom, is the "Needs edit" view: the same cards for the videos Dan marked.
  * A click only stores the decision (creator_submissions). It reaches the platform when a Claude session runs
  * review_send.py and Dan says yes in chat. Until then it can be taken back. See src/lib/creator-review.ts.
  */
@@ -16,7 +17,7 @@ import { byBestGrade } from "@/lib/creator-ai-grades";
 import type { RawsState } from "@/lib/creator-raws";
 import { useElementWidth } from "@/lib/useElementWidth";
 import {
-  DECIDED_LABEL, DECISION_LABEL, NOTE_MAX, SOURCE_DECISIONS, TABLE_HOURS, checkDecision, isTabled, noCopyText, reviewQueue, reviewState, teamOf, versionLabel,
+  DECIDED_LABEL, DECISION_LABEL, NOTE_MAX, SOURCE_DECISIONS, TABLE_HOURS, checkDecision, editQueue, isTabled, needsEdit, noCopyText, reviewQueue, reviewState, teamOf, versionLabel,
   type Decision, type Submission,
 } from "@/lib/creator-review";
 import { waitLabel } from "@/lib/creator-team";
@@ -193,21 +194,24 @@ function DecisionPanel({ s, now, onDecide, onTable }: { s: Submission; now: numb
         })}
       </div>
       {!allowed.includes("reject") && <div style={{ font: "400 12px var(--font-ui)", color: "var(--ink-3)" }}>{label(s.source)} has no reject. Request changes instead.</div>}
-      <div style={{ borderTop: "1px solid var(--line)", paddingTop: 10, display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-        {tabled ? (
-          <>
-            <span style={{ font: "500 12.5px var(--font-ui)", color: "var(--ink-3)" }}>Tabled, {backIn(s.tabled_until!, now)}.</span>
-            <Button size="sm" variant="ghost" disabled={busy != null} onClick={() => tableIt(false)}>{busy === "table" ? "Bringing back…" : "Bring back now"}</Button>
-          </>
-        ) : (
-          <>
-            <Button size="sm" variant="ghost" disabled={busy != null} onClick={() => tableIt(true)}>
-              {busy === "table" ? "Tabling…" : `Table for ${TABLE_HOURS}h`}
-            </Button>
-            <span style={{ font: "400 12px var(--font-ui)", color: "var(--ink-3)" }}>Comes back here on its own.</span>
-          </>
-        )}
-      </div>
+      {/* A marked video already left To review, so tabling it would change nothing. */}
+      {!needsEdit(s) && (
+        <div style={{ borderTop: "1px solid var(--line)", paddingTop: 10, display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+          {tabled ? (
+            <>
+              <span style={{ font: "500 12.5px var(--font-ui)", color: "var(--ink-3)" }}>Tabled, {backIn(s.tabled_until!, now)}.</span>
+              <Button size="sm" variant="ghost" disabled={busy != null} onClick={() => tableIt(false)}>{busy === "table" ? "Bringing back…" : "Bring back now"}</Button>
+            </>
+          ) : (
+            <>
+              <Button size="sm" variant="ghost" disabled={busy != null} onClick={() => tableIt(true)}>
+                {busy === "table" ? "Tabling…" : `Table for ${TABLE_HOURS}h`}
+              </Button>
+              <span style={{ font: "400 12px var(--font-ui)", color: "var(--ink-3)" }}>Comes back here on its own.</span>
+            </>
+          )}
+        </div>
+      )}
       {problem && <div role="alert" style={{ font: "500 12.5px var(--font-ui)", color: "var(--danger-text)" }}>{problem}</div>}
     </div>
   );
@@ -315,6 +319,32 @@ export function CreatorReview({ submissions, error, now, onDecide, onTable, scor
       <Group title="Not sent yet" hint="Decided here, not on the platform yet. Ask Claude to send your reviews; it shows you each one first. Undo works until then." rows={q.to_send} now={now} stacked={stacked} acts={acts} />
       <Group title="Couldn't send" rows={q.send_failed} now={now} stacked={stacked} acts={acts} />
       <Group title="Done in the last two weeks" rows={q.done} now={now} stacked={stacked} acts={acts} />
+    </div>
+  );
+}
+
+/** "Needs edit" view: videos Dan marked, with his edit notes. A Claude session reads the notes from creator_submissions.edit_note. */
+export function CreatorEdits({ submissions, error, now, onDecide, onTable, scores, rawsOf }: { submissions: Submission[] | null; error: string | null; now: number } & Acts) {
+  const [ref, width] = useElementWidth<HTMLDivElement>();
+  const rows = submissions && editQueue(submissions);
+  const open = (s: Submission) => reviewState(s) === "to_review";
+  const shared = { now, stacked: width > 0 && width < 760, acts: { onDecide, onTable, scores, rawsOf } };
+  return (
+    <div ref={ref} style={{ display: "grid", gap: 28 }}>
+      {error && <ErrorBanner>Couldn&apos;t load the videos. {error}</ErrorBanner>}
+      {!rows ? (
+        !error && <div aria-busy="true" style={{ height: 420, borderRadius: 16, background: "var(--bg-2)" }} />
+      ) : rows.length === 0 ? (
+        <InfoWell>No videos need an edit. Click &ldquo;Needs edit&rdquo; on a video in To review and it moves here.</InfoWell>
+      ) : (
+        <>
+          <p style={{ margin: "0 0 -12px", font: "400 12.5px/1.5 var(--font-ui)", color: "var(--ink-3)", maxWidth: "70ch" }}>
+            Write what to change under Edits for this video, then ask Claude to make the edits. Creators aren&apos;t told. Click Needs edit again to take a video off this list.
+          </p>
+          <Group title="No answer yet" hint="The creator is still waiting for you to approve, request changes or reject." rows={rows.filter(open)} {...shared} />
+          <Group title="Already answered" rows={rows.filter((s) => !open(s))} {...shared} />
+        </>
+      )}
     </div>
   );
 }

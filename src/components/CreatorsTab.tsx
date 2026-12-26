@@ -3,6 +3,7 @@
 /**
  * Sidebar Creators tab (since Dec 10, 2026): the people making videos for us right now.
  *   To review: every video creators sent on Sideshift, Trybe and Kora, with Approve / Request changes / Reject.
+ *   Needs edit: videos Dan marked "Needs edit", with his notes on what to change. They leave To review.
  *   Needs you: everyone waiting on us, for any reason, with their last message (CreatorNeeds).
  *   Team: who signed for paid ads or UGC, what they sent and who is waiting (moved here from the Creator Pipeline).
  * The Instagram + TikTok database that used to live here is now a view of the Creator Pipeline tab.
@@ -14,10 +15,10 @@ import { useToast } from "./ui";
 import { Segmented } from "./porcelain";
 import { CreatorCheckNow } from "./CreatorCheckNow";
 import { CreatorNeeds, type ClearFn } from "./CreatorNeeds";
-import { CreatorReview, type DecideFn, type TableFn } from "./CreatorReview";
+import { CreatorEdits, CreatorReview, type DecideFn, type TableFn } from "./CreatorReview";
 import { CreatorTeam } from "./CreatorTeam";
 import { Viewer } from "./CreatorViewer";
-import { reviewQueue, withDecisions, type Submission } from "@/lib/creator-review";
+import { editQueue, reviewQueue, withDecisions, type Submission } from "@/lib/creator-review";
 import type { AiGrade } from "@/lib/creator-ai-grades";
 import { markKey, type CreatorMark, type Rater } from "@/lib/creator-ratings";
 import { rawsFor, type DriveFolder } from "@/lib/creator-raws";
@@ -138,6 +139,7 @@ export function CreatorsTab({ initialView, onReviewCount }: { initialView?: Crea
 
   const waiting = needs ? needs.rows.filter((r) => r.status !== "their_turn").length : null;
   const toReview = subs ? reviewQueue(subs, now).to_review.length : null;
+  const toEdit = subs ? editQueue(subs).length : null;
   React.useEffect(() => { if (toReview != null) onReviewCount?.(toReview); }, [toReview, onReviewCount]);
 
   // `only`: take just these fields from the reply. Clicking Needs edit right after typing sends two saves at once,
@@ -188,14 +190,21 @@ export function CreatorsTab({ initialView, onReviewCount }: { initialView?: Crea
   const saveEdit = async (s: Submission, body: Record<string, unknown>, only: (keyof Submission)[]) => {
     const err = await save(s, body, only);
     if (err && !err.startsWith("Couldn't reach")) toast(err); // save() already said it couldn't reach the dashboard
+    return !err;
   };
   const scores = { marks, markFor, onMark: saveMark, 
-    onNeedsEdit: (s: Submission, on: boolean) => saveEdit(s, { needs_edit: on }, ["needs_edit_at", "needs_edit_version"]),
+    onNeedsEdit: async (s: Submission, on: boolean) => {
+      // The card can leave the list on screen, so say where it went.
+      if (await saveEdit(s, { needs_edit: on }, ["needs_edit_at", "needs_edit_version"])) {
+        toast(on ? `${s.creator_name}'s video is in Needs edit.` : `${s.creator_name}'s video is off the Needs edit list.`);
+      }
+    },
     onEditNote: (s: Submission, note: string | null) => saveEdit(s, { edit_note: note }, ["edit_note"]),
   };
   const byId = new Map((cards ?? []).map((c) => [c.id, c]));
   // Decisions made here move videos out of "to review" on the Team list too, before the next refresh.
   const members = team ? withDecisions(team.members, subs ?? []) : null;
+  const reviewProps = { submissions: subs, error: subsError, now, onDecide: decide, onTable: tableIt, scores, rawsOf: (s: Submission) => rawsFor(s, raws?.folders ?? null, raws?.checked_at ?? null, now) };
   const openRow = viewer ? byId.get(viewer.id) : null;
   const open = openRow && viewer?.applicant && openRow.review ? { ...openRow, videos: openRow.review.videos } : openRow;
 
@@ -208,13 +217,16 @@ export function CreatorsTab({ initialView, onReviewCount }: { initialView?: Crea
           onChange={setView}
           options={[
             { value: "review", label: `To review${toReview == null ? "" : ` (${toReview})`}` },
+            { value: "edit", label: `Needs edit${toEdit == null ? "" : ` (${toEdit})`}` },
             { value: "needs", label: `Needs you${waiting == null ? "" : ` (${waiting})`}` },
             { value: "team", label: "Team" },
           ]}
         />
         {view !== "team" && <CreatorCheckNow onLoaded={loadBoth} />}
       </div>
-      {view === "needs" ? (
+      {view === "edit" ? (
+        <CreatorEdits {...reviewProps} />
+      ) : view === "needs" ? (
         <CreatorNeeds data={needs} error={needsError} now={now} onClear={clearNeed} onReview={() => setView("review")} />
       ) : view === "team" ? (
         <CreatorTeam
@@ -229,7 +241,7 @@ export function CreatorsTab({ initialView, onReviewCount }: { initialView?: Crea
           }}
         />
       ) : (
-        <CreatorReview submissions={subs} error={subsError} now={now} onDecide={decide} onTable={tableIt} scores={scores} rawsOf={(s) => rawsFor(s, raws?.folders ?? null, raws?.checked_at ?? null, now)} />
+        <CreatorReview {...reviewProps} />
       )}
       {open && viewer && (
         <Viewer creator={open} index={viewer.index} onClose={() => setViewer(null)} onIndex={(i) => setViewer({ ...viewer, index: i })} />

@@ -6,7 +6,7 @@
  */
 import { INBOX_SOURCES, isWaiting, type InboxCheck, type InboxSource, type InboxThread } from "./creator-inbox";
 import type { CreatorMark } from "./creator-ratings";
-import { isToReview, reviewState, type Submission } from "./creator-review";
+import { isToReview, needsEdit, reviewState, type Submission } from "./creator-review";
 import { daysSince, UGC_QUIET_DAYS, type Team, type TeamCheck, type TeamMember } from "./creator-team";
 import { isNoReplyNeeded } from "./no-reply-needed";
 
@@ -185,6 +185,9 @@ function judge(p: Person, now: number): NeedRow {
   // Do something
   const stuck = p.subs.filter((s) => s.status === "pending" && !handled(s) && (reviewState(s) === "send_failed" || (reviewState(s) === "to_send" && now - ms(s.decided_at) > SEND_LATE_HOURS * HOUR)));
   if (stuck.length) add("do", `Your review of ${stuck.length === 1 ? "a video" : `${stuck.length} videos`} didn't reach the platform`, stuck[0].decided_at);
+  // Out of To review, but the creator still has no answer.
+  const editing = p.subs.filter((s) => reviewState(s) === "to_review" && needsEdit(s)).sort((a, b) => ms(a.submitted_at) - ms(b.submitted_at));
+  if (editing.length) add("do", `${editing.length === 1 ? "A video" : `${editing.length} videos`} in Needs edit, no answer sent yet`, editing[0].submitted_at);
   if (hand === "you") add("do", p.note ? `Marked as waiting on you: ${p.note}` : "Marked as waiting on you", null);
   const uploads = p.subs.length > 0 || live.some((m) => (m.pending ?? 0) + (m.approved ?? 0) + (m.revisions ?? 0) + (m.rejected ?? 0) > 0);
   const gone = left || OUT.has(stage ?? "");

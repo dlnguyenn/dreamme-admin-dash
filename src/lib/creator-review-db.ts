@@ -13,16 +13,16 @@ async function sb(path: string, init?: RequestInit): Promise<unknown> {
   return text ? JSON.parse(text) : null;
 }
 
-/** Everything still open, plus the last 30 days of history. */
+/** Everything still open or marked Needs edit, plus the last 30 days of history. */
 export async function listSubmissions(now = Date.now()): Promise<Submission[]> {
   const since = new Date(now - 30 * 86_400_000).toISOString();
-  const open = `or=(status.eq.pending,decided_at.gte.${since},submitted_at.gte.${since})`;
+  const open = `or=(status.eq.pending,needs_edit_at.not.is.null,decided_at.gte.${since},submitted_at.gte.${since})`;
   return (await sb(`creator_submissions?select=*&${open}&order=submitted_at.asc&limit=500`)) as Submission[];
 }
 
 /** How many videos wait on a review. Only the columns that decide it: the sidebar asks every minute. */
 export async function countToReview(now = Date.now()): Promise<number> {
-  const rows = (await sb("creator_submissions?select=status,decision,sent_at,send_error,tabled_until&status=eq.pending&limit=500")) as Submission[];
+  const rows = (await sb("creator_submissions?select=status,decision,sent_at,send_error,tabled_until,version,needs_edit_at,needs_edit_version&status=eq.pending&limit=500")) as Submission[];
   return rows.filter((s) => isToReview(s, now)).length;
 }
 
