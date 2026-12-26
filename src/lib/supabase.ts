@@ -578,16 +578,14 @@ export const API = {
   },
 
   async fetchFeatureRequests(): Promise<FeatureRequest[]> {
-    if (!SUPABASE_URL || !SUPABASE_ANON) {
-      throw new Error(
-        "Supabase not configured — set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY.",
-      );
+    const res = await fetch("/api/feature-requests", { cache: "no-store" });
+    const body = (await res.json().catch(() => null)) as
+      | { ok: boolean; requests?: FeatureRequestRow[]; error?: string }
+      | null;
+    if (!res.ok || !body?.ok || !body.requests) {
+      throw new Error(body?.error || `feature requests read failed: ${res.status}`);
     }
-    const rows = await sbSelect<FeatureRequestRow>(
-      "feature_requests",
-      "select=*&order=created_at.desc",
-    );
-    return rows.map(mapFeatureRequest);
+    return body.requests.map(mapFeatureRequest);
   },
 
   async uploadBeforePhoto({
