@@ -465,6 +465,9 @@ select {
 /* Organic Pipeline: video tiles and the post window. */
 .op-tile img { transition: transform 260ms ease; }
 .op-tile:hover img { transform: scale(1.025); }
+.op-row { transition: background 120ms ease; }
+.op-row:hover { background: var(--surface-2) !important; }
+.op-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .op-dialog { border: 0; padding: 0; margin: auto; background: var(--surface); color: var(--ink); overflow: hidden; outline: none; }
 .op-dialog::backdrop { background: rgba(20, 18, 16, 0.62); }
 .op-dialog[open] { animation: op-in 160ms ease-out; }

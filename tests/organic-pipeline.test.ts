@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildView, columns, dailyGains, engagementRate, groupStats, parseInsights, parsePostInput, parseStatInput, perfWindow, sortPosts, toolOf, typicalViews, type OrganicPost, type OrganicStat } from "@/lib/organic-pipeline";
+import { buildView, columns, dailyGains, dayResults, firstDayViews, formatOf, formatResults, engagementRate, groupStats, parseInsights, parsePostInput, parseStatInput, perfWindow, sortPosts, toolOf, typicalViews, type OrganicPost, type OrganicStat } from "@/lib/organic-pipeline";
 import { organicAnswer } from "@/lib/dad-mcp/organic-answer";
 
 const NOW = Date.parse("2026-12-20T15:00:00Z");
@@ -181,5 +181,50 @@ describe("input checks", () => {
     expect(parseStatInput({ post_id: "api_1", day: "2026-12-20", views: 12.4, likes: -1 })).toEqual({
       row: { post_id: "api_1", day: "2026-12-20", views: 12, likes: null, comments: null, shares: null },
     });
+  });
+});
+
+describe("which posts won a day", () => {
+  const live = (id: string, posted_at: string, o: Partial<OrganicPost> = {}) => post({ post_id: id, status: "posted", posted_at, platform: "tiktok", ...o });
+  const read = (post_id: string, day: string, views: number): OrganicStat => ({ post_id, day, views, likes: 0, comments: 0, shares: 0 });
+  const posts = [
+    live("old", "2026-12-15T12:00:00Z", { story_label: "Ask: a" }),
+    live("new", "2026-12-19T02:00:00Z", { story_label: "Ask: b" }),
+    live("tonight", "2026-12-20T02:00:00Z", { story_label: "Ask: c" }),
+    live("dark", "2026-12-17T12:00:00Z", { platform: "facebook" }),
+    live("later", "2026-12-20T02:00:00Z", { platform: "facebook" }),
+  ];
+  const stats = [read("old", "2026-12-16", 50), read("old", "2026-12-18", 100), read("old", "2026-12-19", 140), read("old", "2026-12-20", 141), read("new", "2026-12-19", 300), read("new", "2026-12-20", 310), read("tonight", "2026-12-20", 90)];
+
+  it("starts at the last finished day, not today's part-day reading", () => {
+    const [d] = dayResults(posts, stats, 14);
+    expect(d).toEqual({
+      date: "2026-12-19",
+      gained: 340,
+      posts: [{ post_id: "new", gained: 300, total: 300, isNew: true }, { post_id: "old", gained: 40, total: 140, isNew: false }],
+      unread: { facebook: 1 },
+    });
+  });
+  it("adds up to the chart, and skips days with nothing to compare", () => {
+    const days = dayResults(posts, stats, 14);
+    const chart = new Map(dailyGains(posts, stats, NOW, 14).map((d) => [d.date, d.gained]));
+    for (const d of days) expect(d.gained).toBe(chart.get(d.date));
+    expect(days.map((d) => d.date)).toEqual(["2026-12-19", "2026-12-16"]);
+    expect(dayResults(posts, [], 14)).toEqual([]);
+  });
+  it("reads a post about a day after it went up, never from an unfinished day", () => {
+    const r = new Map([["2026-12-18", 10], ["2026-12-19", 80], ["2026-12-20", 90]]);
+    expect(firstDayViews(live("x", "2026-12-18T23:00:00Z"), r, "2026-12-20")).toBe(80);
+    expect(firstDayViews(live("x", "2026-12-18T02:00:00Z"), r, "2026-12-20")).toBe(10);
+    expect(firstDayViews(live("x", "2026-12-20T02:00:00Z"), r, "2026-12-20")).toBeNull();
+  });
+  it("takes the format from the label, unless the label starts with the account's name", () => {
+    expect(formatOf({ story_label: "Ask: hair", account_name: "Page A" })).toBe("Ask");
+    expect(formatOf({ story_label: "Jo: the sister story", account_name: "Jo's Page" })).toBeNull();
+    expect(formatOf({ story_label: "Easy list", account_name: "Page A" })).toBeNull();
+  });
+  it("compares formats by first day, only where most posts are read", () => {
+    const fb = ["f1", "f2", "f3"].map((id) => live(id, "2026-12-16T02:00:00Z", { platform: "facebook", story_label: "Ask: d" }));
+    expect(formatResults([...posts, ...fb], [...stats, read("f1", "2026-12-16", 1)])).toEqual([{ platform: "tiktok", formats: [{ format: "Ask", posts: 2, typical: 175, best: { post_id: "new", views: 300 } }] }]);
   });
 });
