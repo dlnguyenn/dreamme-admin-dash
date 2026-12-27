@@ -268,33 +268,39 @@ export function latestStats(stats: OrganicStat[]): Map<string, OrganicStat> {
  * reading to compare is null, so the chart breaks there instead of dipping to 0.
  */
 export function dailyGains(posts: OrganicPost[], stats: OrganicStat[], now: number, days: number): { date: string; gained: number | null }[] {
-  const byPost = new Map<string, Map<string, number>>();
+  const gains = gainsByPost(posts, stats);
+  return Array.from({ length: days }, (_, i) => {
+    const date = isoDay(now - (days - 1 - i) * DAY);
+    const that = [...gains.values()].map((m) => m.get(date)).filter((v): v is number => v != null);
+    return { date, gained: that.length ? sum(that) : null };
+  });
+}
+
+/** Views each post gained on each day it can be worked out for, by the rule on dailyGains. */
+function gainsByPost(posts: OrganicPost[], stats: OrganicStat[]): Map<string, Map<string, number>> {
+  const postedDay = new Map(posts.filter((p) => p.posted_at).map((p) => [p.post_id, isoDay(Date.parse(p.posted_at as string))]));
+  const out = new Map<string, Map<string, number>>();
+  for (const [id, m] of viewsByPost(stats)) {
+    const gains = new Map<string, number>();
+    for (const [date, v] of m) {
+      const prev = isoDay(Date.parse(date) - DAY);
+      const before = m.get(prev);
+      if (before != null) gains.set(date, Math.max(0, v - before));
+      else if (postedDay.get(id) === date || postedDay.get(id) === prev) gains.set(date, v);
+    }
+    out.set(id, gains);
+  }
+  return out;
+}
+
+/** Total views at each reading, by post, then by day. */
+function viewsByPost(stats: OrganicStat[]): Map<string, Map<string, number>> {
+  const out = new Map<string, Map<string, number>>();
   for (const s of stats) {
     if (s.views == null) continue;
-    let m = byPost.get(s.post_id);
-    if (!m) byPost.set(s.post_id, (m = new Map()));
+    let m = out.get(s.post_id);
+    if (!m) out.set(s.post_id, (m = new Map()));
     m.set(s.day, s.views);
-  }
-  const postedDay = new Map(posts.filter((p) => p.posted_at).map((p) => [p.post_id, (p.posted_at as string).slice(0, 10)]));
-  const out: { date: string; gained: number | null }[] = [];
-  for (let i = days - 1; i >= 0; i--) {
-    const date = isoDay(now - i * DAY);
-    const prev = isoDay(now - (i + 1) * DAY);
-    let total = 0;
-    let seen = false;
-    for (const [id, m] of byPost) {
-      const v = m.get(date);
-      if (v == null) continue;
-      const before = m.get(prev);
-      if (before != null) {
-        total += Math.max(0, v - before);
-        seen = true;
-      } else if (postedDay.get(id) === date || postedDay.get(id) === prev) {
-        total += v;
-        seen = true;
-      }
-    }
-    out.push({ date, gained: seen ? total : null });
   }
   return out;
 }
@@ -335,12 +341,139 @@ export function perfWindow(posts: OrganicPost[], stats: OrganicStat[], now: numb
   };
 }
 
+// ---------------------------------------------------------------------------
+// Which posts won a day, and which formats start best
+
+export interface DayPost {
+  post_id: string;
+  /** Views gained that day. */
+  gained: number;
+  /** Its views at the end of that day. */
+  total: number;
+  /** This is the day its first views came in. */
+  isNew: boolean;
+}
+
+export interface DayResult {
+  date: string;
+  gained: number;
+  /** Posts that gained views, most first. */
+  posts: DayPost[];
+  /** Posts already live by then that nobody could read that day, by platform. They are not zeros. */
+  unread: Record<string, number>;
+}
+
+/**
+ * The finished days, newest first. The day of the newest reading is left out:
+ * it was read partway through, so it always looks like a bad day. Days are UTC,
+ * like the readings, so a post that goes up in the US evening has its first
+ * day counted whole on the next date. Totals match the chart (dailyGains).
+ */
+export function dayResults(posts: OrganicPost[], stats: OrganicStat[], days: number): DayResult[] {
+  const live = posts.filter((p) => stageOf(p.status) === "live");
+  const last = newestReading(stats);
+  if (!last) return [];
+  const views = viewsByPost(stats);
+  const gains = gainsByPost(live, stats);
+  const out: DayResult[] = [];
+  for (let i = 1; i <= days; i++) {
+    const date = isoDay(Date.parse(last) - i * DAY);
+    const won: DayPost[] = [];
+    const unread: Record<string, number> = {};
+    let read = 0;
+    for (const p of live) {
+      const gained = gains.get(p.post_id)?.get(date);
+      if (gained == null) {
+        if (p.posted_at && isoDay(Date.parse(p.posted_at)) <= date) unread[p.platform] = (unread[p.platform] ?? 0) + 1;
+        continue;
+      }
+      read++;
+      const mine = views.get(p.post_id);
+      if (gained > 0) won.push({ post_id: p.post_id, gained, total: mine?.get(date) ?? gained, isNew: mine?.get(isoDay(Date.parse(date) - DAY)) == null });
+    }
+    if (read) out.push({ date, gained: sum(won.map((w) => w.gained)), posts: won.sort((a, b) => b.gained - a.gained), unread });
+  }
+  return out;
+}
+
+const newestReading = (stats: OrganicStat[]) => stats.reduce<string | null>((m, s) => (m == null || s.day > m ? s.day : m), null);
+
+/**
+ * A post's views about a day after it went up, so old and new posts compare
+ * fairly. Readings are at the end of a UTC day: a post from before noon UTC uses
+ * that day's, a later one the next day's. Null while that day isn't finished.
+ */
+export function firstDayViews(post: OrganicPost, readings: Map<string, number> | undefined, last: string | null): number | null {
+  const day = firstDay(post);
+  return day && last && day < last ? readings?.get(day) ?? null : null;
+}
+
+function firstDay(post: OrganicPost): string | null {
+  if (!post.posted_at) return null;
+  const at = Date.parse(post.posted_at);
+  return isoDay(at + (new Date(at).getUTCHours() >= 12 ? DAY : 0));
+}
+
+/** The format a story label starts with ("Ask: hair" is "Ask"). Null when it starts with the account's own name, as the first posts' labels do. */
+export function formatOf(p: Pick<OrganicPost, "story_label" | "account_name">): string | null {
+  const m = p.story_label?.match(/^([^:]{2,40}):\s/);
+  if (!m) return null;
+  const owner = m[1].split(" ")[0].toLowerCase();
+  return (p.account_name ?? "").toLowerCase().split(/\s+/).some((w) => w.replace(/'s$/, "") === owner) ? null : m[1].trim();
+}
+
+export interface FormatResult {
+  format: string;
+  posts: number;
+  /** The middle post's first-day views. */
+  typical: number;
+  best: { post_id: string; views: number };
+}
+
+export interface FormatResults {
+  platform: string;
+  /** Best typical first day first. */
+  formats: FormatResult[];
+}
+
+/**
+ * Formats by first-day views. A platform is left out when fewer than half its
+ * posts have a first-day reading: the few that do would speak for the rest.
+ */
+export function formatResults(posts: OrganicPost[], stats: OrganicStat[]): FormatResults[] {
+  const live = posts.filter((p) => stageOf(p.status) === "live");
+  const views = viewsByPost(stats);
+  const last = newestReading(stats);
+  return [...new Set(live.map((p) => p.platform))].flatMap((platform) => {
+    const done = live.filter((p) => p.platform === platform && last && (firstDay(p) ?? last) < last);
+    let read = 0;
+    const by = new Map<string, { post_id: string; views: number }[]>();
+    for (const p of done) {
+      const format = formatOf(p);
+      const v = firstDayViews(p, views.get(p.post_id), last);
+      if (v != null) read++;
+      if (format && v != null) by.set(format, [...(by.get(format) ?? []), { post_id: p.post_id, views: v }]);
+    }
+    if (read * 2 < done.length) return [];
+    const formats = [...by].map(([format, g]) => ({
+      format,
+      posts: g.length,
+      typical: typicalViews(g.map((x) => ({ views: x.views, likes: null, comments: null, shares: null }))) ?? 0,
+      best: g.reduce((a, b) => (b.views > a.views ? b : a)),
+    }));
+    return formats.length ? [{ platform, formats: formats.sort((a, b) => b.typical - a.typical) }] : [];
+  });
+}
+
 export interface OrganicPipelineView {
   ok: true;
   columns: AccountColumn[];
   scheduled: OrganicPost[];
   drafts: OrganicPost[];
   windows: Record<"d14" | "d30", PerfWindow>;
+  /** Finished days, newest first: which posts brought the views. */
+  days: DayResult[];
+  formats: FormatResults[];
   /** Newest reading of any post, or null before the first one. */
   lastRead: string | null;
   totals: Record<Stage, number>;
@@ -349,14 +482,15 @@ export interface OrganicPipelineView {
 export function buildView(posts: OrganicPost[], stats: OrganicStat[], now: number): OrganicPipelineView {
   const totals: Record<Stage, number> = { draft: 0, scheduled: 0, live: 0, stopped: 0 };
   for (const p of posts) totals[stageOf(p.status)]++;
-  const lastRead = stats.reduce<string | null>((m, s) => (m == null || s.day > m ? s.day : m), null);
   return {
     ok: true,
     columns: columns(posts.filter((p) => stageOf(p.status) !== "stopped")),
     scheduled: waiting(posts, "scheduled"),
     drafts: waiting(posts, "draft"),
     windows: { d14: perfWindow(posts, stats, now, 14), d30: perfWindow(posts, stats, now, 30) },
-    lastRead,
+    days: dayResults(posts, stats, 14),
+    formats: formatResults(posts, stats),
+    lastRead: newestReading(stats),
     totals,
   };
 }

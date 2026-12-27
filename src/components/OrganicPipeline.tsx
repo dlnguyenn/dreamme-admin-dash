@@ -2,8 +2,8 @@
 
 /**
  * Organic Pipeline tab: the posts Dan makes himself on DreamMe's own social
- * accounts. Top: how the posted ones are doing (views, engagement, posting
- * days), then which accounts have posts ready, then every live post as a video tile, or the same posts by account or
+ * accounts. Top: which posts brought yesterday's views (OrganicDays), then how
+ * the posted ones are doing (views, engagement, posting days), then which accounts have posts ready, then every live post as a video tile, or the same posts by account or
  * story. Below: what is scheduled, then the drafts. A tile opens the post
  * (OrganicPostDialog). Data: /api/organic-pipeline, src/lib/organic-pipeline.ts.
  */
@@ -13,6 +13,7 @@ import { PageHeader } from "./Shell";
 import { Icons, type IconName } from "./Icons";
 import { Card, ErrorBanner, Segmented } from "./porcelain";
 import { OrganicPostDialog } from "./OrganicPostDialog";
+import { OrganicDays } from "./OrganicDays";
 import { OrganicReadiness } from "./OrganicReadiness";
 import { Badge, badgeOf, day, dayOf, ellipsis, label, LineChart, num, orDash, pct, platformName, plural, small, where, type Point } from "./OrganicParts";
 import { useIsMobile } from "@/lib/useIsMobile";
@@ -64,6 +65,10 @@ export function OrganicPipeline() {
   }, []);
 
   const w = data?.windows[win] ?? null;
+  // The live posts come second, so a post opened from the days shows its numbers.
+  const byId = new Map<string, AnyPost>(data ? [...data.columns.flatMap((c) => c.posts), ...data.windows.d30.live].map((p) => [p.post_id, p]) : []);
+  // The newest reading is taken partway through its day.
+  const soFar = data?.windows.d14.daily.find((d) => d.date === data.lastRead);
   const everything: AnyPost[] = data && w ? [...w.live, ...data.scheduled, ...data.drafts] : [];
   const accounts = [...new Map(everything.filter((p) => p.account_id).map((p) => [p.account_id as string, `${p.account_name ?? p.account_id} (${platformName(p.platform)})`]))].sort((a, b) => a[1].localeCompare(b[1]));
   const platforms = [...new Set(everything.map((p) => p.platform))].sort();
@@ -101,7 +106,16 @@ export function OrganicPipeline() {
       {!data && !error && <div style={{ ...small, padding: "24px 2px" }}>Loading…</div>}
       {data && w && (
         <>
-          <Summary w={w} days={win === "d14" ? 14 : 30} isPhone={isPhone} />
+          <OrganicDays
+            days={data.days}
+            formats={data.formats}
+            soFar={soFar?.gained != null ? { date: soFar.date, gained: soFar.gained } : null}
+            postOf={(id) => byId.get(id)}
+            isPhone={isPhone}
+            titleStyle={sectionTitle}
+            onOpen={(from, id) => setOpen({ from, id })}
+          />
+          <Summary w={w} days={win === "d14" ? 14 : 30} lastRead={data.lastRead} isPhone={isPhone} />
           <OrganicReadiness accounts={data.readiness} isPhone={isPhone} titleStyle={sectionTitle} />
 
           <section style={{ marginTop: 32 }}>
@@ -185,7 +199,7 @@ function Pick({ name, value, onChange, options, wide }: { name: string; value: s
 // ---------------------------------------------------------------------------
 // The numbers at the top
 
-function Summary({ w, days, isPhone }: { w: PerfWindow; days: number; isPhone: boolean }) {
+function Summary({ w, days, lastRead, isPhone }: { w: PerfWindow; days: number; lastRead: string | null; isPhone: boolean }) {
   const [at, setAt] = React.useState<Point | null>(null);
   const read = w.live.filter((p) => p.views != null);
   const unread = w.posted - read.length;
@@ -199,7 +213,7 @@ function Summary({ w, days, isPhone }: { w: PerfWindow; days: number; isPhone: b
             <span style={small} aria-live="polite">{at ? `${at.label}: ${at.value == null ? "no reading" : `+${at.value.toLocaleString("en-US")}`}` : "Gained each day"}</span>
           </div>
           <div style={big}>{read.length ? num(w.views) : "—"}</div>
-          <LineChart name="Views gained each day" height={104} points={w.daily.map((d) => ({ label: dayOf(d.date), value: d.gained }))} onActive={setAt} />
+          <LineChart name="Views gained each day" height={104} points={w.daily.map((d) => ({ label: d.date === lastRead ? `${dayOf(d.date)} so far` : dayOf(d.date), value: d.gained }))} onActive={setAt} />
         </Card>
 
         <Card pad="18px 20px 14px">
