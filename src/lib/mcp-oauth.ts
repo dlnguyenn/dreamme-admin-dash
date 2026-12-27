@@ -144,8 +144,9 @@ export interface OAuthCode {
   scope: string | null;
   expires_at: string;
   used: boolean;
-  /** Set only for the DAD MCP, after a Google-signed-in admin approved it (dad-consent). */
+  /** Set only for the DAD MCP. */
   resource: string | null;
+  /** The Google account that approved it (dad-consent). */
   account_email: string | null;
 }
 

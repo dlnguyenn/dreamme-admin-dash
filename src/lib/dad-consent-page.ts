@@ -37,18 +37,26 @@ const shell = (title: string, body: string) => `<!doctype html>
 <body><main>${body}</main></body>
 </html>`;
 
-export function consentPage(p: { action: string; id: string; app: string; returnsTo: string; email: string; level: ConnectionLevel; switchHref: string }): string {
+type ConsentPage = { action: string; id: string; app: string; returnsTo: string; email: string; switchHref: string } & (
+  | { server: "dad"; level: ConnectionLevel }
+  | { server: "image" }
+);
+
+export function consentPage(p: ConsentPage): string {
   const local = !/^claude\.(ai|com)$/.test(p.returnsTo);
+  const title = p.server === "dad" ? "Connect Claude to the DAD" : "Connect Claude to DAD Image Studio";
+  const does = p.server === "dad" ? "It can read and search. It can't change anything." : "It can make images on our Gemini bill. It can't read the dashboard or the vault.";
+  const reads = p.server === "dad" ? `  <div><dt>Dashboard</dt><dd>${READS[p.level].dashboard}</dd></div>
+  <div><dt>Vault</dt><dd>${READS[p.level].vault}</dd></div>
+` : "";
   return shell(
-    "Connect Claude to the DAD",
-    `<h1>Connect Claude to the DAD?</h1>
-<p>It can read and search. It can't change anything.</p>
+    title,
+    `<h1>${title}?</h1>
+<p>${does}</p>
 <dl>
   <div><dt>App</dt><dd>${esc(p.app)}, returning to ${local ? `this computer (${esc(p.returnsTo)})` : esc(p.returnsTo)}</dd></div>
   <div><dt>Signed in as</dt><dd>${esc(p.email)}<br><a href="${esc(p.switchHref)}">Use another account</a></dd></div>
-  <div><dt>Dashboard</dt><dd>${READS[p.level].dashboard}</dd></div>
-  <div><dt>Vault</dt><dd>${READS[p.level].vault}</dd></div>
-</dl>
+${reads}</dl>
 <form method="post" action="${esc(p.action)}">
   <input type="hidden" name="id" value="${esc(p.id)}">
   <input type="hidden" name="email" value="${esc(p.email)}">

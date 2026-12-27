@@ -46,6 +46,9 @@ export function isTrustedReturn(uri: string): boolean {
   return u.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(u.hostname);
 }
 
+/** The image MCP spends our Gemini budget, so only the owner connects it. */
+export const mayConnectImages = (email: string, env: Env = process.env): boolean => isOwnerEmail(email, env);
+
 export interface ConnectionRow {
   id: string;
   account_email: string;

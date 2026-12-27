@@ -9,7 +9,11 @@ export const CONSENT_COOKIE = "dad_mcp_request";
 export const CONSENT_PATH = "/api/oauth/dad-consent";
 const SECONDS = 15 * 60;
 
+export type ConsentServer = "dad" | "image";
+
 export interface ConsentRequest {
+  /** What is being connected: the DAD MCP or the image MCP. */
+  server: ConsentServer;
   client_id: string;
   client_name: string;
   redirect_uri: string;
