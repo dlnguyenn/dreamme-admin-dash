@@ -1,31 +1,29 @@
 /**
  * Meta connection status + disconnect for the dashboard Integrations panel.
- * Admin-gated (shared admin password, v1 single-tenant). Never returns the
+ * Owner only (Google sign-in). Never returns the
  * stored access token — only non-sensitive connection metadata.
  */
 import { NextResponse, type NextRequest } from "next/server";
-import { ADMIN_PASSWORD, safeStringEq } from "@/lib/mcp-oauth";
+import { ownerAuthStatus } from "@/lib/auth-ingest";
 import { getConnectionPublic, disconnectAll } from "@/lib/meta-oauth";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-function authed(req: NextRequest): boolean {
-  const url = new URL(req.url);
-  const admin =
-    req.headers.get("x-admin-password") ??
-    url.searchParams.get("admin") ??
-    "";
-  return !!admin && safeStringEq(admin, ADMIN_PASSWORD);
+function refused(req: NextRequest): NextResponse | null {
+  const auth = ownerAuthStatus(req);
+  return auth === 200 ? null : NextResponse.json({ error: "Only the dashboard's owner can manage this" }, { status: auth });
 }
 
 export async function GET(req: NextRequest) {
-  if (!authed(req)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const no = refused(req);
+  if (no) return no;
   return NextResponse.json(await getConnectionPublic());
 }
 
 export async function DELETE(req: NextRequest) {
-  if (!authed(req)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const no = refused(req);
+  if (no) return no;
   await disconnectAll();
   return NextResponse.json({ ok: true });
 }
