@@ -1,6 +1,7 @@
 /**
- * "Claude wants to connect to the DAD." Reached from /api/oauth/authorize. Only a person signed in with
- * Google and allowed to connect (admins and campaign managers) can approve; a Claude session can't, or Claude could connect itself.
+ * "Claude wants to connect to the DAD" (or to the image MCP). Reached from /api/oauth/authorize. Only a person
+ * signed in with Google and allowed to connect can approve: admins and campaign managers for the DAD, the owner
+ * for the image MCP. A Claude session can't, or Claude could connect itself.
  *
  *   GET  -> the question (or a link to sign in)
  *   POST -> Connect or Cancel, then back to Claude
@@ -9,7 +10,7 @@
  * the page can't be framed.
  */
 import { NextResponse } from "next/server";
-import { DAD_MCP_PATH, isTrustedReturn, levelFor, DAD_MCP_SCOPE } from "@/lib/dad-mcp-access";
+import { DAD_MCP_PATH, isTrustedReturn, levelFor, mayConnectImages, DAD_MCP_SCOPE } from "@/lib/dad-mcp-access";
 import { CONSENT_COOKIE, CONSENT_PATH, pendingConsent, type PendingConsent } from "@/lib/dad-consent";
 import { consentPage, messagePage } from "@/lib/dad-consent-page";
 import { clearCookie, getRequestAccount, isHttps } from "@/lib/dad-session";
@@ -55,13 +56,13 @@ export async function GET(req: Request) {
     return page(messagePage({ title: "Sign in as yourself", text: "This browser is signed in as Claude. Connecting needs your own Google account.", link: { href: SIGN_IN, label: "Sign in with Google" } }), 403);
   }
   const level = levelFor(who.name);
-  if (!level) {
-    return page(messagePage({ title: "This account can't connect Claude", text: `${who.name} doesn't have access to this.`, link: { href: SIGN_IN, label: "Use another Google account" } }), 403);
+  const image = p.server === "image";
+  if (!level || (image && !mayConnectImages(who.name))) {
+    return page(messagePage({ title: "This account can't connect Claude", text: image ? `Only the dashboard's owner can connect Image Studio, and ${who.name} isn't the owner.` : `${who.name} doesn't have access to this.`, link: { href: SIGN_IN, label: "Use another Google account" } }), 403);
   }
   const back = new URL(p.redirect_uri);
-  return page(
-    consentPage({ action: CONSENT_PATH, id: p.jti, app: p.client_name, returnsTo: back.host, email: who.name, level, switchHref: SIGN_IN }),
-  );
+  const shown = { action: CONSENT_PATH, id: p.jti, app: p.client_name, returnsTo: back.host, email: who.name, switchHref: SIGN_IN };
+  return page(consentPage(image ? { ...shown, server: "image" } : { ...shown, server: "dad", level }));
 }
 
 export async function POST(req: Request) {
@@ -74,15 +75,16 @@ export async function POST(req: Request) {
   if (form.get("answer") !== "connect") return backToClaude(p, { error: "access_denied" }, secure);
   const who = getRequestAccount(req);
   // The page named an account; if the sign-in changed since, ask again rather than approve as someone else.
-  if (who?.kind !== "google" || !levelFor(who.name) || form.get("email") !== who.name) return NextResponse.redirect(`${origin}${CONSENT_PATH}`, 303);
+  const image = p.server === "image";
+  if (who?.kind !== "google" || !(image ? mayConnectImages(who.name) : levelFor(who.name)) || form.get("email") !== who.name) return NextResponse.redirect(`${origin}${CONSENT_PATH}`, 303);
   try {
     const code = await createAuthorizationCode({
       clientId: p.client_id,
       redirectUri: p.redirect_uri,
       codeChallenge: p.code_challenge,
       codeChallengeMethod: "S256",
-      scope: DAD_MCP_SCOPE,
-      resource: `${origin}${DAD_MCP_PATH}`,
+      // No resource means the token route issues an image-MCP token, which the DAD MCP doesn't accept.
+      ...(image ? { scope: "mcp" } : { scope: DAD_MCP_SCOPE, resource: `${origin}${DAD_MCP_PATH}` }),
       accountEmail: who.name,
     });
     return backToClaude(p, { code }, secure);
