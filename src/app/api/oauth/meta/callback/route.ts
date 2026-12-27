@@ -1,9 +1,10 @@
 /**
- * Facebook Login callback: verify the CSRF state cookie, exchange the code for
+ * Facebook Login callback: check the owner is signed in, verify the CSRF state cookie, exchange the code for
  * a long-lived Meta token, capture the user + granted ad accounts, and store
  * the connection. Redirects back to the dashboard Integrations panel.
  */
 import { NextResponse, type NextRequest } from "next/server";
+import { ownerAuthStatus } from "@/lib/auth-ingest";
 import {
   verifyState,
   exchangeCodeForToken,
@@ -23,7 +24,7 @@ function origin(req: NextRequest): string {
 }
 
 function back(o: string, params: Record<string, string>): NextResponse {
-  const u = new URL(`${o}/`);
+  const u = new URL(`${o}/?tab=integrations`);
   for (const [k, v] of Object.entries(params)) u.searchParams.set(k, v);
   const res = NextResponse.redirect(u.toString(), { status: 302 });
   res.cookies.set("meta_oauth_state", "", { path: "/", maxAge: 0 });
@@ -38,6 +39,10 @@ export async function GET(req: NextRequest) {
   const fbError = url.searchParams.get("error_description") || url.searchParams.get("error");
 
   if (fbError) return back(o, { meta: "error", reason: fbError.slice(0, 140) });
+
+  if (ownerAuthStatus(req) !== 200) {
+    return back(o, { meta: "error", reason: "Sign in as the dashboard's owner, then connect again." });
+  }
 
   const cookieState = req.cookies.get("meta_oauth_state")?.value ?? "";
   if (!code || !state || state !== cookieState || !verifyState(state)) {

@@ -1,10 +1,10 @@
 /**
- * Begin the "Login with Facebook" flow: validate the admin password (v1
- * single-tenant gate), set a signed CSRF state cookie, and redirect to the
+ * Begin the "Login with Facebook" flow: check that the owner is signed in
+ * (Google), set a signed CSRF state cookie, and redirect to the
  * Facebook Login dialog. The dialog returns to /api/oauth/meta/callback.
  */
 import { NextResponse, type NextRequest } from "next/server";
-import { ADMIN_PASSWORD, safeStringEq } from "@/lib/mcp-oauth";
+import { ownerAuthStatus } from "@/lib/auth-ingest";
 import {
   metaOAuthConfigured,
   buildAuthUrl,
@@ -20,17 +20,15 @@ function origin(req: NextRequest): string {
   return `${url.protocol}//${url.host}`;
 }
 
+/** The browser is on its way to Facebook, so a refusal goes back to the tab's own banner, not a bare JSON page. */
+function refuse(req: NextRequest, reason: string): NextResponse {
+  return NextResponse.redirect(`${origin(req)}/?${new URLSearchParams({ tab: "integrations", meta: "error", reason })}`, { status: 302 });
+}
+
 export function GET(req: NextRequest) {
-  const url = new URL(req.url);
-  const admin = url.searchParams.get("admin") ?? "";
-  if (!admin || !safeStringEq(admin, ADMIN_PASSWORD)) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  if (ownerAuthStatus(req) !== 200) return refuse(req, "Sign in as the dashboard's owner, then connect again.");
   if (!metaOAuthConfigured()) {
-    return NextResponse.json(
-      { error: "Meta OAuth not configured (set META_OAUTH_APP_ID, META_OAUTH_CLIENT_SECRET)." },
-      { status: 503 },
-    );
+    return refuse(req, "Meta OAuth not configured (set META_OAUTH_APP_ID, META_OAUTH_CLIENT_SECRET).");
   }
 
   const o = origin(req);

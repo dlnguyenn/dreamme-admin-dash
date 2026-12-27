@@ -2,7 +2,7 @@
  * Feature Requests → email the dev a link whenever a ticket is created
  * (Create ticket in the Support Inbox, the tab's Add request button, or the
  * ingest API). The link opens the ticket in the dash; the Feature Requests
- * tab is admin-only, so the reader still needs the admin password.
+ * tab is admin-only, so the reader still has to be signed in.
  *
  * The body carries the brief (what they want, what it needs) but nothing
  * that identifies the customer: no name, email, plan or quote. That stays
@@ -67,7 +67,7 @@ export function buildFeatureRequestEmail(params: {
   }
   lines.push(
     `Open the ticket: ${url}`,
-    "(Feature Requests is admin-only, so sign in with the admin password.)",
+    "(Feature Requests is admin-only, so sign in with your Google account.)",
   );
 
   return {

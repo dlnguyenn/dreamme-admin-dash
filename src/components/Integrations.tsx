@@ -14,10 +14,14 @@ interface MetaConnectionPublic {
   updated_at?: string;
 }
 
+const REFUSED: Record<number, string> = {
+  401: "Your sign-in has expired. Reload the page and sign in again.",
+  403: "Only the dashboard's owner can manage the Facebook connection. Sign in with the owner's Google account.",
+};
+
 export function Integrations() {
-  const [adminPw, setAdminPw] = React.useState("");
   const [status, setStatus] = React.useState<MetaConnectionPublic | null>(null);
-  const [loading, setLoading] = React.useState(false);
+  const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
   const [banner, setBanner] = React.useState<{ kind: "ok" | "err"; text: string } | null>(null);
 
@@ -36,51 +40,43 @@ export function Integrations() {
     }
   }, []);
 
-  const loadStatus = React.useCallback(async (pw: string) => {
-    if (!pw) return;
+  const loadStatus = React.useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(`/api/integrations/meta?admin=${encodeURIComponent(pw)}`, { cache: "no-store" });
-      if (res.status === 401) {
-        setError("Wrong admin password.");
+      const res = await fetch("/api/integrations/meta", { cache: "no-store" });
+      if (REFUSED[res.status]) {
+        setError(REFUSED[res.status]);
         setStatus(null);
         return;
       }
       if (!res.ok) throw new Error(`status ${res.status}`);
       setStatus((await res.json()) as MetaConnectionPublic);
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(`Couldn't load the connection: ${e instanceof Error ? e.message : String(e)}`);
     } finally {
       setLoading(false);
     }
   }, []);
 
+  React.useEffect(() => {
+    loadStatus();
+  }, [loadStatus]);
+
   const connect = () => {
-    if (!adminPw) {
-      setError("Enter the admin password first.");
-      return;
-    }
-    window.location.href = `/api/oauth/meta/start?admin=${encodeURIComponent(adminPw)}`;
+    window.location.href = "/api/oauth/meta/start";
   };
 
   const disconnect = async () => {
-    if (!adminPw) {
-      setError("Enter the admin password first.");
-      return;
-    }
     if (!window.confirm("Disconnect the Meta account? The MCP will fall back to the env token (if any).")) return;
     setLoading(true);
     try {
-      const res = await fetch("/api/integrations/meta", {
-        method: "DELETE",
-        headers: { "x-admin-password": adminPw },
-      });
-      if (!res.ok) throw new Error(`status ${res.status}`);
-      await loadStatus(adminPw);
+      const res = await fetch("/api/integrations/meta", { method: "DELETE" });
+      if (!res.ok) throw new Error(REFUSED[res.status] ?? `status ${res.status}`);
+      await loadStatus();
       setBanner({ kind: "ok", text: "Disconnected." });
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(`Couldn't disconnect: ${e instanceof Error ? e.message : String(e)}`);
     } finally {
       setLoading(false);
     }
@@ -129,31 +125,9 @@ export function Integrations() {
           Login with Facebook to grant ads access. Token is stored server-side and auto-refreshed.
         </div>
 
-        <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 16, flexWrap: "wrap" }}>
-          <input
-            type="password"
-            placeholder="Admin password"
-            value={adminPw}
-            onChange={(e) => setAdminPw(e.target.value)}
-            onBlur={() => loadStatus(adminPw)}
-            style={{
-              padding: "8px 12px",
-              borderRadius: 8,
-              border: "1px solid var(--line)",
-              background: "var(--bg)",
-              color: "var(--ink)",
-              fontSize: 13,
-              minWidth: 200,
-            }}
-          />
-          <button
-            onClick={() => loadStatus(adminPw)}
-            style={btnStyle("ghost")}
-            disabled={loading}
-          >
-            {loading ? "Checking…" : "Check status"}
-          </button>
-        </div>
+        {loading && !status && (
+          <div style={{ fontSize: 13, color: "var(--ink-3)", marginBottom: 16 }}>Checking…</div>
+        )}
 
         {error && (
           <div style={{ color: "var(--danger, red)", fontSize: 13, marginBottom: 12 }}>{error}</div>
@@ -187,16 +161,18 @@ export function Integrations() {
           </div>
         ) : null}
 
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          <button onClick={connect} style={btnStyle("primary")} disabled={loading}>
-            {status?.connected ? "Reconnect Facebook" : "Connect Facebook"}
-          </button>
-          {status?.connected && (
-            <button onClick={disconnect} style={btnStyle("ghost")} disabled={loading}>
-              Disconnect
+        {status && (
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <button onClick={connect} style={btnStyle("primary")} disabled={loading}>
+              {status?.connected ? "Reconnect Facebook" : "Connect Facebook"}
             </button>
-          )}
-        </div>
+            {status?.connected && (
+              <button onClick={disconnect} style={btnStyle("ghost")} disabled={loading}>
+                Disconnect
+              </button>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );
