@@ -14,6 +14,8 @@ import { formatOf, type DayPost, type DayResult, type FormatResults, type Organi
 
 const SHOWN = 5;
 const full = (n: number) => n.toLocaleString("en-US");
+const views = (n: number) => `${full(n)} ${n === 1 ? "view" : "views"}`;
+const columns = (thumbs: boolean) => `${thumbs ? "38px " : ""}minmax(0, 1.5fr) minmax(0, 1fr) minmax(84px, 0.7fr) 92px`;
 const numbers: React.CSSProperties = { fontVariantNumeric: "tabular-nums" };
 const strong: React.CSSProperties = { font: "600 14px/1.35 var(--font-ui)", color: "var(--ink)", ...numbers };
 const twoLines: React.CSSProperties = { display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" };
@@ -39,6 +41,7 @@ export function OrganicDays({ days, formats, soFar, postOf, isPhone, titleStyle,
     return post ? [{ ...g, post }] : [];
   });
   const shown = all ? won : won.slice(0, SHOWN);
+  const thumbs = shown.some((w) => w.post.thumbnail_url);
   const name = relative(d.date);
 
   return (
@@ -47,7 +50,7 @@ export function OrganicDays({ days, formats, soFar, postOf, isPhone, titleStyle,
         <h2 style={titleStyle} aria-live="polite">
           {name ? <>{name} <span style={{ color: "var(--ink-3)", fontWeight: 500 }}>{dayOf(d.date)}</span></> : dayOf(d.date)}
         </h2>
-        {soFar && <span style={{ ...small, ...numbers }}>{relative(soFar.date) ?? dayOf(soFar.date)} so far: {full(soFar.gained)} {soFar.gained === 1 ? "view" : "views"}</span>}
+        {soFar && <span style={{ ...small, ...numbers }}>{relative(soFar.date) === "Today" ? "Today so far" : `${dayOf(soFar.date)}, only part counted`}: {views(soFar.gained)}</span>}
       </div>
 
       <DayBars days={days} selected={d.date} isPhone={isPhone} onPick={(date) => { setPicked(date); setAll(false); }} />
@@ -57,23 +60,30 @@ export function OrganicDays({ days, formats, soFar, postOf, isPhone, titleStyle,
           <div style={label}>Views gained</div>
           <div style={{ font: "650 32px/1.1 var(--font-ui)", letterSpacing: "-0.03em", color: "var(--ink)", margin: "6px 0 4px", ...numbers }}>{full(d.gained)}</div>
           {before && <div style={{ ...small, ...numbers }}>{compare(d.gained, before)}</div>}
+          {Object.entries(d.unread).map(([p, n]) => (
+            <div key={p} style={{ ...small, marginTop: 2 }}>
+              {plural(n, `live ${platformName(p)} post`)} had no reading that day, so {n === 1 ? "its" : "their"} views are missing here.
+            </div>
+          ))}
 
           {won.length > 0 && (
-            <ul style={{ listStyle: "none", margin: "12px -8px 0", padding: 0 }}>
-              {shown.map((w) => <li key={w.post_id}><Row w={w} dayTotal={d.gained} isPhone={isPhone} onOpen={() => onOpen(won.map((x) => x.post), w.post_id)} /></li>)}
+            <>
+            {!isPhone && (
+              <div aria-hidden style={{ ...label, display: "grid", gridTemplateColumns: columns(thumbs), gap: 14, marginTop: 16 }}>
+                <span style={{ gridColumn: thumbs ? "span 2" : undefined }}>Post</span><span>Format</span><span>Share of the day</span><span style={{ textAlign: "right" }}>Views that day</span>
+              </div>
+            )}
+            <ul style={{ listStyle: "none", margin: isPhone ? "10px -8px 0" : "4px -8px 0", padding: 0 }}>
+              {shown.map((w) => <li key={w.post_id}><Row w={w} dayTotal={d.gained} isPhone={isPhone} thumbs={thumbs} onOpen={() => onOpen(won.map((x) => x.post), w.post_id)} /></li>)}
             </ul>
+            </>
           )}
           {won.length > SHOWN && (
             <button type="button" onClick={() => setAll(!all)} aria-expanded={all} style={{ minHeight: 44, padding: "0 16px", marginTop: 8, borderRadius: 10, border: "1px solid var(--line-2)", background: "var(--surface)", color: "var(--ink)", font: "600 13.5px var(--font-ui)", cursor: "pointer", width: isPhone ? "100%" : undefined }}>
               {all ? `Show top ${SHOWN}` : `Show all ${won.length}`}
             </button>
           )}
-          {Object.entries(d.unread).map(([p, n]) => (
-            <div key={p} style={{ ...small, marginTop: 12 }}>
-              {plural(n, `live ${platformName(p)} post`)} had no reading that day, so {n === 1 ? "its" : "their"} views are missing here.
-            </div>
-          ))}
-          <div style={{ ...small, marginTop: Object.keys(d.unread).length ? 4 : 12 }}>Days end at {dayEnd(d.date)}, so a post from later that evening counts on the next day.</div>
+          <div style={{ ...small, marginTop: 12 }}>Days end at {dayEnd(d.date)}, so a post from later that evening counts on the next day.</div>
         </Card>
 
         {formats.length > 0 && (
@@ -144,7 +154,7 @@ function Bar({ share, width }: { share: number; width?: number | string }) {
   );
 }
 
-function Row({ w, dayTotal, isPhone, onOpen }: { w: DayPost & { post: OrganicPost }; dayTotal: number; isPhone: boolean; onOpen: () => void }) {
+function Row({ w, dayTotal, isPhone, thumbs, onOpen }: { w: DayPost & { post: OrganicPost }; dayTotal: number; isPhone: boolean; thumbs: boolean; onOpen: () => void }) {
   const p = w.post;
   const share = dayTotal ? w.gained / dayTotal : 0;
   const percent = share > 0 && share < 0.01 ? "under 1%" : `${Math.round(share * 100)}%`;
@@ -152,7 +162,7 @@ function Row({ w, dayTotal, isPhone, onOpen }: { w: DayPost & { post: OrganicPos
   const when = w.isNew ? "New that day" : p.posted_at ? `Posted ${day(p.posted_at)}` : "";
   const who = <span style={{ ...strong, ...ellipsis, display: "block" }}>{p.account_name ?? "No account"}, {platformName(p.platform)}</span>;
   const line = <span style={{ ...small, ...twoLines, color: "var(--ink-2)" }}>{p.first_line ?? p.video}</span>;
-  const thumb = (
+  const thumb = thumbs && (
     <span style={{ width: 38, height: 54, borderRadius: 7, overflow: "hidden", background: "#2a2420", display: "grid", placeItems: "center", color: "rgba(255,255,255,0.82)" }}>
       {p.thumbnail_url
         // eslint-disable-next-line @next/next/no-img-element
@@ -165,24 +175,24 @@ function Row({ w, dayTotal, isPhone, onOpen }: { w: DayPost & { post: OrganicPos
 
   if (isPhone) {
     return (
-      <button type="button" className="op-row" aria-label={spoken} onClick={onOpen} style={{ ...button, gridTemplateColumns: "38px minmax(0, 1fr)", gap: 12, alignItems: "start" }}>
+      <button type="button" className="op-row" aria-label={spoken} onClick={onOpen} style={{ ...button, gridTemplateColumns: thumbs ? "38px minmax(0, 1fr)" : "minmax(0, 1fr)", gap: 12, alignItems: "start" }}>
         {thumb}
         <span style={{ display: "grid", gap: 3, minWidth: 0 }}>
-          <span style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>{who}<span style={strong}>{full(w.gained)}</span></span>
+          <span style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>{who}<span style={{ ...strong, whiteSpace: "nowrap" }}>{views(w.gained)}</span></span>
           {line}
           <span style={{ ...small, display: "flex", justifyContent: "space-between", gap: 8 }}><span style={ellipsis}>{format}</span><span style={{ whiteSpace: "nowrap" }}>{when}</span></span>
-          <span style={{ ...small, display: "flex", alignItems: "center", gap: 8 }}><Bar share={share} width={90} />{percent}<span style={{ marginLeft: "auto" }}>{full(w.total)} in total</span></span>
+          <span style={{ ...small, display: "flex", alignItems: "center", gap: 8 }}><Bar share={share} width={90} />{percent} of the day{!w.isNew && <span style={{ marginLeft: "auto" }}>{full(w.total)} by then</span>}</span>
         </span>
       </button>
     );
   }
   return (
-    <button type="button" className="op-row" aria-label={spoken} onClick={onOpen} style={{ ...button, gridTemplateColumns: "38px minmax(0, 1.5fr) minmax(0, 1fr) minmax(84px, 0.7fr) 84px", gap: 14 }}>
+    <button type="button" className="op-row" aria-label={spoken} onClick={onOpen} style={{ ...button, gridTemplateColumns: columns(thumbs), gap: 14 }}>
       {thumb}
       <span style={{ minWidth: 0 }}>{who}{line}</span>
       <span style={{ minWidth: 0 }}><span style={{ ...strong, font: "500 13.5px/1.35 var(--font-ui)", ...twoLines }}>{format}</span><span style={small}>{when}</span></span>
       <span style={{ ...small, display: "flex", alignItems: "center", gap: 8 }}><Bar share={share} /><span style={{ minWidth: 30, textAlign: "right" }}>{percent}</span></span>
-      <span style={{ textAlign: "right" }}><span style={{ ...strong, display: "block" }}>{full(w.gained)}</span><span style={small}>{full(w.total)} in total</span></span>
+      <span style={{ textAlign: "right" }}><span style={{ ...strong, display: "block" }}>{full(w.gained)}</span>{!w.isNew && <span style={small}>{full(w.total)} by then</span>}</span>
     </button>
   );
 }
@@ -204,7 +214,7 @@ function Formats({ f, postOf }: { f: FormatResults; postOf: (id: string) => Orga
           const what = best?.story_label?.split(": ").slice(1).join(": ");
           return (
             <li key={x.format} style={{ marginTop: 16 }}>
-              <div style={{ display: "flex", justifyContent: "space-between", gap: 10, ...strong }}><span>{x.format}</span><span>{full(x.typical)}</span></div>
+              <div style={{ display: "flex", justifyContent: "space-between", gap: 10, ...strong }}><span>{x.format}</span><span style={{ whiteSpace: "nowrap" }}>{views(x.typical)}</span></div>
               <div style={{ margin: "6px 0 5px" }}><Bar share={x.typical / top} width="100%" /></div>
               <div style={{ ...small, ...numbers }}>{plural(x.posts, "post")}, best {full(x.best.views)}{best?.account_name && what ? ` (${best.account_name}, ${what})` : ""}</div>
             </li>
