@@ -92,6 +92,25 @@ describe("steps in the app", () => {
   });
 });
 
+describe("weights before joining (2026-12-29)", () => {
+  it("knows the starting weight fix and that past days can be logged, on both phones", async () => {
+    for (const p of ["ios", "android", null] as const) {
+      const g = appStepsGuidance(p);
+      expect(g).toContain("Change Starting Weight to what they weighed when they started");
+      expect(g).toContain("Logging a weight for a past day works");
+      expect(g).toContain("tap Keep it. (Only someone who typed the wrong weight");
+      expect(g.indexOf("counted from Starting Weight")).toBeLessThan(g.indexOf("Logging a weight for a past day"));
+    }
+  });
+  it("may not claim the app can't do something, or ask for what is already saved", async () => {
+    await run(null);
+    const { system } = model.calls[0];
+    expect(system).toContain("Never say the app doesn't have something");
+    expect(system).toContain("Never ask for something already saved in their account");
+    expect(system).not.toContain("Could you send me your starting weight");
+  });
+});
+
 describe("ideas, app facts and deletions (Dan, 2026-12-22)", () => {
   it("answers an idea with we'll see, never noted", async () => {
     await run(null);
