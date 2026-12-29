@@ -128,7 +128,7 @@ export function hasEnthusiasm(text: string): boolean {
  * humanizer's voice sample. Names and facts are made up.
  */
 export const VOICE_EXAMPLES = `"Hi Jo! I've cancelled your trial, so you won't be charged on July 31. Thanks for giving DreamMe a try, and if you ever have feedback, message me anytime, I read every email myself :)"
-"Hi Jo! Those two numbers should match, so something's off. Could you send me your starting weight and the last weight you logged? I'll check what the app is doing with them & get back to you. Anything else you notice, just reply here, I read all of these personally!"
+"Hi Jo! That reminder shouldn't be showing up twice, so I'll take a look at what's going on & get back to you. Anything else you notice, just reply here, I read all of these personally!"
 "Hi Jo, sorry about the double charge. I've refunded the second one, so it should be back on your card in a few days. We're a tiny team & I read every email myself, so if anything else feels off, tell me!"`;
 
 /**
@@ -540,6 +540,13 @@ const RECIPE_FACT = `- Recipes: there is no "makes 4 servings" setting. They can
 const DOCTOR_REPORT_FACT = `- A summary for their doctor or provider: 1. Go to the Treatment tab. 2. Tap Doctor Visit Report. 3. Pick how far back to go, like 30 days. 4. Tap Create PDF. It is part of the paid plan, so say that if they aren't subscribed.`;
 // iPhone only: Android didn't have version 1.7.0 yet on 2026-12-22. Give it to everyone once it does.
 const CARBS_FAT_FACT = `- Carbs and fat, on an iPhone: they show on Home right under calories and add up from the food they log. If they don't see them: 1. Update DreamMe in the App Store. 2. On Home, tap the gear icon at the top right. 3. Tap Daily Lifestyle Goals. 4. Under DAILY LIMITS, turn on Show carbs and fat. The limits can be changed on that screen too. This is for iPhone only: if you don't know which phone they have, say it's on iPhone.`;
+/**
+ * 2026-12-29: a draft said "there's no way to log a past date for weight", which
+ * is wrong, and another gave the steps in an order that leaves the total at 0%.
+ * Read from the app's code (lib/startingWeight.ts, LogWeightModal, WeightGoalsScreen).
+ */
+const STARTING_WEIGHT_FACT = `- Total lost or percent to goal looks wrong, or they lost weight before they got the app: both are counted from Starting Weight, which sign-up sets to what they weighed that day. They can change it: 1. Tap the gear icon at the top right of Home. 2. Tap Weight Goals. 3. Change Starting Weight to what they weighed when they started. 4. Tap Save. 5. If it asks "Change your first weigh-in too?", tap Keep it. (Only someone who typed the wrong weight at sign-up taps Change it too. For anyone who lost weight before joining it would wipe out a real weigh-in, so never tell them to.) Adding an older weigh-in does not change the total or the percent, so always give these steps first.`;
+const PAST_WEIGHT_FACT = `- Logging a weight for a past day works: 1. Tap + on Home. 2. Tap Log Weight. 3. Tap the date and pick the day. 4. Type the weight and tap Log Weight. It shows on their weight chart.`;
 const NOT_IN_APP_FACT = `- Not in the app today, so treat a request for one as an idea: a daily total for sugar, choosing your own injection spots (the list is fixed), adding friends, and having the scanner open on Barcode (it always opens on Food).`;
 // Take out once davngu28/DreamMe#182 is released.
 const LARGE_TEXT_FACT = `- Food names cut off or squeezed in Today's Log, on an iPhone: this happens when the iPhone's text size is set large. What they logged is still saved. They can make the text smaller in DreamMe only: 1. Open the iPhone's Settings and tap Accessibility. 2. Scroll down and tap Per-App Settings. 3. Tap Add App and choose DreamMe. 4. Tap DreamMe, then Larger Text, and pick a smaller size. 5. Close DreamMe fully and open it again. Don't say whether a fix is planned.`;
@@ -547,7 +554,9 @@ const LARGE_TEXT_FACT = `- Food names cut off or squeezed in Today's Log, on an 
 export function appStepsGuidance(platform: "ios" | "android" | null): string {
   return `HOW TO DO IT IN THE APP: when one of the facts below answers them, or gives a way around their problem, both drafts give it, as numbered steps, each on its own line, with one tap per step and the button names exactly as written here, then one short line on what to do if it doesn't work. Steps can make a draft longer than usual.
 Only give steps for the app that are written in these instructions. For anything else, never guess a button, menu or screen name: say Dan will check.
-${[SERVING_FACT, LOGGED_SERVING_FACT, RECIPE_FACT, DOCTOR_REPORT_FACT, PHOTO_FACT, NOT_IN_APP_FACT, ...(platform === "android" ? [] : [CARBS_FAT_FACT, LARGE_TEXT_FACT])].join("\n")}`;
+Never say the app doesn't have something, can't do something, or that there is no way to do it, unless a fact below says so. This beats the IDEAS and SEVERAL IDEAS rules. You can't see the app, and "not in the facts below" doesn't mean "not in the app". Asked whether or how it can be done: say Dan will check and get back to them. Suggested as an idea: use the "we'll see" line without saying it isn't there today.
+Never ask for something already saved in their account, like their weights, doses or food logs, when an account was found: say Dan will look at it.
+${[STARTING_WEIGHT_FACT, PAST_WEIGHT_FACT, SERVING_FACT, LOGGED_SERVING_FACT, RECIPE_FACT, DOCTOR_REPORT_FACT, PHOTO_FACT, NOT_IN_APP_FACT, ...(platform === "android" ? [] : [CARBS_FAT_FACT, LARGE_TEXT_FACT])].join("\n")}`;
 }
 
 /**
