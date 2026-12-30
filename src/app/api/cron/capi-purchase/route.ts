@@ -6,6 +6,9 @@
  * original_transaction_id, next to the Subscribe RevenueCat already sends. All
  * decisions are in src/lib/capi-purchase.ts.
  *
+ * Web quiz sales go out as website events and have their own switch and start
+ * time (web_enabled, web_started_at, migration 0183).
+ *
  * Each event is claimed in capi_purchase_log before it is sent, so overlapping
  * ticks can't both send it. Errors and responses never carry the Meta token or
  * anything that identifies a person. Payments whose webhook arrives more than 7
@@ -69,7 +72,7 @@ async function fetchRows(since: number): Promise<PurchaseRow[]> {
     `rc_events?select=id,type,period_type,store,environment,product_id,original_transaction_id,price_usd,event_at,received_at,` +
     `is_trial_conversion:raw->event->is_trial_conversion,is_family_share:raw->event->is_family_share,` +
     `attrs:raw->event->subscriber_attributes` +
-    `&environment=eq.PRODUCTION&period_type=eq.NORMAL&store=eq.APP_STORE` +
+    `&environment=eq.PRODUCTION&period_type=eq.NORMAL&store=in.(APP_STORE,RC_BILLING)` +
     `&event_at=gte.${new Date(since).toISOString()}&order=event_at.asc&limit=1000`;
   // Filters match rc_events_direct_starts_idx (0160) and rc_events_trial_conversions_idx (0162).
   const [direct, conversions] = await Promise.all([
@@ -145,11 +148,11 @@ async function send(it: PurchaseItem, token: string): Promise<{ ok: boolean; res
 
 function dryRunReport(rows: PurchaseRow[], items: PurchaseItem[], hours: number) {
   const toSend = items.filter((i) => i.verdict === "send");
-  const byValue = new Map<string, { value: number; currency: string; product_id: string | null; kind: string; n: number }>();
+  const byValue = new Map<string, { source: string; value: number; currency: string; product_id: string | null; kind: string; n: number }>();
   const keyCounts: Record<string, number> = {};
   for (const { row, event } of toSend) {
     const { value, currency } = event.custom_data;
-    const g = { value, currency, product_id: row.product_id, kind: purchaseKind(row), n: 0 };
+    const g = { source: event.action_source, value, currency, product_id: row.product_id, kind: purchaseKind(row), n: 0 };
     const id = JSON.stringify(g);
     if (!byValue.has(id)) byValue.set(id, g);
     byValue.get(id)!.n++;
@@ -167,6 +170,7 @@ function dryRunReport(rows: PurchaseRow[], items: PurchaseItem[], hours: number)
     match_key_counts: keyCounts,
     by_value: [...byValue.values()].sort((a, b) => b.n - a.n || b.value - a.value),
     samples: toSend.slice(0, 3).map((i) => redactEvent(i.event)),
+    web_samples: toSend.filter((i) => i.event.action_source === "website").slice(0, 3).map((i) => redactEvent(i.event)),
   };
 }
 
@@ -188,19 +192,23 @@ async function handleGET(req: Request) {
     const rows = await fetchRows(since);
     // As if go-live were at the start of the window. The too-old rule is off so
     // a 14-day lookback is reported in full; a real run would skip those rows.
-    return NextResponse.json(dryRunReport(rows, selectPurchases(rows, { now, cutoff: since, skipTooOld: true }), hours));
+    return NextResponse.json(dryRunReport(rows, selectPurchases(rows, { now, cutoff: since, webCutoff: since, skipTooOld: true }), hours));
   }
 
-  const [config] = await sb<{ enabled: boolean; started_at: string | null }>(
-    "capi_purchase_config?select=enabled,started_at&limit=1",
+  // select=* so this still runs before migration 0183 adds the web columns.
+  const [config] = await sb<{ enabled: boolean; started_at: string | null; web_enabled?: boolean; web_started_at?: string | null }>(
+    "capi_purchase_config?select=*&limit=1",
   );
-  if (!config?.enabled || !config.started_at) {
+  // Infinity = off: no payment is ever after it.
+  const cutoff = config?.enabled && config.started_at ? Date.parse(config.started_at) : Infinity;
+  const webCutoff = config?.web_enabled && config.web_started_at ? Date.parse(config.web_started_at) : Infinity;
+  const earliest = Math.min(cutoff, webCutoff);
+  if (!Number.isFinite(earliest)) {
     return NextResponse.json({ ok: true, enabled: false, sent: 0 });
   }
 
-  const cutoff = Date.parse(config.started_at);
-  const rows = await fetchRows(Math.max(cutoff, now - MAX_EVENT_AGE_MS));
-  const items = selectPurchases(rows, { now, cutoff });
+  const rows = await fetchRows(Math.max(earliest, now - MAX_EVENT_AGE_MS));
+  const items = selectPurchases(rows, { now, cutoff, webCutoff });
   const log = await fetchLog(items.map((i) => i.oid));
   const steps = items.map((it) => ({ it, seen: log.get(it.oid), step: nextStep(it.verdict, log.get(it.oid), now) }));
 
