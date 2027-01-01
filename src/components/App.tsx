@@ -46,6 +46,7 @@ const AppleAds = dynamic(() => import("./asa/AppleAds").then((m) => m.AppleAds),
 const AsoTab = dynamic(() => import("./aso/AsoTab").then((m) => m.AsoTab), { ssr: false, loading: TabLoading });
 const CompetitorAdsTab = dynamic(() => import("./competitor-ads/CompetitorAdsTab").then((m) => m.CompetitorAdsTab), { ssr: false, loading: TabLoading });
 const AprilPlan = dynamic(() => import("./plan/AprilPlan").then((m) => m.AprilPlan), { ssr: false, loading: TabLoading });
+const WebQuiz = dynamic(() => import("./web-quiz/WebQuiz").then((m) => m.WebQuiz), { ssr: false, loading: TabLoading });
 const Errors = dynamic(() => import("./errors/Errors").then((m) => m.Errors), { ssr: false, loading: TabLoading });
 const CreatorsTab = dynamic(() => import("./CreatorsTab").then((m) => m.CreatorsTab), { ssr: false, loading: TabLoading });
 const OrganicPipeline = dynamic(() => import("./OrganicPipeline").then((m) => m.OrganicPipeline), { ssr: false, loading: TabLoading });
@@ -507,6 +508,8 @@ export function App() {
     screen = role === "admin"
       ? <ClipperAdmin />
       : <ComingSoon item={currentItem} />;
+  } else if (current === "web-quiz") {
+    screen = role === "admin" ? <WebQuiz /> : <ComingSoon item={currentItem} />;
   } else if (current === "errors") {
     screen = role === "admin" ? <Errors /> : <ComingSoon item={currentItem} />;
   } else if (current === "creators") {
