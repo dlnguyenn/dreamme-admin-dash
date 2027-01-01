@@ -45,6 +45,7 @@ export type DashId =
   | "experiments"
   | "app-analytics"
   | "errors"
+  | "web-quiz"
   | "synthid-research"
   | "image-studio"
   | "accessory-studio"
@@ -91,6 +92,8 @@ export const NAV_ITEMS: NavItem[] = [
   { id: "stepdown", label: "Meta Switchback", icon: "Flask", status: "live", desc: "Meta holdout: spend vs plan, cost per extra trial", adminOnly: true },
   { id: "competitor-ads", label: "Competitor ads", icon: "Search", status: "live", desc: "What MeAgain, Shotsy and other GLP-1 apps run on Meta: delivery ranks, breakouts, creators, store pages, hooks", adminOnly: true },
   { id: "creatives", label: "Creatives", icon: "Image", status: "live", desc: "Meta ad performance + qualified CPA", adminOnly: true },
+  // adminOnly: ad names, and who bought what plan. No names or answers in it (src/lib/web-quiz/visits.ts).
+  { id: "web-quiz", label: "Web quiz", icon: "Layers", status: "live", desc: "Who goes through the web quiz, how long each screen takes and where they leave", adminOnly: true },
   { id: "growth", label: "Growth AI", icon: "Spark", status: "live", desc: "Creative analytics + AI marketing brain", adminOnly: true },
   { id: "trial-emails", label: "Trial Emails", icon: "Send", status: "live", desc: "Day-0 and day-1 trialist emails, half held back", adminOnly: true },
   { id: "plan", label: "April Plan", icon: "Chart", status: "live", desc: "Scorecard, value per trial, clippers, experiments, P&L", adminOnly: true },
