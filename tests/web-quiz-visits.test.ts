@@ -23,16 +23,32 @@ describe("web quiz visits", () => {
     expect(worstStep(s)).toBeNull();
     expect([outcome(here, NOW), outcome(buyer, NOW)]).toEqual(["here", "paid"]);
   });
-  it("names the screen most people leave from", () => {
-    const s = stepStats([visit([["start", 1]]), visit([["start", 1], ["email", 1]]), visit([["start", 1], ["email", 1]])], NOW);
-    expect(worstStep(s)?.id).toBe("email");
+  it("ranks screens after the first by the share who left", () => {
+    const many = (k: number, path: [string, number][]) => Array.from({ length: k }, () => visit(path));
+    // First loses 20 of 40, email 4 of 20 (20%), price page 6 of 12 (50%).
+    const vs = [...many(20, [["start", 1]]), ...many(8, [["start", 1], ["email", 1]]), ...many(6, [["start", 1], ["email", 1], ["plans", 1]]), ...many(6, [["start", 1], ["email", 1], ["plans", 1], ["paid", 1]])];
+    const s = stepStats(vs, NOW);
+    expect(worstStep(s)?.id).toBe("plans");
+    expect(finding(vs, s, NOW)).toBe("20 of 40 left on the first screen. After that, the biggest drop is at Price page (6 of the 12 who got there)");
   });
-  it("says the finding in one line", () => {
+  it("does not let one person out of two outrank a real drop", () => {
+    const many = (k: number, path: [string, number][]) => Array.from({ length: k }, () => visit(path));
+    const vs = [...many(5, [["start", 1], ["email", 1]]), ...many(13, [["start", 1], ["email", 1], ["plans", 1], ["paid", 1]]), visit([["start", 1], ["email", 1], ["gift", 1]]), visit([["start", 1], ["email", 1], ["gift", 1], ["plans", 1], ["paid", 1]])];
+    expect(worstStep(stepStats(vs, NOW))?.id).toBe("email");
+  });
+  it("says plain things for small or odd sets", () => {
     const say = (vs: VisitRow[]) => finding(vs, stepStats(vs, NOW), NOW);
     expect(say([])).toBe("No visitors match these filters");
     expect(say([visit([["start", 1], ["paid", 1]])])).toBe("This visitor paid");
-    expect(say([visit([["start", 1]]), visit([["start", 1], ["email", 1]])])).toContain("No one screen stands out");
-    expect(say([visit([["start", 1]]), visit([["start", 1], ["email", 1]]), visit([["start", 1], ["email", 1]])])).toBe("The biggest drop is at Email (2 of the 2 who got there)");
+    expect(say([visit([["start", 1]], 1)])).toBe("Nobody has left yet out of 1 visitor");
+    expect(say([visit([["start", 1]])])).toBe("1 of 1 left on the first screen");
+    expect(say([visit([["start", 1], ["email", 1]])])).toBe("The biggest drop is at Plan date and email (1 of the 1 who got there)");
+  });
+  it("gives people 15 minutes on the payment page and never invents a time there", () => {
+    const paying = visit([["start", 1], ["checkout", 0]], 10);
+    const gone = visit([["start", 1], ["checkout", 0]], 20);
+    expect([outcome(paying, NOW), outcome(gone, NOW)]).toEqual(["here", "left"]);
+    expect(at(stepStats([gone], NOW), "checkout")).toMatchObject({ reached: 1, left: 1, medianMs: null });
   });
   it("calls a stay slow only against what most people take", () => {
     expect([isSlow(60_000, 10_000), isSlow(60_000, 30_000), isSlow(9_000, 1_000), isSlow(60_000, null)]).toEqual([true, false, false, false]);

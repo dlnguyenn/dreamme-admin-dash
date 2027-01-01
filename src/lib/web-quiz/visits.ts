@@ -1,7 +1,7 @@
 /**
  * Web quiz visits (dreamme.life/start), one row per visit in the consumer table
  * web_quiz_visits. No names, emails, answers or buyer ids are in it. Screens
- * that only some answers show are counted with the screen before them, so a
+ * that only some answers show are counted with a screen everyone sees, so a
  * path never shows an answer.
  */
 export const STEPS = [
@@ -33,7 +33,7 @@ export const STEPS = [
   { id: "motivations", label: "Motivations" },
   { id: "yourday", label: "A day with Sushi" },
   { id: "loading", label: "Building the plan" },
-  { id: "email", label: "Email" },
+  { id: "email", label: "Plan date and email" },
   { id: "result", label: "Their plan" },
   { id: "review", label: "Reviews" },
   { id: "gift", label: "Gift" },
@@ -64,14 +64,18 @@ export interface Visit extends VisitRow {
 
 /** Nothing heard for this long means they left. The page reports on each new screen and when it is hidden or closed. */
 export const STILL_THERE_MS = 2 * 60_000;
+/** The payment page is not ours and reports nothing, so give people time to pay. */
+export const STILL_PAYING_MS = 15 * 60_000;
 
 export type Outcome = "paid" | "here" | "left";
 export function outcome(v: VisitRow, now: number): Outcome {
   if (v.path.some(([id]) => id === "paid")) return "paid";
-  return now - Date.parse(v.seen_at) < STILL_THERE_MS ? "here" : "left";
+  return now - Date.parse(v.seen_at) < (lastStep(v) === "checkout" ? STILL_PAYING_MS : STILL_THERE_MS) ? "here" : "left";
 }
 
 export const lastStep = (v: VisitRow) => v.path[v.path.length - 1]?.[0] ?? "start";
+/** Time on the payment page is only known once they come back from it. */
+export const unknownTime = (v: VisitRow, i: number) => i === v.path.length - 1 && v.path[i][0] === "checkout";
 export const furthest = (v: VisitRow) => Math.max(0, ...v.path.map(([id]) => stepIndex(id)));
 export const reached = (v: VisitRow, id: StepId) => v.path.some(([s]) => s === id);
 export const totalMs = (v: VisitRow) => v.path.reduce((a, [, ms]) => a + ms, 0);
@@ -104,16 +108,28 @@ export function stepStats(visits: VisitRow[], now: number): StepStat[] {
     const end = stepIndex(lastStep(v));
     for (const [i, ms] of sums) {
       by[i].reached++;
-      if (!(o === "here" && i === end)) by[i].times.push(ms);
+      if (!(i === end && (o === "here" || unknownTime(v, v.path.length - 1)))) by[i].times.push(ms);
     }
     if (o === "left" && end >= 0) by[end].left++;
   }
   return by.map(({ times, ...s }) => ({ ...s, medianMs: median(times) }));
 }
 
-/** The screen most people leave from. A tie goes to the earlier one; null when nobody has left. */
+const share = (s: StepStat) => (s.reached ? s.left / s.reached : 0);
+/** Fewer people than this on a screen is too few to rank it by share. */
+const MIN_REACHED = 10;
+
+/**
+ * The screen after the first that loses the biggest share of the people who
+ * reach it. The first screen always loses the most people from an ad, so it
+ * would hide every other problem. Null when nobody left after it.
+ */
 export function worstStep(stats: StepStat[]): StepStat | null {
-  return stats.reduce<StepStat | null>((w, s) => (s.left > (w?.left ?? 0) ? s : w), null);
+  const rest = stats.slice(1).filter((s) => s.left > 0);
+  const enough = rest.filter((s) => s.reached >= MIN_REACHED);
+  return enough.length
+    ? enough.reduce((w, s) => (share(s) > share(w) ? s : w))
+    : rest.reduce<StepStat | null>((w, s) => (s.left > (w?.left ?? 0) ? s : w), null);
 }
 
 /** "9 sec", "1 min 5 sec", "12 min". */
@@ -130,18 +146,15 @@ export const isSlow = (ms: number, typicalMs: number | null | undefined) => ms >
 /** The one-line answer at the top of the page. */
 export function finding(visits: VisitRow[], stats: StepStat[], now: number): string {
   const n = visits.length;
-  const people = (k: number) => (k === 1 ? "1 visitor" : `${k} visitors`);
   if (!n) return "No visitors match these filters";
-  const ranked = stats.filter((s) => s.left > 0).sort((a, b) => b.left - a.left);
-  const [a, b] = ranked;
-  if (!a) {
-    const paid = visits.filter((v) => outcome(v, now) === "paid").length;
-    if (paid === n) return n === 1 ? "This visitor paid" : `All ${n} of these visitors paid`;
-    return `Nobody has left yet out of ${people(n)}`;
-  }
-  if (b && b.left === a.left) return `No one screen stands out. The most any screen lost is ${a.left} of ${people(n)}`;
-  const part = (s: StepStat) => (s.reached === n ? `${s.left} of ${n} left there` : `${s.left} of the ${s.reached} who got there`);
-  return `The biggest drop is at ${a.label} (${part(a)})${b && b.left >= 2 ? `, then ${b.label} (${part(b)})` : ""}`;
+  const paid = visits.filter((v) => outcome(v, now) === "paid").length;
+  if (paid === n) return n === 1 ? "This visitor paid" : `All ${n} of these visitors paid`;
+  const first = stats[0];
+  const worst = worstStep(stats);
+  if (!first.left && !worst) return `Nobody has left yet out of ${n === 1 ? "1 visitor" : `${n} visitors`}`;
+  const after = worst && `the biggest drop is at ${worst.label} (${worst.left} of the ${worst.reached} who got there)`;
+  if (!first.left) return `T${after!.slice(1)}`;
+  return `${first.left} of ${first.reached} left on the first screen${after ? `. After that, ${after}` : ""}`;
 }
 
 /** Path entries with "went back" marked: an entry earlier in the quiz than the one before it. */

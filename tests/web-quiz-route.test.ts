@@ -50,6 +50,11 @@ describe("GET /api/web-quiz", () => {
     ads = () => json({ message: "boom" }, 500);
     expect((await get()).body.visits[0].ad_name).toBeNull();
   });
+  it("stops at the newest 10,000 and says there are more", async () => {
+    visits = () => json(Array.from({ length: 1000 }, () => row));
+    const { body } = await get();
+    expect([body.visits.length, body.more]).toEqual([10_000, true]);
+  });
   it("says recording has not started when the table is missing", async () => {
     visits = () => json({ code: "PGRST205" }, 404);
     expect((await get()).body).toMatchObject({ ok: true, notStarted: true, visits: [] });

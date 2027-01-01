@@ -12,7 +12,7 @@ import { Icons } from "../Icons";
 import { ErrorBanner, InfoWell, Segmented } from "../porcelain";
 import { ClearableFilter, Select } from "../competitor-ads/parts";
 import {
-  STEPS, duration, finding, furthest, isSlow, lastStep, outcome, reached, stepLabel, stepStats, timeline, totalMs, worstStep,
+  STEPS, duration, finding, furthest, isSlow, lastStep, outcome, reached, stepLabel, stepStats, timeline, totalMs, unknownTime, worstStep,
   type StepStat, type Visit,
 } from "@/lib/web-quiz/visits";
 import s from "./web-quiz.module.css";
@@ -22,6 +22,8 @@ interface Payload {
   visits: Visit[];
   /** The visits table is not in the app database yet. */
   notStarted?: boolean;
+  /** More visits than the page can hold; these are the newest. */
+  more?: boolean;
 }
 type Range = "today" | "7" | "30";
 type Who = "all" | "paid" | "price" | "early";
@@ -84,7 +86,6 @@ const VisitorRow = React.memo(function VisitorRow({ v, now, typical, open, onOpe
 function Screens({ stats, picked, onPick }: { stats: StepStat[]; picked: string | null; onPick: (id: string | null) => void }) {
   const [all, setAll] = React.useState(false);
   const worst = worstStep(stats);
-  const max = Math.max(1, worst?.left ?? 0);
   // Narrow screens show the five biggest drops until asked for the rest.
   const big = new Set(stats.filter((x) => x.left > 0).sort((a, b) => b.left - a.left).slice(0, 5).map((x) => x.id));
   return (
@@ -92,7 +93,7 @@ function Screens({ stats, picked, onPick }: { stats: StepStat[]; picked: string 
       <div className={s.stepHead}>
         <span>Screen</span>
         <span className={s.num}>Reached</span>
-        <span className={s.span2}>Left here</span>
+        <span className={s.span2} title="The bar is the share of people on that screen who left">Left here</span>
         <span className={s.num} title="The middle value: half of people took less, half took more">Typical time</span>
       </div>
       {stats.map((x) => {
@@ -102,7 +103,7 @@ function Screens({ stats, picked, onPick }: { stats: StepStat[]; picked: string 
             <span className={s.stepName} title={x.label}>{x.label}</span>
             <span className={s.num}>{x.reached}</span>
             <span className={s.stepLeft}>{x.left || ""}</span>
-            <span className={s.track}>{x.left > 0 && <b style={{ width: `${Math.max(3, Math.round((x.left / max) * 100))}%` }} />}</span>
+            <span className={s.track}>{x.left > 0 && <b style={{ width: `${Math.max(3, Math.round((x.left / x.reached) * 100))}%` }} />}</span>
             <span className={s.num}>{x.medianMs != null && x.id !== "paid" ? duration(x.medianMs) : ""}</span>
           </>
         );
@@ -124,7 +125,7 @@ function VisitorPath({ v, now, typical, onBack }: { v: Visit; now: number; typic
   const max = Math.max(1, ...v.path.map(([, ms]) => ms));
   const e = ending(v, now);
   return (
-    <section className={cx(s.card, s.side)} aria-label={`Visitor ${v.no}`}>
+    <section className={cx(s.card, s.side)} data-path aria-label={`Visitor ${v.no}`}>
       <div className={s.detail}>
         <Button size="sm" onClick={onBack}><Icons.ChevronLeft size={16} /> Back</Button>
         <h2>Visitor {v.no}</h2>
@@ -137,6 +138,7 @@ function VisitorPath({ v, now, typical, onBack }: { v: Visit; now: number; typic
         <h3>Their path, first screen at the top</h3>
         {timeline(v).map((x, i) => {
           const t = typical.get(x.id);
+          const unknown = unknownTime(v, i) && e.kind !== "paid";
           const slow = isSlow(x.ms, t);
           return (
             <div key={i} className={cx(s.stay, x.back && s.stayBack, slow && s.staySlow)}>
@@ -144,8 +146,8 @@ function VisitorPath({ v, now, typical, onBack }: { v: Visit; now: number; typic
                 <span className={s.stayName}>{x.back ? `Went back to ${x.label}` : x.label}</span>
                 {slow && <span className={cx(s.slowNote, s.slow)}>Slow. Most people take {duration(t!)}</span>}
               </span>
-              <span className={s.track}><b style={{ width: `${Math.max(3, Math.round((x.ms / max) * 100))}%` }} /></span>
-              <span className={s.num}>{duration(x.ms)}</span>
+              <span className={s.track}>{!unknown && <b style={{ width: `${Math.max(3, Math.round((x.ms / max) * 100))}%` }} />}</span>
+              <span className={s.num}>{unknown ? "not known" : duration(x.ms)}</span>
             </div>
           );
         })}
@@ -167,20 +169,22 @@ export function WebQuiz() {
   const [limit, setLimit] = React.useState(PAGE);
   const scroll = React.useRef(0);
 
+  const asked = React.useRef(0);
   const load = React.useCallback(async () => {
+    const mine = ++asked.current;
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch("/api/web-quiz?days=30", { cache: "no-store" });
+      const res = await fetch(`/api/web-quiz?days=${range === "today" ? 1 : range}`, { cache: "no-store" });
       const body = await res.json();
       if (!body.ok) throw new Error(body.error ?? `HTTP ${res.status}`);
-      setData(body);
+      if (mine === asked.current) setData(body);
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      if (mine === asked.current) setError(e instanceof Error ? e.message : String(e));
     } finally {
-      setLoading(false);
+      if (mine === asked.current) setLoading(false);
     }
-  }, []);
+  }, [range]);
   React.useEffect(() => void load(), [load]);
 
   const now = data ? Date.parse(data.now) : 0;
@@ -213,7 +217,7 @@ export function WebQuiz() {
   const openVisitor = React.useCallback((no: number) => {
     scroll.current = window.scrollY;
     setOpenNo(no);
-    if (window.matchMedia("(max-width: 1319px)").matches) window.scrollTo(0, 0);
+    if (window.matchMedia("(max-width: 1319px)").matches) requestAnimationFrame(() => document.querySelector("[data-path]")?.scrollIntoView({ block: "start" }));
   }, []);
   const close = React.useCallback(() => {
     const no = openNo;
@@ -234,14 +238,14 @@ export function WebQuiz() {
     <div>
       <PageHeader
         title="Web quiz"
-        subtitle="No names, emails or answers are saved. Screens that depend on an answer are counted with the one before."
+        subtitle="This view holds no names, emails or answers. Screens that depend on an answer are counted with the one next to them."
         actions={<Button onClick={() => void load()} disabled={loading}>{loading ? "Loading" : "Refresh"}</Button>}
       />
       {error && <ErrorBanner>{error}</ErrorBanner>}
       {data?.notStarted && <InfoWell>Recording is not switched on yet, so there are no visitors to show.</InfoWell>}
       {data && !data.notStarted && (
         <>
-          <p className={s.finding}>{visits.length ? finding(filtered, stats, now) : "No visitors in the last 30 days"}</p>
+          <p className={s.finding}>{finding(filtered, stats, now)}</p>
           <div className={s.filters}>
             <Segmented size="sm" value={range} onChange={(v) => change(setRange)(v as Range)} options={[{ value: "today", label: "Today" }, { value: "7", label: "7 days" }, { value: "30", label: "30 days" }]} />
             <Select label="Ad" value={ad} onChange={change(setAd)} options={[{ value: "all", label: "All ads" }, ...ads.map(([value, label]) => ({ value, label })), { value: "none", label: "No ad" }]} />
@@ -251,7 +255,7 @@ export function WebQuiz() {
           <div className={cx(s.cols, open && s.open)}>
             <section className={cx(s.card, s.list)} aria-label="Visitors">
               <div className={s.listHead}>
-                <h2>{listed.length === 1 ? "1 visitor" : `${listed.length} visitors`}, newest first</h2>
+                <h2>{listed.length === 1 ? "1 visitor" : `${listed.length} visitors`}, newest first{data.more ? ". Older ones don't fit" : ""}</h2>
                 <div className={s.legend}>
                   <span><i className={s.bgSlow} />Slow screen</span>
                   <span><i className={s.bgLeft} />Left</span>
