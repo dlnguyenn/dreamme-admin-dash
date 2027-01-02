@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readSource, summarizeAttribution } from "@/lib/attribution-reading";
+import { describeStarts, readSource, summarizeAttribution } from "@/lib/attribution-reading";
 import type { AttributionSection } from "@/lib/overview";
 
 const pct = (a: number, b: number) => (b ? Math.round((a / b) * 1000) / 10 : null);
@@ -18,6 +18,8 @@ function section(mix: Record<string, [number, number]>): AttributionSection {
       priorSharePct: pct(prior, prior7dTotal),
       trials: null,
       trialRatePct: null,
+      direct: null,
+      directRatePct: null,
     })),
     todayTotal,
     prior7dTotal,
@@ -28,6 +30,10 @@ function section(mix: Record<string, [number, number]>): AttributionSection {
     trialEventsOnDay: null,
     trialEventsFromEarlierCohorts: null,
     trialEventsUnattributed: null,
+    directTotal: null,
+    directEventsOnDay: null,
+    directEventsFromEarlierCohorts: null,
+    directEventsUnattributed: null,
   };
 }
 
@@ -107,5 +113,27 @@ describe("summarizeAttribution", () => {
   it("names the two biggest moves, strongest first", () => {
     const s = section({ a: [50, 100], b: [10, 300], c: [40, 300] });
     expect(say(s, false)).toBe("a was well above usual, and b was well below usual.");
+  });
+});
+
+describe("describeStarts", () => {
+  /** Jan 1, 2027, the day new iPhone users stopped getting a trial. */
+  const jan1 = { ...section({ facebook: [173, 900] }), unansweredToday: 3 };
+
+  it("adds the two paths and names each", () => {
+    expect(describeStarts({ ...jan1, trialsTotal: 11, directTotal: 23 }, true)).toEqual({
+      lead: "34 of 176 signups (19.3%)",
+      rest: "started a trial or bought directly so far: 11 trials and 23 direct buys. More trials usually follow within two days.",
+    });
+  });
+
+  it("names a failed lookup instead of counting it as 0", () => {
+    expect(describeStarts({ ...jan1, trialsTotal: 11 }, false).rest).toBe(
+      "started a trial. Direct buys couldn't be loaded.",
+    );
+    expect(describeStarts({ ...jan1, directTotal: 1 }, false).rest).toBe(
+      "bought directly. Trial numbers couldn't be loaded.",
+    );
+    expect(describeStarts(jan1, true).lead).toBe(null);
   });
 });
