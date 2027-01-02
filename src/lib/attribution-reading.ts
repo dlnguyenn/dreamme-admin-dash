@@ -92,3 +92,39 @@ export function summarizeAttribution(
     ? `${label(first.row.source)} and ${label(second.row.source)} ${isToday ? "are" : "were"} ${direction(first)}.`
     : `${label(first.row.source)} ${verb} ${direction(first)}, and ${label(second.row.source)} ${verb} ${direction(second)}.`;
 }
+
+const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/**
+ * The line under the table: how many of the day's signups took either path.
+ * `lead` is the bold part. A path whose lookup failed is named, never read as 0.
+ */
+export function describeStarts(
+  section: AttributionSection,
+  stillMaturing: boolean,
+): { lead: string | null; rest: string } {
+  const { trialsTotal: trials, directTotal: direct } = section;
+  if (trials == null && direct == null) {
+    return { lead: null, rest: "Trial and purchase numbers couldn't be loaded." };
+  }
+  const signups = section.todayTotal + section.unansweredToday;
+  const n = (trials ?? 0) + (direct ?? 0);
+  const rate = signups > 0 ? ` (${((n / signups) * 100).toFixed(1)}%)` : "";
+  const lead = `${n} of ${count(signups, "signup", "signups")}${rate}`;
+  const did =
+    direct == null
+      ? "started a trial"
+      : trials == null
+        ? "bought directly"
+        : "started a trial or bought directly";
+  const split =
+    trials != null && direct != null
+      ? `: ${count(trials, "trial", "trials")} and ${count(direct, "direct buy", "direct buys")}`
+      : "";
+  const tail = [
+    stillMaturing && trials != null ? " More trials usually follow within two days." : "",
+    trials == null ? " Trial numbers couldn't be loaded." : "",
+    direct == null ? " Direct buys couldn't be loaded." : "",
+  ].join("");
+  return { lead, rest: `${did}${stillMaturing ? " so far" : ""}${split}.${tail}` };
+}

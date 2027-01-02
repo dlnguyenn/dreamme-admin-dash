@@ -29,7 +29,7 @@
 import * as React from "react";
 import { useIsMobile } from "@/lib/useIsMobile";
 import type { AttributionSection, AttributionSeries } from "@/lib/overview";
-import { readSource, summarizeAttribution } from "@/lib/attribution-reading";
+import { describeStarts, readSource, summarizeAttribution } from "@/lib/attribution-reading";
 import { Icons } from "../Icons";
 import { Card, SectionHeader } from "../porcelain";
 import { EmptyState, fmtNum, fmtPct, referralLabel } from "./shared";
@@ -128,10 +128,17 @@ function gapWords(gap: number): string {
   return `${Math.abs(gap)} ${gap > 0 ? "more" : "fewer"}`;
 }
 
-/** Where a day's trial events came from, beyond that day's own signups. */
-function eventSplit(a: AttributionSection): string {
-  const earlier = a.trialEventsFromEarlierCohorts ?? 0;
-  const orphans = a.trialEventsUnattributed ?? 0;
+/** "4 of 14 (29%)". A failed lookup is a dash, never a confident 0. */
+function outOf(n: number | null, signups: number, ratePct: number | null, isMobile: boolean): string {
+  if (n == null) return "—";
+  if (isMobile || signups === 0) return fmtNum(n);
+  return `${fmtNum(n)} of ${fmtNum(signups)}${ratePct != null ? ` (${fmtPct(ratePct, 0)})` : ""}`;
+}
+
+/** Where a day's trials or direct buys came from, beyond that day's own signups. */
+function eventSplit(fromEarlier: number | null, unattributed: number | null): string {
+  const earlier = fromEarlier ?? 0;
+  const orphans = unattributed ?? 0;
   const parts = [
     earlier > 0 ? `${fmtNum(earlier)} from people who signed up earlier` : null,
     orphans > 0 ? `${fmtNum(orphans)} without an account` : null,
@@ -204,6 +211,7 @@ export function AttributionPanel({
   const canStepForward = offset > 0;
   const most = Math.max(1, ...viewing.rows.map((r) => r.today));
   const signups = viewing.todayTotal + viewing.unansweredToday;
+  const started = describeStarts(viewing, offset <= 1);
   const usualBasis = `Usual is the past 7 days' mix, applied to ${
     isToday ? "today's" : "that day's"
   } ${fmtNum(viewing.todayTotal)} answers`;
@@ -290,10 +298,13 @@ export function AttributionPanel({
                   <th scope="col" style={head}>
                     Signups
                   </th>
-                  <th scope="col" style={{ ...head, width: isMobile ? undefined : 170 }}>
-                    Started a trial
+                  <th scope="col" style={{ ...head, width: isMobile ? undefined : 140 }}>
+                    {isMobile ? "Trial" : "Started a trial"}
                   </th>
-                  <th scope="col" style={{ ...head, width: isMobile ? undefined : 230, paddingRight: 0 }}>
+                  <th scope="col" style={{ ...head, width: isMobile ? undefined : 140 }}>
+                    {isMobile ? "Bought" : "Bought directly"}
+                  </th>
+                  <th scope="col" style={{ ...head, width: isMobile ? undefined : 180, paddingRight: 0 }}>
                     {isMobile ? "Vs usual" : "Compared with usual"}
                   </th>
                 </tr>
@@ -333,21 +344,8 @@ export function AttributionPanel({
                         </span>
                       </td>
 
-                      {/* A failed trial lookup is a dash, never a confident 0. */}
-                      <td style={cell}>
-                        {r.trials == null ? (
-                          "—"
-                        ) : r.today === 0 ? (
-                          fmtNum(r.trials)
-                        ) : (
-                          <>
-                            {fmtNum(r.trials)} of {fmtNum(r.today)}
-                            {!isMobile && r.trialRatePct != null && (
-                              <> ({fmtPct(r.trialRatePct, 0)})</>
-                            )}
-                          </>
-                        )}
-                      </td>
+                      <td style={cell}>{outOf(r.trials, r.today, r.trialRatePct, isMobile)}</td>
+                      <td style={cell}>{outOf(r.direct, r.today, r.directRatePct, isMobile)}</td>
 
                       <td style={{ ...cell, paddingRight: 0 }}>
                         {reading.gap == null ? (
@@ -390,25 +388,16 @@ export function AttributionPanel({
                 color: "var(--ink-2)",
               }}
             >
-              {/* Cohort-based: trials from everyone who signed up that day,
+              {/* Cohort-based: trials and direct buys from everyone who signed up that day,
                   including the ~1% who skipped the source question. It will
                   NOT match the "Trials today" tile, which counts trial EVENTS
                   on the date across every cohort. Cohorts keep converting for
                   ~2 days, so the newest ones read low until they mature. */}
               <span>
-                {viewing.trialsTotal == null ? (
-                  "Trial numbers couldn't be loaded."
-                ) : (
-                  <>
-                    <strong style={{ fontWeight: 650, color: "var(--ink)" }}>
-                      {fmtNum(viewing.trialsTotal)} of {fmtNum(signups)} signups
-                      {viewing.trialRatePct != null && <> ({fmtPct(viewing.trialRatePct, 1)})</>}
-                    </strong>{" "}
-                    {offset <= 1
-                      ? "have started a trial so far. More usually follow within two days."
-                      : "started a trial."}
-                  </>
+                {started.lead && (
+                  <strong style={{ fontWeight: 650, color: "var(--ink)" }}>{started.lead} </strong>
                 )}
+                {started.rest}
               </span>
 
               {/* Reconciliation with the "Trials today" tile. Without this the
@@ -419,7 +408,17 @@ export function AttributionPanel({
                   <span>
                     {isToday ? "The Trials today tile says " : "Trials started that day: "}
                     {fmtNum(viewing.trialEventsOnDay)}
-                    {eventSplit(viewing)}.
+                    {eventSplit(viewing.trialEventsFromEarlierCohorts, viewing.trialEventsUnattributed)}.
+                  </span>
+                )}
+
+              {/* Same, against the Direct buys row in Paid. */}
+              {viewing.directEventsOnDay != null &&
+                viewing.directEventsOnDay !== viewing.directTotal && (
+                  <span>
+                    {isToday ? "Direct buys so far today: " : "Direct buys that day: "}
+                    {fmtNum(viewing.directEventsOnDay)}
+                    {eventSplit(viewing.directEventsFromEarlierCohorts, viewing.directEventsUnattributed)}.
                   </span>
                 )}
 

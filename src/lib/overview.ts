@@ -171,6 +171,12 @@ export interface AttributionRow {
   trials: number | null;
   /** trials / signups for this source on this day */
   trialRatePct: number | null;
+  /**
+   * Of this day's signups from this source, how many bought with no free
+   * trial. Nobody is in both this and `trials`. null = the lookup failed.
+   */
+  direct: number | null;
+  directRatePct: number | null;
 }
 
 export interface AttributionSection {
@@ -199,6 +205,12 @@ export interface AttributionSection {
   trialEventsFromEarlierCohorts: number | null;
   /** of trialEventsOnDay, events with no consumer user in the window */
   trialEventsUnattributed: number | null;
+  /** direct buys from this day's whole cohort; null when the query failed */
+  directTotal: number | null;
+  /** Same split as the trial events, to reconcile with Paid > Direct buys. */
+  directEventsOnDay: number | null;
+  directEventsFromEarlierCohorts: number | null;
+  directEventsUnattributed: number | null;
 }
 
 export interface ViewsSection {
@@ -426,6 +438,9 @@ interface DayBucket {
   /** of that day's signups, those who went on to start a trial */
   trialsBySource: Map<string, number>;
   trials: number;
+  /** of that day's signups, those who bought without ever taking a trial */
+  directBySource: Map<string, number>;
+  direct: number;
 }
 
 /** Trial EVENTS that fired on one Eastern day, split by whose they were. */
@@ -448,6 +463,9 @@ export interface DayBuckets {
    * trials" and "couldn't ask".
    */
   trialsKnown: boolean;
+  /** Same two, for direct buys (first purchase with no free trial). */
+  directEventsByDay: Map<string, DayTrialEvents>;
+  directKnown: boolean;
 }
 
 const pct = (n: number, total: number) =>
@@ -458,6 +476,36 @@ function dayOffset(day: string, n: number): string {
   const d = new Date(`${day}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() - n);
   return d.toISOString().slice(0, 10);
+}
+
+/**
+ * First event per user, counted on the Eastern day it fired and split by
+ * whose it was. Dedupe keeps the earliest: a user starts once, and the
+ * earliest fire is the one the tile counted.
+ */
+function startEventsByDay(
+  starts: TrialStartRow[],
+  signupDay: Map<string, string>,
+): Map<string, DayTrialEvents> {
+  const firstEvent = new Map<string, string>();
+  for (const t of starts) {
+    const eventDay = easternDate(new Date(t.event_at));
+    const prev = firstEvent.get(t.app_user_id);
+    if (!prev || eventDay < prev) firstEvent.set(t.app_user_id, eventDay);
+  }
+  const eventsByDay = new Map<string, DayTrialEvents>();
+  for (const [userId, eventDay] of firstEvent) {
+    let e = eventsByDay.get(eventDay);
+    if (!e) {
+      e = { events: 0, fromEarlierCohorts: 0, unattributed: 0 };
+      eventsByDay.set(eventDay, e);
+    }
+    e.events++;
+    const joined = signupDay.get(userId);
+    if (!joined) e.unattributed++;
+    else if (joined < eventDay) e.fromEarlierCohorts++;
+  }
+  return eventsByDay;
 }
 
 /**
@@ -475,6 +523,8 @@ export function bucketByEasternDay(
    * and a partial bucket would poison any baseline that touched it.
    */
   extraJoinDates: Map<string, string> | null = null,
+  /** First purchases with no free trial; null when the lookup failed. */
+  direct: TrialStartRow[] | null = null,
 ): DayBuckets {
   // Trials are attributed to the user's SIGNUP day, not the day the trial
   // fired: the panel row is "74 TikTok signups on Aug 5", so the number beside
@@ -483,6 +533,11 @@ export function bucketByEasternDay(
   // and why recent days keep maturing for a couple of days.
   const trialsKnown = trials != null;
   const trialUsers = new Set((trials ?? []).map((t) => t.app_user_id));
+  // Someone who took a trial and later bought another plan already counts as
+  // a trial. Leaving them out here keeps trials + direct = people.
+  const directUsers = new Set(
+    (direct ?? []).map((t) => t.app_user_id).filter((id) => !trialUsers.has(id)),
+  );
 
   const buckets = new Map<string, DayBucket>();
   for (const r of rows) {
@@ -495,12 +550,16 @@ export function bucketByEasternDay(
         total: 0,
         trialsBySource: new Map(),
         trials: 0,
+        directBySource: new Map(),
+        direct: 0,
       };
       buckets.set(day, b);
     }
     b.total++;
     const startedTrial = trialUsers.has(r.id);
     if (startedTrial) b.trials++;
+    const boughtDirect = directUsers.has(r.id);
+    if (boughtDirect) b.direct++;
     const source = r.referral_source?.trim().toLowerCase() || "";
     if (!source) continue; // skipped: counts for coverage, not for shares
     b.bySource.set(source, (b.bySource.get(source) ?? 0) + 1);
@@ -508,37 +567,27 @@ export function bucketByEasternDay(
     if (startedTrial) {
       b.trialsBySource.set(source, (b.trialsBySource.get(source) ?? 0) + 1);
     }
+    if (boughtDirect) {
+      b.directBySource.set(source, (b.directBySource.get(source) ?? 0) + 1);
+    }
   }
 
   // Second axis: trial EVENTS per event day, so a day's view can reconcile
   // itself against the "Trials today" tile (which counts events, not
-  // cohorts). Dedupe per user keeping the earliest event — a user starts a
-  // trial once, and the earliest fire is the one the tile counted.
+  // cohorts). Direct buys get the same, against the Paid table's row.
   const signupDay = new Map<string, string>();
   for (const [id, joinedAt] of extraJoinDates ?? []) {
     signupDay.set(id, easternDate(new Date(joinedAt)));
   }
   for (const r of rows) signupDay.set(r.id, easternDate(new Date(r.joined_at)));
-  const firstEvent = new Map<string, string>();
-  for (const t of trials ?? []) {
-    const eventDay = easternDate(new Date(t.event_at));
-    const prev = firstEvent.get(t.app_user_id);
-    if (!prev || eventDay < prev) firstEvent.set(t.app_user_id, eventDay);
-  }
-  const eventsByDay = new Map<string, DayTrialEvents>();
-  for (const [userId, eventDay] of firstEvent) {
-    let e = eventsByDay.get(eventDay);
-    if (!e) {
-      e = { events: 0, fromEarlierCohorts: 0, unattributed: 0 };
-      eventsByDay.set(eventDay, e);
-    }
-    e.events++;
-    const joined = signupDay.get(userId);
-    if (!joined) e.unattributed++;
-    else if (joined < eventDay) e.fromEarlierCohorts++;
-  }
 
-  return { byDay: buckets, eventsByDay, trialsKnown };
+  return {
+    byDay: buckets,
+    eventsByDay: startEventsByDay(trials ?? [], signupDay),
+    trialsKnown,
+    directEventsByDay: startEventsByDay(direct ?? [], signupDay),
+    directKnown: direct != null,
+  };
 }
 
 /**
@@ -568,6 +617,8 @@ export function attributionForDay(
   const todayTotal = target?.answered ?? 0;
   const trialsKnown = buckets.trialsKnown;
   const events = buckets.eventsByDay.get(day);
+  const directKnown = buckets.directKnown;
+  const directEvents = buckets.directEventsByDay.get(day);
 
   // Union of both windows — a source can be brand new on the day (youtube,
   // seen 2026-08-07 with 1 and 0 before) or have dried up entirely.
@@ -576,6 +627,7 @@ export function attributionForDay(
     const todayN = todayBy.get(source) ?? 0;
     const priorN = priorBy.get(source) ?? 0;
     const trials = trialsKnown ? (target?.trialsBySource.get(source) ?? 0) : null;
+    const direct = directKnown ? (target?.directBySource.get(source) ?? 0) : null;
     return {
       source,
       today: todayN,
@@ -585,6 +637,8 @@ export function attributionForDay(
       priorSharePct: pct(priorN, prior7dTotal),
       trials,
       trialRatePct: trials == null ? null : pct(trials, todayN),
+      direct,
+      directRatePct: direct == null ? null : pct(direct, todayN),
     };
   });
 
@@ -607,6 +661,12 @@ export function attributionForDay(
       ? (events?.fromEarlierCohorts ?? 0)
       : null,
     trialEventsUnattributed: trialsKnown ? (events?.unattributed ?? 0) : null,
+    directTotal: directKnown ? (target?.direct ?? 0) : null,
+    directEventsOnDay: directKnown ? (directEvents?.events ?? 0) : null,
+    directEventsFromEarlierCohorts: directKnown
+      ? (directEvents?.fromEarlierCohorts ?? 0)
+      : null,
+    directEventsUnattributed: directKnown ? (directEvents?.unattributed ?? 0) : null,
   };
 }
 
@@ -615,6 +675,7 @@ export function buildAttribution(
   now = new Date(),
   trials: TrialStartRow[] | null = null,
   extraJoinDates: Map<string, string> | null = null,
+  direct: TrialStartRow[] | null = null,
 ): AttributionSection {
   if (!rows) {
     return {
@@ -628,10 +689,14 @@ export function buildAttribution(
       trialEventsOnDay: null,
       trialEventsFromEarlierCohorts: null,
       trialEventsUnattributed: null,
+      directTotal: null,
+      directEventsOnDay: null,
+      directEventsFromEarlierCohorts: null,
+      directEventsUnattributed: null,
     };
   }
   return attributionForDay(
-    bucketByEasternDay(rows, trials, extraJoinDates),
+    bucketByEasternDay(rows, trials, extraJoinDates, direct),
     easternDate(now),
   );
 }
@@ -658,9 +723,10 @@ export function buildAttributionSeries(
   days = HISTORY_DAYS,
   trials: TrialStartRow[] | null = null,
   extraJoinDates: Map<string, string> | null = null,
+  direct: TrialStartRow[] | null = null,
 ): AttributionSeries {
   if (!rows) return { days: [], byDay: {}, shareHistory: {} };
-  const buckets = bucketByEasternDay(rows, trials, extraJoinDates);
+  const buckets = bucketByEasternDay(rows, trials, extraJoinDates, direct);
   const today = easternDate(now);
 
   const dayList: string[] = [];
@@ -702,10 +768,30 @@ export function buildAttributionSeries(
  * distinguish "no trials" from "couldn't ask" should check the errors array.
  */
 async function fetchTrialStartUsers(sinceIso: string): Promise<TrialStartRow[]> {
+  return fetchStartUsers(
+    sinceIso,
+    `&type=eq.INITIAL_PURCHASE&period_type=eq.TRIAL&${REAL_TRIAL_FILTER}`,
+  );
+}
+
+/**
+ * First purchases with no free trial since `sinceIso`. Same definition as the
+ * rc_direct_starts_daily view behind Paid > Direct buys, so the two agree.
+ */
+async function fetchDirectBuyUsers(sinceIso: string): Promise<TrialStartRow[]> {
+  return fetchStartUsers(
+    sinceIso,
+    `&type=eq.INITIAL_PURCHASE&period_type=eq.NORMAL` +
+      `&or=(environment.is.null,environment.neq.SANDBOX)`,
+  );
+}
+
+async function fetchStartUsers(
+  sinceIso: string,
+  where: string,
+): Promise<TrialStartRow[]> {
   const filter =
-    `rc_events?select=app_user_id,event_at` +
-    `&type=eq.INITIAL_PURCHASE&period_type=eq.TRIAL` +
-    `&${REAL_TRIAL_FILTER}` +
+    `rc_events?select=app_user_id,event_at${where}` +
     `&event_at=gte.${encodeURIComponent(sinceIso)}`;
   return fetchAllPages<TrialStartRow>({
     count: async () => {
@@ -758,15 +844,16 @@ async function fetchAttribution(): Promise<AttributionSection> {
   // year (EDT -04:00 vs EST -05:00); over-fetching ~250 rows is the cheaper
   // way to be right in both.
   const since = `${easternDateOffset(8)}T00:00:00Z`;
-  const [rows, trials] = await Promise.all([
+  const [rows, trials, direct] = await Promise.all([
     fetchReferralSourcesSince(since),
     // Trials must not take signups down with them — a failure here shows as
     // zero trials on a panel whose mix data is still correct.
     // null, not [] — a failed lookup must render as "—", never as zero trials.
     fetchTrialStartUsers(since).catch(() => null),
+    fetchDirectBuyUsers(since).catch(() => null),
   ]);
-  const extra = await resolveTrialJoinDates(rows, trials);
-  return buildAttribution(rows, new Date(), trials, extra);
+  const extra = await resolveTrialJoinDates(rows, [...(trials ?? []), ...(direct ?? [])]);
+  return buildAttribution(rows, new Date(), trials, extra, direct);
 }
 
 /**
@@ -781,13 +868,14 @@ export async function fetchAttributionSeries(): Promise<AttributionSeries> {
     throw new Error("Consumer Supabase env missing");
   }
   const since = `${easternDateOffset(HISTORY_DAYS + 8)}T00:00:00Z`;
-  const [rows, trials] = await Promise.all([
+  const [rows, trials, direct] = await Promise.all([
     fetchReferralSourcesSince(since),
     // null, not [] — a failed lookup must render as "—", never as zero trials.
     fetchTrialStartUsers(since).catch(() => null),
+    fetchDirectBuyUsers(since).catch(() => null),
   ]);
-  const extra = await resolveTrialJoinDates(rows, trials);
-  return buildAttributionSeries(rows, new Date(), HISTORY_DAYS, trials, extra);
+  const extra = await resolveTrialJoinDates(rows, [...(trials ?? []), ...(direct ?? [])]);
+  return buildAttributionSeries(rows, new Date(), HISTORY_DAYS, trials, extra, direct);
 }
 
 /**

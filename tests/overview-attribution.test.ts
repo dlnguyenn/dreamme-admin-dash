@@ -400,3 +400,38 @@ describe("trial join", () => {
     expect(a.trialEventsUnattributed).toBe(null);
   });
 });
+
+describe("direct buys (first purchase with no free trial)", () => {
+  const DAY = "2026-08-07";
+  const rows = [at(DAY, "facebook", "d1"), at(DAY, "facebook", "d2"), at(DAY, null, "d3"), at("2026-08-06", "tiktok", "old")];
+
+  it("credits the signup's source and keeps skipped answers in the total only", () => {
+    const a = buildAttribution(rows, NOW, [trial("d2")], null, [trial("d1"), trial("d3")]);
+    const fb = a.rows.find((r) => r.source === "facebook")!;
+    expect(fb).toMatchObject({ trials: 1, direct: 1, directRatePct: 50 });
+    expect(a).toMatchObject({ trialsTotal: 1, directTotal: 2 });
+  });
+
+  it("counts someone who trialled and then bought once, as a trial", () => {
+    const a = buildAttribution(rows, NOW, [trial("d1")], null, [trial("d1")]);
+    expect(a).toMatchObject({ trialsTotal: 1, directTotal: 0 });
+  });
+
+  it("splits the day's direct buys by whose they were", () => {
+    const a = buildAttribution(rows, NOW, [], null, [trial("d1"), trial("old"), trial("ghost")]);
+    expect(a).toMatchObject({
+      directTotal: 1,
+      directEventsOnDay: 3,
+      directEventsFromEarlierCohorts: 1,
+      directEventsUnattributed: 1,
+      trialEventsOnDay: 0,
+    });
+  });
+
+  it("stays null, not 0, when only the direct-buy lookup failed", () => {
+    const a = buildAttribution(rows, NOW, [trial("d1")]);
+    expect(a.directTotal).toBe(null);
+    expect(a.rows[0].direct).toBe(null);
+    expect(a.trialsTotal).toBe(1);
+  });
+});
