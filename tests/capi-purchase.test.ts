@@ -6,12 +6,14 @@ import {
   TOO_OLD_MS,
   claimDecision,
   isFirstPayment,
+  isWebFirstPayment,
   matchKeys,
   nextStep,
   parseDeviceVersion,
   purchaseEvent,
   redactEvent,
   selectPurchases,
+  webPurchaseEvent,
   type PurchaseLogRow,
   type PurchaseRow,
 } from "@/lib/capi-purchase";
@@ -212,6 +214,71 @@ describe("purchaseEvent", () => {
   });
 });
 
+describe("web quiz sales", () => {
+  const UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 26_5 like Mac OS X) FBAN/FBIOS";
+  const FBC = "fb.1.1798582000000.AbC_dEf-123";
+  const QUIZ = "11111111-2222-4333-8444-555555555555";
+  const web = (over: Partial<PurchaseRow> = {}, a: Record<string, string | undefined> = {}): PurchaseRow =>
+    row({
+      store: "RC_BILLING",
+      product_id: "dreamme_life_yearly_notrial_web",
+      original_transaction_id: "txRcWeb1",
+      price_usd: 59.99,
+      attrs: Object.fromEntries(
+        Object.entries({ $email: EMAIL, $ip: IP, $userAgent: UA, $fbc: FBC, $pageUrl: `https://www.dreamme.life/start/paywall.html?quiz_id=${QUIZ}`, $campaign: "c", quiz_id: QUIZ, medication_name: "Zepbound", ...a })
+          .filter(([, v]) => v !== undefined)
+          .map(([k, value]) => [k, { value }]),
+      ) as PurchaseRow["attrs"],
+      ...over,
+    });
+  const pick = (r: PurchaseRow, webCutoff?: number) => selectPurchases([r], { now: NOW, cutoff: 0, webCutoff });
+
+  it("is exactly the allow-listed website payload, with no quiz id or answers", () => {
+    const e = webPurchaseEvent(web(), NOW);
+    expect(e).toEqual({
+      event_name: "Purchase",
+      event_time: (NOW - HOUR) / 1000,
+      event_id: "purchase:txRcWeb1",
+      action_source: "website",
+      event_source_url: "https://www.dreamme.life/start/paywall.html",
+      user_data: { em: [EMAIL_SHA], client_ip_address: IP, client_user_agent: UA, fbc: FBC },
+      custom_data: { value: 59.99, currency: "USD", content_type: "product", content_ids: ["dreamme_life_yearly_notrial_web"] },
+    });
+    expect(JSON.stringify(e)).not.toMatch(new RegExp(`${QUIZ}|Zepbound|${EMAIL}`));
+  });
+
+  it.each([
+    ["sandbox", { environment: "SANDBOX" }],
+    ["a renewal", { type: "RENEWAL" }],
+    ["the older Stripe checkout", { store: "STRIPE" }],
+    ["price 0", { price_usd: 0 }],
+    ["no transaction id", { original_transaction_id: null }],
+  ])("drops %s", (_n, over) => expect(isWebFirstPayment(web(over))).toBe(false));
+
+  it("stays out without its own start time, even with app sales on", () => {
+    expect(pick(web())).toEqual([]);
+    expect(pick(web(), NOW)).toEqual([]);
+    expect(pick(web(), NOW - HOUR).map((i) => i.verdict)).toEqual(["send"]);
+  });
+
+  it("the web start time doesn't let app sales in", () => {
+    expect(selectPurchases([row()], { now: NOW, cutoff: Infinity, webCutoff: 0 })).toEqual([]);
+  });
+
+  it("needs a browser user agent and something to match on", () => {
+    const verdict = (a: Record<string, string | undefined>) => pick(web({}, a), 0)[0].verdict;
+    expect(verdict({ $userAgent: undefined })).toBe("no_match_key");
+    expect(verdict({ $email: undefined, $fbc: undefined })).toBe("no_match_key");
+    expect(verdict({ $email: undefined })).toBe("send");
+    expect(verdict({ $fbc: "garbage" })).toBe("send");
+  });
+
+  it("redacts every identifier", () => {
+    const text = JSON.stringify(redactEvent(webPurchaseEvent(web(), NOW)));
+    for (const v of [EMAIL_SHA, IP, UA, FBC, "txRcWeb1"]) expect(text).not.toContain(v);
+  });
+});
+
 describe("parseDeviceVersion", () => {
   it.each([
     ["iPhone18,2-iOS-Version 27.2.1 (Build 24B156)", "iPhone18,2", "27.2.1"],
@@ -228,7 +295,7 @@ describe("redactEvent", () => {
     const text = JSON.stringify(redacted);
     for (const v of [EMAIL, EMAIL_SHA, ANON, IDFA, IDFV, IP, "9000001"]) expect(text).not.toContain(v);
     expect(Object.keys(redacted.user_data)).toEqual(["em", "anon_id", "madid", "client_ip_address"]);
-    expect(redacted.app_data.vendor_id).toBe("<redacted>");
+    expect(redacted.app_data?.vendor_id).toBe("<redacted>");
     expect(redacted.custom_data.value).toBe(69.306);
   });
 });
@@ -288,6 +355,7 @@ describe("the route", () => {
   let config: Record<string, unknown>;
   let logRows: PurchaseLogRow[];
   let claimWon: boolean;
+  let payments: PurchaseRow[];
   let meta: () => Response;
   let status: number;
 
@@ -318,12 +386,13 @@ describe("the route", () => {
     vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "http://db.test");
     vi.stubEnv("DM_INTERNAL_SUPABASE_SERVICE_ROLE_KEY", "key");
     const recent = iso(Date.now() - HOUR);
+    payments = [row({ event_at: recent, received_at: recent })];
     vi.stubGlobal("fetch", async (url: string, init: RequestInit = {}) => {
       const method = init.method ?? "GET";
       calls.push({ url, method, body: init.body ? JSON.parse(String(init.body)) : undefined });
       if (url.includes("graph.facebook.com")) return meta();
       if (url.includes("capi_purchase_config")) return Response.json([config]);
-      if (url.includes("type=eq.INITIAL_PURCHASE")) return Response.json([row({ event_at: recent, received_at: recent })]);
+      if (url.includes("type=eq.INITIAL_PURCHASE")) return Response.json(payments);
       if (method === "GET") return Response.json(url.includes("capi_purchase_log") ? logRows : []);
       return Response.json(claimWon ? [{}] : []);
     });
@@ -349,6 +418,48 @@ describe("the route", () => {
     expect(w[2].body).toMatchObject({ status: "sent", meta_response: { events_received: 1 } });
     const logged = JSON.stringify([w[0].body, w[2].body]);
     for (const v of [EMAIL, EMAIL_SHA, ANON, IDFA, IDFV, IP]) expect(logged).not.toContain(v);
+  });
+
+  it("web only: runs with app sales off, and sends no app sale", async () => {
+    config = { enabled: false, started_at: null, web_enabled: true, web_started_at: iso(Date.now() - 24 * HOUR) };
+    expect(await run()).toMatchObject({ ok: true, rows_seen: 1, eligible: 0, sent: 0 });
+    expect(metaCalls()).toHaveLength(0);
+  });
+
+  it("sends a web sale once as a website event, with nothing personal in the log", async () => {
+    const recent = iso(Date.now() - HOUR);
+    const personal = { $userAgent: "Mozilla/5.0 (iPhone) FBIOS", $fbc: "fb.1.1798582000000.AbC_dEf-123", $ip: IP, $email: EMAIL };
+    const quizId = "11111111-2222-4333-8444-555555555555";
+    config = { enabled: false, started_at: null, web_enabled: true, web_started_at: iso(Date.now() - 24 * HOUR) };
+    payments = [
+      row({ event_at: recent, received_at: recent }),
+      row({
+        id: "web-1",
+        store: "RC_BILLING",
+        product_id: "dreamme_life_yearly_notrial_web",
+        original_transaction_id: "txRcWeb1",
+        price_usd: 59.99,
+        event_at: recent,
+        received_at: recent,
+        attrs: Object.fromEntries(Object.entries({ ...personal, quiz_id: quizId }).map(([k, value]) => [k, { value }])) as PurchaseRow["attrs"],
+      }),
+    ];
+    expect(await run()).toMatchObject({ ok: true, claimed: 1, sent: 1, failed: 0 });
+    expect(calls.find((c) => c.url.includes("type=eq.INITIAL_PURCHASE"))?.url).toContain("RC_BILLING");
+    expect(metaCalls()).toHaveLength(1);
+    const sent = JSON.stringify(metaCalls()[0].body);
+    expect(sent).toContain('"action_source":"website"');
+    expect(sent).toContain('"event_id":"purchase:txRcWeb1"');
+    expect(sent).not.toContain(quizId);
+    const logged = JSON.stringify(writes().filter((c) => !c.url.includes("graph.facebook.com")).map((c) => c.body));
+    expect(logged).toContain("txRcWeb1");
+    for (const v of [...Object.values(personal), EMAIL_SHA, quizId]) expect(logged).not.toContain(v);
+  });
+
+  it("everything off: reads no payments", async () => {
+    config = { enabled: false, started_at: null, web_enabled: false, web_started_at: null };
+    expect(await run()).toMatchObject({ enabled: false, sent: 0 });
+    expect(calls.some((c) => c.url.includes("rc_events"))).toBe(false);
   });
 
   it("does not send when another run won the claim", async () => {

@@ -85,6 +85,62 @@ function attr(r: PurchaseRow, name: string): string {
 
 export const attAuthorized = (r: PurchaseRow) => attr(r, "$attConsentStatus") === "authorized";
 
+/**
+ * A web quiz sale: RevenueCat Web Billing, paid on dreamme.life. STRIPE rows are
+ * an older checkout and stay out. Web plans have no trial, so the first payment
+ * is always the INITIAL_PURCHASE.
+ */
+export function isWebFirstPayment(r: PurchaseRow): boolean {
+  const price = Number(r.price_usd);
+  return (
+    r.environment === "PRODUCTION" &&
+    r.store === "RC_BILLING" &&
+    r.type === "INITIAL_PURCHASE" &&
+    r.period_type === "NORMAL" &&
+    r.is_family_share !== true &&
+    !!r.original_transaction_id &&
+    Number.isFinite(price) &&
+    price > 0
+  );
+}
+
+/** Fixed, never read from the row: a page address could carry the quiz id. */
+export const WEB_PAGE_URL = "https://www.dreamme.life/start/paywall.html";
+const FB_COOKIE_RE = /^fb\.\d\.\d+\.\S+$/;
+
+/**
+ * The CAPI event for a web sale. An allow-list like purchaseEvent: the row also
+ * carries quiz_id, which leads to health answers and must never be added.
+ */
+export function webPurchaseEvent(r: PurchaseRow, now: number) {
+  const email = attr(r, "$email").toLowerCase();
+  const ip = attr(r, "$ip");
+  const userAgent = attr(r, "$userAgent");
+  const fbc = attr(r, "$fbc");
+  const fbp = attr(r, "$fbp");
+  return {
+    event_name: PURCHASE_EVENT_NAME,
+    event_time: Math.floor(Math.min(paidAt(r), now) / 1000),
+    event_id: `purchase:${r.original_transaction_id}`,
+    action_source: "website",
+    event_source_url: WEB_PAGE_URL,
+    user_data: {
+      ...(email.includes("@") ? { em: [createHash("sha256").update(email).digest("hex")] } : {}),
+      ...(isIP(ip) ? { client_ip_address: ip } : {}),
+      ...(userAgent ? { client_user_agent: userAgent } : {}),
+      ...(FB_COOKIE_RE.test(fbc) ? { fbc } : {}),
+      ...(FB_COOKIE_RE.test(fbp) ? { fbp } : {}),
+    },
+    custom_data: {
+      value: Number(r.price_usd),
+      currency: "USD",
+      content_type: "product",
+      content_ids: r.product_id ? [r.product_id] : [],
+    },
+  };
+}
+export type WebPurchaseEvent = ReturnType<typeof webPurchaseEvent>;
+
 /** The CAPI event. An allow-list: nothing else from the row may be added here. */
 export function purchaseEvent(r: PurchaseRow, now: number) {
   const email = attr(r, "$email").toLowerCase();
@@ -127,8 +183,8 @@ export function purchaseEvent(r: PurchaseRow, now: number) {
 export type PurchaseEvent = ReturnType<typeof purchaseEvent>;
 
 /** Names of the match keys an event carries. Never the values. */
-export function matchKeys(e: PurchaseEvent): string[] {
-  return [...Object.keys(e.user_data), ...(e.app_data.vendor_id ? ["vendor_id"] : [])];
+export function matchKeys(e: PurchaseEvent | WebPurchaseEvent): string[] {
+  return [...Object.keys(e.user_data), ...("app_data" in e && e.app_data.vendor_id ? ["vendor_id"] : [])];
 }
 
 export type Verdict = "send" | "too_old" | "no_match_key";
@@ -137,31 +193,35 @@ export interface PurchaseItem {
   oid: string;
   row: PurchaseRow;
   paidAt: number;
-  event: PurchaseEvent;
+  event: PurchaseEvent | WebPurchaseEvent;
   verdict: Verdict;
 }
 
 /**
  * First payments made at or after `cutoff`, one per transaction (the earliest).
  * Payments before the cutoff are dropped, not judged. `skipTooOld` is for the
- * dry run, whose lookback may be longer than Meta's 7 days.
+ * dry run, whose lookback may be longer than Meta's 7 days. Web sales have their
+ * own cutoff and stay out without one.
  */
 export function selectPurchases(
   rows: PurchaseRow[],
-  { now, cutoff, skipTooOld = false }: { now: number; cutoff: number; skipTooOld?: boolean },
+  { now, cutoff, webCutoff = Infinity, skipTooOld = false }: { now: number; cutoff: number; webCutoff?: number; skipTooOld?: boolean },
 ): PurchaseItem[] {
   const first = new Map<string, PurchaseRow>();
-  for (const r of rows.filter(isFirstPayment).sort((a, b) => paidAt(a) - paidAt(b))) {
+  for (const r of rows.filter((r) => isFirstPayment(r) || isWebFirstPayment(r)).sort((a, b) => paidAt(a) - paidAt(b))) {
     const oid = r.original_transaction_id as string;
     if (!first.has(oid)) first.set(oid, r);
   }
   const out: PurchaseItem[] = [];
   for (const [oid, row] of first) {
     const paid = paidAt(row);
-    if (!(paid >= cutoff)) continue;
-    const event = purchaseEvent(row, now);
-    const { em, anon_id, madid } = event.user_data;
-    const verdict: Verdict = !skipTooOld && now - paid > TOO_OLD_MS ? "too_old" : em || anon_id || madid ? "send" : "no_match_key";
+    const web = isWebFirstPayment(row);
+    if (!(paid >= (web ? webCutoff : cutoff))) continue;
+    const event = web ? webPurchaseEvent(row, now) : purchaseEvent(row, now);
+    const u: Record<string, unknown> = event.user_data;
+    // Meta requires a browser user agent on every website event.
+    const matchable = web ? u.client_user_agent && (u.em || u.fbc || u.fbp) : u.em || u.anon_id || u.madid;
+    const verdict: Verdict = !skipTooOld && now - paid > TOO_OLD_MS ? "too_old" : matchable ? "send" : "no_match_key";
     out.push({ oid, row, paidAt: paid, event, verdict });
   }
   return out;
@@ -205,11 +265,11 @@ export function nextStep(verdict: Verdict, log: PurchaseLogRow | undefined, now:
 }
 
 /** The event with every identifier blanked, for dry-run output. */
-export function redactEvent(e: PurchaseEvent) {
+export function redactEvent(e: PurchaseEvent | WebPurchaseEvent) {
   return {
     ...e,
     event_id: "purchase:<redacted>",
     user_data: Object.fromEntries(Object.keys(e.user_data).map((k) => [k, "<redacted>"])),
-    app_data: { ...e.app_data, ...(e.app_data.vendor_id ? { vendor_id: "<redacted>" } : {}) },
+    ...("app_data" in e ? { app_data: { ...e.app_data, ...(e.app_data.vendor_id ? { vendor_id: "<redacted>" } : {}) } } : {}),
   };
 }
